@@ -11,12 +11,6 @@ if (!isset($_SESSION['username'])) {
     exit;
 }
 
-if (empty($_SESSION['batch_split_authorized'])) {
-    http_response_code(403);
-    echo json_encode(['success' => false, 'message' => 'Batch Split password verification is required.']);
-    exit;
-}
-
 try {
     ensureDyeingBatchLineSchema($db);
     ensureDyeingBatchLineIdColumn($db, 'dyeing_batch_verification');
@@ -165,13 +159,13 @@ function splitHasFinalVerification($db, $card, $lock = false) {
 
     $stmt = $db->prepare($sql);
     if (!$stmt) {
-        throw new RuntimeException('Could not check Batch Verification status: ' . $db->error);
+        throw new RuntimeException('Could not checkBatch Approval status: ' . $db->error);
     }
     $stmt->bind_param('s', $card);
     if (!$stmt->execute()) {
         $error = $stmt->error;
         $stmt->close();
-        throw new RuntimeException('Could not check Batch Verification status: ' . $error);
+        throw new RuntimeException('Could not checkBatch Approval status: ' . $error);
     }
     $result = $stmt->get_result();
     $verified = $result->num_rows > 0;
@@ -220,7 +214,7 @@ switch ($action) {
                 http_response_code(404);
                 echo json_encode([
                     'success' => false,
-                    'message' => 'Batch card not found or already passed/failed in Batch Verification.'
+                    'message' => 'Batch card not found or already passed/failed inBatch Approval.'
                 ]);
                 exit;
             }
@@ -277,7 +271,7 @@ switch ($action) {
                 http_response_code(409);
                 echo json_encode([
                     'success' => false,
-                    'message' => 'Batch card not found or already passed/failed in Batch Verification.'
+                    'message' => 'Batch card not found or already passed/failed inBatch Approval.'
                 ]);
                 exit;
             }
@@ -377,7 +371,7 @@ switch ($action) {
                 http_response_code(409);
                 echo json_encode([
                     'success' => false,
-                    'message' => 'Batch card not found or already passed/failed in Batch Verification.'
+                    'message' => 'Batch card not found or already passed/failed inBatch Approval.'
                 ]);
                 exit;
             }

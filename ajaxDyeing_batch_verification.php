@@ -17,7 +17,7 @@ if (!isset($_SESSION['username'])) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    respond(['success' => false, 'message' => 'Use POST to save batch verification.'], 405);
+    respond(['success' => false, 'message' => 'Use POST to saveBatch Approval.'], 405);
 }
 
 try {
@@ -110,7 +110,7 @@ if ($action === 'update_decisions') {
             throw new RuntimeException('Could not prepare verification lookup: ' . $db->error);
         }
         if (!$roleStmt->bind_param('si', $batchId, $dcount) || !$roleStmt->execute()) {
-            throw new RuntimeException('Could not load batch verification: ' . $roleStmt->error);
+            throw new RuntimeException('Could not loadBatch Approval: ' . $roleStmt->error);
         }
         $verificationResult = $roleStmt->get_result();
         $verificationCount = 0;
@@ -262,7 +262,7 @@ if ($action === 'authorize_edit') {
             throw new RuntimeException('Could not prepare verification lookup: ' . $db->error);
         }
         if (!$roleStmt->bind_param('si', $batchId, $dcount) || !$roleStmt->execute()) {
-            throw new RuntimeException('Could not load batch verification: ' . $roleStmt->error);
+            throw new RuntimeException('Could not loadBatch Approval: ' . $roleStmt->error);
         }
         $verificationResult = $roleStmt->get_result();
         $verificationCount = 0;
@@ -466,7 +466,7 @@ try {
     $updateStmt->close();
     $recordCountStmt->close();
     if (!$db->commit()) {
-        throw new RuntimeException('Could not complete batch verification save: ' . $db->error);
+        throw new RuntimeException('Could not completeBatch Approval save: ' . $db->error);
     }
     $inTransaction = false;
     respond([

@@ -87,7 +87,7 @@ $verificationStmt = $db->prepare(
 );
 if (!$verificationStmt) {
     $db->rollback();
-    respond(['success' => false, 'message' => 'Could not prepare Batch Verification cycle lookup: ' . $db->error], 500);
+    respond(['success' => false, 'message' => 'Could not prepareBatch Approval cycle lookup: ' . $db->error], 500);
 }
 $verificationStmt->bind_param('s', $card);
 if (!$verificationStmt->execute()) {
@@ -100,7 +100,7 @@ $verificationCount = (int) $verificationStmt->get_result()->fetch_assoc()['DCOUN
 $verificationStmt->close();
 if ($verificationCount > $latestUnloadCount) {
     $db->rollback();
-    respond(['success' => false, 'message' => 'Redyeing has already been sent to Batch Verification for this unload cycle.'], 409);
+    respond(['success' => false, 'message' => 'Redyeing has already been sent toBatch Approval for this unload cycle.'], 409);
 }
 if ($verificationCount !== $latestUnloadCount) {
     $db->rollback();
@@ -138,7 +138,7 @@ $insertedRows = $insertStmt->affected_rows;
 $insertStmt->close();
 if ($insertedRows < 1) {
     $db->rollback();
-    respond(['success' => false, 'message' => 'No rolls were copied into the new Batch Verification cycle.'], 500);
+    respond(['success' => false, 'message' => 'No rolls were copied into the newBatch Approval cycle.'], 500);
 }
 if (!$db->commit()) {
     $error = $db->error;

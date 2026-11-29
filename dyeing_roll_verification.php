@@ -23,7 +23,7 @@ unset($_SESSION['roll_manual_entry_authorized']);
             margin: 0;
             padding: 16px;
             color: #123b39;
-            background: linear-gradient(135deg, #d9f1ed, #e5f1fb);
+            background: linear-gradient(135deg, #ecfdf5, #ccfbf1);
             font-family: "Segoe UI", Arial, sans-serif;
         }
         .page { width: 100%; margin: 0 auto; }
@@ -34,13 +34,18 @@ unset($_SESSION['roll_manual_entry_authorized']);
             box-shadow: 0 10px 24px rgba(15, 70, 65, .1);
         }
         .header {
-            display: flex;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
             align-items: center;
             gap: 14px;
             padding: 16px 20px;
             margin-bottom: 14px;
+            border-color: rgba(255, 255, 255, .4);
+            background: linear-gradient(115deg, #1d4ed8, #0ea5e9);
+            box-shadow: 0 10px 24px rgba(29, 78, 216, .2);
         }
-        h1 { margin: 0; font-size: 1.4rem; }
+        .header > :first-child { grid-column: 1; justify-self: start; }
+        .header h1 { grid-column: 2; justify-self: center; display: flex; align-items: center; gap: 10px; margin: 0; color: #fff; font-size: 1.4rem; }
         .back, .button {
             display: inline-flex;
             align-items: center;
@@ -57,7 +62,7 @@ unset($_SESSION['roll_manual_entry_authorized']);
             text-decoration: none;
             cursor: pointer;
         }
-        .refresh-button { margin-left: auto; }
+        .refresh-button { grid-column: 3; justify-self: end; }
         .back { color: #fff; background: #000; border: 2px solid #000; }
         .back:hover { color: #000; background: #fff; border-color: #000; }
         .button:disabled { background: #94a3b8; cursor: not-allowed; }
@@ -206,8 +211,10 @@ unset($_SESSION['roll_manual_entry_authorized']);
         }
         @media (max-width: 700px) {
             body { padding: 8px; }
-            .header { flex-wrap: wrap; padding: 12px; }
-            h1 { font-size: 1.2rem; }
+            .header { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 12px; }
+            .header > :first-child { grid-column: 1; grid-row: 2; }
+            .header h1 { grid-column: 1 / -1; grid-row: 1; justify-self: center; font-size: 1.2rem; text-align: center; }
+            .refresh-button { grid-column: 2; grid-row: 2; }
             .scanner-stage { width: min(100%, 54vh, 460px); max-height: 54vh; }
             .table-wrap { max-height: 60vh; }
         }

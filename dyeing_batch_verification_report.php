@@ -1,6 +1,6 @@
 <?php
 $reportConfig = [
-    'title' => 'Dyeing Batch Verification Report',
+    'title' => 'DyeingBatch Approval Report',
     'from' => 'dyeing_batch_verification t',
     'machine' => "COALESCE(t.DYMCNO, '')",
     'operator' => "COALESCE(t.DOP, '')",
@@ -95,7 +95,7 @@ $loadError = false;
 try {
     ensureDyeingCountColumn($db, 'dyeing_batch_verification');
 } catch (Throwable $error) {
-    error_log('Could not initialize Dyeing Batch Verification report count field: ' . $error->getMessage());
+    error_log('Could not initialize DyeingBatch Approval report count field: ' . $error->getMessage());
     http_response_code(500);
     $loadError = true;
 }

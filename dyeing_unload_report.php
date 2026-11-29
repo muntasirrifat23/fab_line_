@@ -330,7 +330,7 @@ function dyeingReportEscape($value)
         function confirmRedyeing(batch) {
             var modal = document.getElementById('redyeConfirmModal');
             document.getElementById('redyeConfirmText').textContent =
-                'Send Batch ' + batch + ' back to Batch Verification for re-dyeing?';
+                'Send Batch ' + batch + ' back toBatch Approval for re-dyeing?';
             modal.classList.add('show');
             modal.setAttribute('aria-hidden', 'false');
             document.getElementById('confirmRedyeYes').focus();

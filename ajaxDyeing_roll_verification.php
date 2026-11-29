@@ -29,13 +29,13 @@ function dyeingBatchVerificationState($db, $card, $dcount)
          WHERE TRIM(verification.BCARD) = ? AND verification.DCOUNT = ?'
     );
     if (!$stmt) {
-        throw new RuntimeException('Could not prepare Batch Verification status lookup: ' . $db->error);
+        throw new RuntimeException('Could not prepareBatch Approval status lookup: ' . $db->error);
     }
     $stmt->bind_param('si', $card, $dcount);
     if (!$stmt->execute()) {
         $error = $stmt->error;
         $stmt->close();
-        throw new RuntimeException('Could not check Batch Verification status: ' . $error);
+        throw new RuntimeException('Could not checkBatch Approval status: ' . $error);
     }
     $result = $stmt->get_result();
     $status = $result ? $result->fetch_assoc() : null;
@@ -68,12 +68,12 @@ function requirePassedBatchVerification($db, $card, $dcount)
     if ($state === 'fail') {
         respond([
             'success' => false,
-            'message' => 'Batch ' . $card . ' failed Batch Verification and cannot proceed to Roll Verification.'
+            'message' => 'Batch ' . $card . ' failedBatch Approval and cannot proceed to Roll Verification.'
         ], 409);
     }
     respond([
         'success' => false,
-        'message' => 'Complete Batch Verification with PASS for Batch ' . $card . ' before Roll Verification.'
+        'message' => 'CompleteBatch Approval with PASS for Batch ' . $card . ' before Roll Verification.'
     ], 409);
 }
 
@@ -177,7 +177,7 @@ if ($action === 'save_verified_rolls') {
     $dcount = (int) $countStmt->get_result()->fetch_assoc()['DCOUNT'];
     $countStmt->close();
     if ($dcount < 1) {
-        respond(['success' => false, 'message' => 'Batch ' . $card . ' has not completed Batch Verification.'], 409);
+        respond(['success' => false, 'message' => 'Batch ' . $card . ' has not completedBatch Approval.'], 409);
     }
     requirePassedBatchVerification($db, $card, $dcount);
 
@@ -367,7 +367,7 @@ if ($action === 'load_batch_by_card') {
     $card = $batchRow ? trim((string) $batchRow['BCARD']) : '';
     $dcount = $batchRow ? (int) $batchRow['DCOUNT'] : 0;
     if ($card === '') {
-        respond(['success' => false, 'message' => 'BCARD ' . trim((string) $_GET['card_no']) . ' was not found in Batch Verification.'], 404);
+        respond(['success' => false, 'message' => 'BCARD ' . trim((string) $_GET['card_no']) . ' was not found inBatch Approval.'], 404);
     }
 } else {
     $roll = isset($_GET['roll']) ? trim((string) $_GET['roll']) : '';
@@ -406,7 +406,7 @@ if ($action === 'load_batch_by_card') {
     $card = $batchRow ? trim((string) $batchRow['BCARD']) : '';
     $dcount = $batchRow ? (int) $batchRow['DCOUNT'] : 0;
     if ($card === '') {
-        respond(['success' => false, 'message' => 'Roll ' . $roll . ' was not found in the current Batch Verification cycle.'], 404);
+        respond(['success' => false, 'message' => 'Roll ' . $roll . ' was not found in the currentBatch Approval cycle.'], 404);
     }
 }
 

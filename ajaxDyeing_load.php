@@ -151,7 +151,7 @@ if ($action === 'load_batch') {
          FROM dyeing_batch_verification WHERE TRIM(BCARD) = ?'
     );
     if (!$countStmt) {
-        respond(['success' => false, 'message' => 'Could not prepare Batch Verification count lookup: ' . $db->error], 500);
+        respond(['success' => false, 'message' => 'Could not prepareBatch Approval count lookup: ' . $db->error], 500);
     }
     $countStmt->bind_param('s', $card);
     if (!$countStmt->execute()) {
@@ -162,7 +162,7 @@ if ($action === 'load_batch') {
     $dcount = (int) $countStmt->get_result()->fetch_assoc()['DCOUNT'];
     $countStmt->close();
     if ($dcount < 1) {
-        respond(['success' => false, 'message' => 'Batch ' . $card . ' has not completed Batch Verification.'], 409);
+        respond(['success' => false, 'message' => 'Batch ' . $card . ' has not completedBatch Approval.'], 409);
     }
 
     $loadedBatchStmt = $db->prepare(
@@ -282,7 +282,7 @@ if ($action === 'start_load') {
     );
     if (!$countStmt) {
         $db->rollback();
-        respond(['success' => false, 'message' => 'Could not prepare Batch Verification count lookup: ' . $db->error], 500);
+        respond(['success' => false, 'message' => 'Could not prepareBatch Approval count lookup: ' . $db->error], 500);
     }
     $countStmt->bind_param('s', $card);
     if (!$countStmt->execute()) {
@@ -295,7 +295,7 @@ if ($action === 'start_load') {
     $countStmt->close();
     if ($dcount < 1) {
         $db->rollback();
-        respond(['success' => false, 'message' => 'Batch ' . $card . ' has not completed Batch Verification.'], 409);
+        respond(['success' => false, 'message' => 'Batch ' . $card . ' has not completedBatch Approval.'], 409);
     }
 
     $existingStmt = $db->prepare(

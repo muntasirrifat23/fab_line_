@@ -21,7 +21,7 @@ $errorMessage = '';
 try {
     ensureDyeingProcessColumns($db, 'dyeing_batch_delivery');
 } catch (Throwable $error) {
-    $errorMessage = 'Could not initialize batch verification process fields: ' . $error->getMessage();
+    $errorMessage = 'Could not initializeBatch Approval process fields: ' . $error->getMessage();
 }
 
 {
@@ -44,7 +44,7 @@ try {
                 ensureDyeingProcessColumns($db, 'dyeing_batch_verification');
                 ensureDyeingCountColumn($db, 'dyeing_batch_verification');
             } catch (Throwable $error) {
-                $errorMessage = 'Could not initialize batch verification process fields: ' . $error->getMessage();
+                $errorMessage = 'Could not initializeBatch Approval process fields: ' . $error->getMessage();
             }
         }
     }
@@ -199,7 +199,7 @@ try {
         $stmt = $db->prepare($sql);
 
         if (!$stmt) {
-            $errorMessage = 'Could not prepare batch verification search: ' . $db->error;
+            $errorMessage = 'Could not prepareBatch Approval search: ' . $db->error;
         } else {
             $bound = true;
             if ($values) {
@@ -212,7 +212,7 @@ try {
             }
 
             if (!$bound) {
-                $errorMessage = 'Could not bind batch verification search filters: ' . $stmt->error;
+                $errorMessage = 'Could not bindBatch Approval search filters: ' . $stmt->error;
             } elseif (!$stmt->execute()) {
                 $errorMessage = 'Batch verification search failed: ' . $stmt->error;
             } else {
@@ -236,7 +236,7 @@ function h($value)
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FabLine | Batch Verification</title>
+    <title>FabLine |Batch Approval</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <style>
@@ -245,7 +245,7 @@ function h($value)
             margin: 0;
             padding: 16px;
             color: #123b39;
-            background: linear-gradient(135deg, #d9f1ed, #e5f1fb);
+            background: linear-gradient(135deg, #eff6ff, #dbeafe);
             font-family: "Segoe UI", Arial, sans-serif;
         }
         .page { width: 100%; margin: 0 auto; }
@@ -256,13 +256,18 @@ function h($value)
             box-shadow: 0 10px 24px rgba(15, 70, 65, .1);
         }
         .header {
-            display: flex;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
             align-items: center;
             gap: 14px;
             padding: 16px 20px;
             margin-bottom: 14px;
+            border-color: rgba(255, 255, 255, .4);
+            background: linear-gradient(115deg, #1d4ed8, #38bdf8);
+            box-shadow: 0 10px 24px rgba(29, 78, 216, .2);
         }
-        h1 { margin: 0; font-size: 1.5rem; }
+        .header > :first-child { grid-column: 1; justify-self: start; }
+        .header h1 { grid-column: 2; justify-self: center; display: flex; align-items: center; gap: 10px; margin: 0; color: #fff; font-size: 1.5rem; }
         .back, .button {
             display: inline-flex;
             align-items: center;
@@ -390,8 +395,9 @@ function h($value)
         }
         @media (max-width: 600px) {
             body { padding: 8px; }
-            .header { flex-wrap: wrap; padding: 12px; }
-            h1 { font-size: 1.25rem; }
+            .header { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 12px; }
+            .header > :first-child { grid-column: 1; grid-row: 2; }
+            .header h1 { grid-column: 1 / -1; grid-row: 1; justify-self: center; font-size: 1.25rem; text-align: center; }
             .filters { grid-template-columns: 1fr; }
             .approval-panel { width: 100%; min-width: 0; }
             .approvals {
@@ -415,7 +421,7 @@ function h($value)
     <main class="page">
         <header class="header">
             <a class="back" href="initialPage.php"><i class="fas fa-arrow-left"></i> Back</a>
-            <h1><i class="fas fa-clipboard-check"></i> Batch Verification</h1>
+            <h1><i class="fas fa-clipboard-check"></i>Batch Approval</h1>
         </header>
 
         <nav class="verification-tabs" aria-label="Verification status">
@@ -830,7 +836,7 @@ function h($value)
                         });
                         var payload = await response.json();
                         if (!response.ok || !payload.success) {
-                            throw new Error(payload.message || 'Could not save batch verification.');
+                            throw new Error(payload.message || 'Could not saveBatch Approval.');
                         }
 
                         (payload.batch_ids || pendingBatchIds).forEach(function(batchId) {
