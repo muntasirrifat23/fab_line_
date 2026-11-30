@@ -634,7 +634,7 @@ mysqli_close($db);
                     <!-- Dyeing Buttons -->
                     <?php if (!$isKnittingUser): ?>
                         <button class="w3-button w3-teal" name="dyeing_batch_card" id="dyeing_batch_card">
-                            <i class="fas fa-id-card"></i> Batch Card
+                            <i class="fas fa-id-card"></i> Create Batch Card
                         </button>
 
                         <button class="w3-button w3-teal" name="dyeing_batch_split" id="dyeing_batch_split">
@@ -662,7 +662,7 @@ mysqli_close($db);
                         </button>
 
                         <button class="w3-button w3-teal" name="dyeing_redye" id="dyeing_redye">
-                            <i class="fas fa-rotate"></i> Re Dyeing
+                            <i class="fas fa-rotate"></i> Dyeing Rreprocess
                         </button>
 
                     <?php endif; ?>

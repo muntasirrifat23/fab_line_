@@ -565,7 +565,7 @@ $isFinishingUser = $user === 'f01' || $userType === 'finishing_operator';
             ['dyeing_load_report.php', 'Dyeing Load Report', 'fa-dolly', 'load'],
             ['dyeing_batch_transfer_report.php', 'Batch Transfer Report', 'fa-right-left', 'transfer'],
             ['dyeing_unload_report.php', 'Dyeing Unload Report', 'fa-box-open', 'unload'],
-            ['dyeing_redye.php', 'Re Dyeing Report', 'fa-rotate', 'unload']
+            ['dyeing_redye.php', 'Dyeing Reprocess Report', 'fa-rotate', 'unload']
           ];
           foreach ($dyeingReports as $dyeingReport):
           ?>

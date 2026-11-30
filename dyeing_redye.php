@@ -1,7 +1,7 @@
 <?php
 $isRedyeReport = true;
 $reportConfig = [
-    'title' => $isRedyeReport ? 'Re Dyeing' : 'Dyeing Unload Report',
+    'title' => $isRedyeReport ? 'Dyeing Reprocess' : 'Dyeing Unload Report',
     'from' => 'dyeing_unload t',
     'machine' => "COALESCE(t.MCNO, '')",
     'operator' => "COALESCE(t.DOP, '')",
@@ -249,7 +249,7 @@ function dyeingReportEscape($value)
     <div class="confirm-modal" id="redyeConfirmModal" role="dialog" aria-modal="true" aria-labelledby="redyeConfirmTitle" aria-describedby="redyeConfirmText" aria-hidden="true">
         <div class="confirm-card">
             <div class="confirm-icon"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i></div>
-            <h2 class="confirm-title" id="redyeConfirmTitle">Confirm Re Dyeing</h2>
+            <h2 class="confirm-title" id="redyeConfirmTitle">Confirm Dyeing Reprocess</h2>
             <p class="confirm-text" id="redyeConfirmText"></p>
             <div class="confirm-actions">
                 <button class="btn btn-confirm-yes" id="confirmRedyeYes" type="button">Yes</button>
@@ -420,7 +420,7 @@ function dyeingReportEscape($value)
                         actionButton.type = 'button';
                         actionButton.className = 'btn no-print ' + (isRedyeReport ? 'btn-redye' : 'btn-print');
                         actionButton.innerHTML = isRedyeReport
-                            ? '<i class="fa-solid fa-rotate"></i> Re Dyeing'
+                            ? '<i class="fa-solid fa-rotate"></i> Dyeing Reprocess'
                             : '<i class="fa-solid fa-print"></i> Print';
                         actionButton.addEventListener('click', function() {
                             if (isRedyeReport) {
