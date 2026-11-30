@@ -83,8 +83,10 @@ if (!isset($_SESSION['username'])) {
 
 try {
     ensureDyeingProcessColumns($db, 'dyeing_batch_delivery');
+    ensureDyeingProcessColumns($db, 'dyeing_batch_verification');
     ensureDyeingCountColumn($db, 'dyeing_batch_verification');
     ensureDyeingCountColumn($db, 'dyeing_roll_verification');
+    ensureDyeingProcessColumns($db, 'dyeing_roll_verification');
 } catch (Throwable $error) {
     respond(['success' => false, 'message' => 'Could not initialize Roll Verification process fields: ' . $error->getMessage()], 500);
 }
@@ -184,7 +186,7 @@ if ($action === 'save_verified_rolls') {
     $sourceStmt = $db->prepare(
         'SELECT BCARD, ROLL, DCOUNT, PO_NUMBER, QTY, SONO, BUYER, STYLE, COLOR, DYMCNO, MCDIA,
                 CUSTOMER, O_T, SL, FTYPE, FGSM, FDIA, FEEDER_PLAN, LOT_NO, YTYPE,
-                YCOUNT, YBRAND, CATEGORY, DOP, DID
+                YCOUNT, YBRAND, CATEGORY, ' . implode(', ', dyeingProcessFieldNames()) . ', DOP, DID
          FROM dyeing_batch_verification
          WHERE BCARD = ? AND TRIM(ROLL) = ? AND DCOUNT = ?
          LIMIT 1'
@@ -204,8 +206,8 @@ if ($action === 'save_verified_rolls') {
         'INSERT INTO dyeing_roll_verification
          (BUDAT, BCARD, ROLL, DCOUNT, PO_NUMBER, QTY, SONO, BUYER, STYLE, COLOR, MCNO,
           MCDIA, CUSTOMER, O_T, SL, FTYPE, FGSM, FDIA, FEEDER_PLAN, LOT_NO, YTYPE,
-          YCOUNT, YBRAND, CATEGORY, DOP, DID)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+          YCOUNT, YBRAND, CATEGORY, ' . implode(', ', dyeingProcessFieldNames()) . ', DOP, DID)
+         VALUES (' . implode(', ', array_fill(0, 41, '?')) . ')'
     );
     if (!$insertStmt) {
         $sourceStmt->close();
@@ -282,14 +284,24 @@ if ($action === 'save_verified_rolls') {
         $yarnCount = $value('YCOUNT');
         $yarnBrand = $value('YBRAND');
         $category = $value('CATEGORY');
+        $processValues = [];
+        foreach (dyeingProcessFieldNames() as $processField) {
+            $processValues[$processField] = $value($processField);
+        }
         $dop = $value('DOP');
         $did = $value('DID');
         $insertStmt->bind_param(
-            'sssissssssssssssssssssssss',
+            'sssissssssssssssssssssssss' . str_repeat('s', count($processValues)),
             $budat, $sourceCard, $sourceRoll, $sourceDcount, $poNumber, $qty, $sono, $buyer,
             $style, $color, $mcno, $mcDia, $customer, $openTube, $sl, $fabricType,
             $finishGsm, $finishDia, $feederPlan, $lotNo, $yarnType, $yarnCount,
-            $yarnBrand, $category, $dop, $did
+            $yarnBrand, $category,
+            $processValues['SILICON'], $processValues['NONSILICON'], $processValues['NWASH'],
+            $processValues['EWASH'], $processValues['ENZYME'], $processValues['NONENZYME'],
+            $processValues['PEACH'], $processValues['BRUSH'], $processValues['AOP'],
+            $processValues['SOFTENER'], $processValues['NONSOFTENER'], $processValues['OTHERS'],
+            $processValues['SHEARING'], $processValues['SINGEING'], $processValues['HEAT_SET'],
+            $dop, $did
         );
         if (!$insertStmt->execute()) {
             $saveError = 'Could not save roll ' . $roll . ': ' . $insertStmt->error;

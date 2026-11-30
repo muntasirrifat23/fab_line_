@@ -695,15 +695,13 @@ $storeReportTitle = $isStoreZoneReport ? 'Store Common Zone Report' : 'Knitting 
                 </div>
             </div>
 
-            <div class="tab-bar" id="tabBar">
-                <?php if ($isStoreZoneReport): ?>
-                    <button type="button" class="tab-btn active" data-tab="receive"><i class="fa-solid fa-boxes-stacked"></i> Store Zone</button>
-                <?php else: ?>
+            <?php if (!$isStoreZoneReport): ?>
+                <div class="tab-bar" id="tabBar">
                     <button type="button" class="tab-btn active" data-tab="receive"><i class="fa-solid fa-inbox"></i> Receive</button>
                     <button type="button" class="tab-btn" data-tab="hold"><i class="fa-solid fa-pause-circle"></i> Hold</button>
                     <button type="button" class="tab-btn" data-tab="pending"><i class="fa-solid fa-hourglass-half"></i> Pending</button>
-                <?php endif; ?>
-            </div>
+                </div>
+            <?php endif; ?>
         </div>
 
         <div class="table-card">

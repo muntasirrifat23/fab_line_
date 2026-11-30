@@ -424,12 +424,13 @@ switch ($action) {
                   MCDIA, CUSTOMER, O_T, SL, FTYPE, FGSM, FDIA, FEEDER_PLAN, LOT_NO,
                   YTYPE, YCOUNT, YBRAND, CATEGORY, DOP, DID, SILICON, NONSILICON,
                   NWASH, EWASH, ENZYME, NONENZYME, PEACH, BRUSH, AOP, SOFTENER,
-                  NONSOFTENER, OTHERS)
+                  NONSOFTENER, OTHERS, SHEARING, SINGEING, HEAT_SET)
                  SELECT BUDAT, ?, ROLL, PO_NUMBER, QTY, SONO, BUYER, STYLE, COLOR,
                         DYMCNO, MCDIA, CUSTOMER, O_T, SL, FTYPE, FGSM, FDIA,
                         FEEDER_PLAN, LOT_NO, YTYPE, YCOUNT, YBRAND, CATEGORY, DOP,
                         DID, SILICON, NONSILICON, NWASH, EWASH, ENZYME, NONENZYME,
-                        PEACH, BRUSH, AOP, SOFTENER, NONSOFTENER, OTHERS
+                        PEACH, BRUSH, AOP, SOFTENER, NONSOFTENER, OTHERS,
+                        SHEARING, SINGEING, HEAT_SET
                  FROM dyeing_batch_delivery
                  WHERE BCARD = ? AND ROLL = ?"
             );

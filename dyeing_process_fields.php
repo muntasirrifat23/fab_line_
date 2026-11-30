@@ -4,18 +4,14 @@ function dyeingProcessFieldNames()
 {
     return [
         'SILICON', 'NONSILICON', 'NWASH', 'EWASH', 'ENZYME', 'NONENZYME',
-        'PEACH', 'BRUSH', 'AOP', 'SOFTENER', 'NONSOFTENER', 'OTHERS'
+        'PEACH', 'BRUSH', 'AOP', 'SOFTENER', 'NONSOFTENER', 'OTHERS',
+        'SHEARING', 'SINGEING', 'HEAT_SET'
     ];
-}
-
-function dyeingBatchCardExtraProcessFieldNames()
-{
-    return ['SHEARING', 'SINGEING', 'HEAT_SET'];
 }
 
 function dyeingBatchCardProcessFieldNames()
 {
-    return array_merge(dyeingProcessFieldNames(), dyeingBatchCardExtraProcessFieldNames());
+    return dyeingProcessFieldNames();
 }
 
 function ensureDyeingBatchCreatorColumns($db)
@@ -331,6 +327,121 @@ function ensureDyeingCountColumn($db, $table)
     )) {
         throw new RuntimeException('Could not add DCOUNT to ' . $table . ': ' . $db->error);
     }
+
+    if ($table === 'dyeing_load' || $table === 'dyeing_unload') {
+        $columns = [];
+        $columnsResult = $db->query('SHOW COLUMNS FROM `' . $table . '`');
+        if (!$columnsResult) {
+            throw new RuntimeException('Could not inspect ' . $table . ' column order: ' . $db->error);
+        }
+        while ($column = $columnsResult->fetch_assoc()) {
+            $columns[] = strtoupper($column['Field']);
+        }
+        $columnsResult->free();
+        $lastColumn = end($columns);
+        if ($lastColumn !== 'DCOUNT') {
+            $columnsWithoutCount = array_values(array_diff($columns, ['DCOUNT']));
+            positionDyeingColumnsAfter($db, $table, ['DCOUNT'], end($columnsWithoutCount), true);
+        }
+    }
+}
+
+function positionDyeingColumnsAfter($db, $table, $fields, $after, $moveToLast = false)
+{
+    $result = $db->query('SHOW COLUMNS FROM `' . $table . '`');
+    if (!$result) {
+        throw new RuntimeException('Could not inspect ' . $table . ' column order: ' . $db->error);
+    }
+    $columns = [];
+    $columnDefinitions = [];
+    while ($column = $result->fetch_assoc()) {
+        $name = strtoupper($column['Field']);
+        $columns[] = $name;
+
+        $definition = '`' . $column['Field'] . '` ' . $column['Type'];
+        if (!empty($column['Collation'])) {
+            $definition .= ' COLLATE ' . $column['Collation'];
+        }
+        $definition .= strtoupper($column['Null']) === 'YES' ? ' NULL' : ' NOT NULL';
+        if ($column['Default'] !== null) {
+            $default = (string) $column['Default'];
+            if (preg_match('/^CURRENT_TIMESTAMP(?:\\(\\d*\\))?$/i', $default)) {
+                $definition .= ' DEFAULT ' . $default;
+            } elseif (preg_match('/^(tinyint|smallint|mediumint|int|bigint|decimal|numeric|float|double|bit)/i', $column['Type'])) {
+                $definition .= ' DEFAULT ' . $default;
+            } else {
+                $definition .= " DEFAULT '" . $db->real_escape_string($default) . "'";
+            }
+        }
+        if (!empty($column['Extra']) && stripos($column['Extra'], 'DEFAULT_GENERATED') === false) {
+            $definition .= ' ' . $column['Extra'];
+        }
+        if (!empty($column['Comment'])) {
+            $definition .= " COMMENT '" . $db->real_escape_string($column['Comment']) . "'";
+        }
+        $columnDefinitions[$name] = $definition;
+    }
+    $result->free();
+
+    $after = strtoupper($after);
+    if (!in_array($after, $columns, true)) {
+        throw new RuntimeException('Could not position columns in ' . $table . ': anchor ' . $after . ' is missing.');
+    }
+
+    foreach ($fields as $field) {
+        $field = strtoupper($field);
+        if (!in_array($field, $columns, true)) {
+            throw new RuntimeException('Could not position columns in ' . $table . ': ' . $field . ' is missing.');
+        }
+        $fieldIndex = array_search($field, $columns, true);
+        $afterIndex = array_search($after, $columns, true);
+        if (($moveToLast && $fieldIndex === count($columns) - 1) ||
+            (!$moveToLast && $fieldIndex === $afterIndex + 1)) {
+            $after = $field;
+            continue;
+        }
+        if (!$db->query(
+            'ALTER TABLE `' . $table . '` MODIFY COLUMN ' . $columnDefinitions[$field] . ' AFTER `' . $after . '`'
+        )) {
+            throw new RuntimeException('Could not position ' . $field . ' in ' . $table . ': ' . $db->error);
+        }
+        array_splice($columns, $fieldIndex, 1);
+        $afterIndex = array_search($after, $columns, true);
+        array_splice($columns, $afterIndex + 1, 0, [$field]);
+        $after = $field;
+    }
+}
+
+function ensureDyeingProcessColumnOrder($db, $table)
+{
+    $processFields = dyeingProcessFieldNames();
+    if ($table === 'dyeing_batch_delivery' || $table === 'dyeing_batch_verification') {
+        positionDyeingColumnsAfter($db, $table, ['SHEARING', 'SINGEING', 'HEAT_SET'], 'OTHERS');
+    } elseif ($table === 'dyeing_load' || $table === 'dyeing_unload') {
+        $columnsResult = $db->query('SHOW COLUMNS FROM `' . $table . '`');
+        if (!$columnsResult) {
+            throw new RuntimeException('Could not inspect ' . $table . ' column order: ' . $db->error);
+        }
+        $columns = [];
+        while ($column = $columnsResult->fetch_assoc()) {
+            $columns[] = strtoupper($column['Field']);
+        }
+        $columnsResult->free();
+        if (!in_array('DCOUNT', $columns, true)) {
+            return;
+        }
+        if (end($columns) !== 'DCOUNT') {
+            $columnsWithoutCount = array_values(array_diff($columns, ['DCOUNT']));
+            positionDyeingColumnsAfter($db, $table, ['DCOUNT'], end($columnsWithoutCount), true);
+        }
+    } elseif ($table === 'dyeing_roll_verification') {
+        positionDyeingColumnsAfter(
+            $db,
+            $table,
+            array_merge($processFields, ['DCOUNT', 'CREATEDAT', 'DOP', 'DID']),
+            'CATEGORY'
+        );
+    }
 }
 
 function ensureDyeingProcessColumns($db, $table)
@@ -340,7 +451,8 @@ function ensureDyeingProcessColumns($db, $table)
         'dyeing_batch_delivery',
         'dyeing_batch_verification',
         'dyeing_load',
-        'dyeing_unload'
+        'dyeing_unload',
+        'dyeing_roll_verification'
     ];
     if (!in_array($table, $allowedTables, true)) {
         throw new InvalidArgumentException('Unsupported dyeing process table.');
@@ -356,10 +468,7 @@ function ensureDyeingProcessColumns($db, $table)
     }
     $columnsResult->free();
 
-    $addedFields = [];
-    $processFields = $table === 'dyeing_batch_card'
-        ? dyeingBatchCardProcessFieldNames()
-        : dyeingProcessFieldNames();
+    $processFields = dyeingProcessFieldNames();
     foreach ($processFields as $field) {
         if (in_array($field, $columns, true)) {
             continue;
@@ -369,16 +478,17 @@ function ensureDyeingProcessColumns($db, $table)
         )) {
             throw new RuntimeException('Could not add ' . $field . ' to ' . $table . ': ' . $db->error);
         }
-        $addedFields[] = $field;
     }
+    ensureDyeingProcessColumnOrder($db, $table);
 
     $sources = [
         'dyeing_batch_delivery' => 'dyeing_batch_card',
         'dyeing_batch_verification' => 'dyeing_batch_delivery',
-        'dyeing_load' => 'dyeing_batch_card',
-        'dyeing_unload' => 'dyeing_load'
+        'dyeing_load' => 'dyeing_batch_verification',
+        'dyeing_unload' => 'dyeing_load',
+        'dyeing_roll_verification' => 'dyeing_batch_verification'
     ];
-    if (!$addedFields || !isset($sources[$table])) {
+    if (!isset($sources[$table])) {
         return;
     }
 
@@ -401,10 +511,16 @@ function ensureDyeingProcessColumns($db, $table)
     }
     $targetColumnsResult->free();
 
+    $fieldsToBackfill = array_values(array_intersect($processFields, $sourceColumns, $targetColumns));
+    if (!$fieldsToBackfill) {
+        ensureDyeingProcessColumnOrder($db, $table);
+        return;
+    }
+
     $sourceFields = [];
     $assignments = [];
     $emptyChecks = [];
-    foreach ($addedFields as $field) {
+    foreach ($fieldsToBackfill as $field) {
         $sourceFields[] = 'MAX(`' . $field . '`) AS `' . $field . '`';
         $assignments[] = '`destination`.`' . $field . '` = CASE
             WHEN `destination`.`' . $field . '` IS NULL OR `destination`.`' . $field . '` = \'\'
@@ -414,7 +530,23 @@ function ensureDyeingProcessColumns($db, $table)
         $emptyChecks[] = '(`destination`.`' . $field . '` IS NULL OR `destination`.`' . $field . '` = \'\')';
     }
     $sourceTable = $sources[$table];
-    if (in_array('BATCH_LINE_ID', $targetColumns, true) &&
+    if ($table === 'dyeing_roll_verification' &&
+        in_array('DCOUNT', $targetColumns, true) &&
+        in_array('DCOUNT', $sourceColumns, true) &&
+        in_array('ROLL', $targetColumns, true) &&
+        in_array('ROLL', $sourceColumns, true)) {
+        $backfillSql = 'UPDATE `' . $table . '` AS `destination`
+            INNER JOIN (
+                SELECT `BCARD`, `ROLL`, `DCOUNT`, ' . implode(', ', $sourceFields) . '
+                FROM `' . $sourceTable . '`
+                GROUP BY `BCARD`, `ROLL`, `DCOUNT`
+            ) AS `source`
+                ON TRIM(`source`.`BCARD`) = TRIM(`destination`.`BCARD`)
+                AND TRIM(`source`.`ROLL`) = TRIM(`destination`.`ROLL`)
+                AND `source`.`DCOUNT` = `destination`.`DCOUNT`
+            SET ' . implode(', ', $assignments) . '
+            WHERE (' . implode(' OR ', $emptyChecks) . ')';
+    } elseif (in_array('BATCH_LINE_ID', $targetColumns, true) &&
         in_array('BATCH_LINE_ID', $sourceColumns, true)) {
         $backfillSql = 'UPDATE `' . $table . '` AS `destination`
             INNER JOIN (
@@ -456,6 +588,7 @@ function ensureDyeingProcessColumns($db, $table)
     if (!$db->query($backfillSql)) {
         throw new RuntimeException('Could not backfill dyeing process fields in ' . $table . ': ' . $db->error);
     }
+    ensureDyeingProcessColumnOrder($db, $table);
 }
 
 function ensureDyeingBatchLineSchema($db)

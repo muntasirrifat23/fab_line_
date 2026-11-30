@@ -513,7 +513,12 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                         completed: true
                     };
                 });
+                var includedCards = Object.create(null);
+                completedBatches.forEach(function(savedBatch) {
+                    includedCards[String(savedBatch.card_no)] = true;
+                });
                 if (batch) {
+                    includedCards[String(batch.card_no)] = true;
                     groups.push({
                         card_no: batch.card_no,
                         rows: Array.from(scannedRolls.values()),
@@ -523,6 +528,18 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                         completed: false
                     });
                 }
+                loadedBatches.forEach(function(loadedBatch, cardNo) {
+                    var batchKey = String(cardNo);
+                    if (includedCards[batchKey]) return;
+                    groups.push({
+                        card_no: batchKey,
+                        rows: [],
+                        target_groups: loadedBatch.groups,
+                        target_qty: Number(loadedBatch.target_qty) || 0,
+                        remarks: remarksByBatch.get(batchKey) || '',
+                        completed: false
+                    });
+                });
                 return groups;
             }
 
@@ -844,12 +861,8 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
 
                 Promise.resolve().then(function() {
                     if (delivered) return;
-                    if (!batch) {
-                        showScanPopup('Scan the Batch Card QR before scanning its roll.', 'Batch Card Required', 'warning');
-                        return;
-                    }
-                    if (batchAlreadyDelivered) {
-                        showScanPopup(alreadyDeliveredMessage, 'Batch Already Delivered', 'error');
+                    if (!loadedBatches.size) {
+                        showScanPopup('Scan one or more Batch Card QRs before scanning a roll.', 'Batch Card Required', 'warning');
                         return;
                     }
                     var duplicateRoll = scannedRolls.has(roll) || completedBatches.some(function(savedBatch) {
@@ -861,24 +874,62 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                         showScanPopup('Roll ' + roll + ' has already been scanned for this challan.');
                         return;
                     }
-                    return api('load_batch_by_roll', {card_no: batch.card_no, roll: roll}).then(function(response) {
-                        var row = response.roll;
-                        var targetGroup = batch.groups.find(function(group) {
-                            return String(group.GROUP_ID) === String(row.GROUP_ID);
+                    var cardNos = Array.from(loadedBatches.keys());
+                    if (batch) {
+                        cardNos = [String(batch.card_no)].concat(cardNos.filter(function(cardNo) {
+                            return String(cardNo) !== String(batch.card_no);
+                        }));
+                    }
+                    return api('load_batch_by_roll', {card_nos: cardNos, roll: roll}).then(function(response) {
+                        var deliveryGroups = getDeliveryGroups();
+                        var selectedCandidate = null;
+                        var bestOverQuantity = null;
+                        response.candidates.some(function(candidate) {
+                            var candidateBatch = loadedBatches.get(String(candidate.card_no));
+                            if (!candidateBatch) return false;
+                            var targetGroup = candidateBatch.groups.find(function(group) {
+                                return String(group.GROUP_ID) === String(candidate.group_id);
+                            });
+                            if (!targetGroup) return false;
+
+                            var currentGroup = deliveryGroups.find(function(group) {
+                                return String(group.card_no) === String(candidate.card_no);
+                            });
+                            var pendingQty = currentGroup
+                                ? (getPendingQtyByGroup(currentGroup.rows).get(String(candidate.group_id)) || 0)
+                                : 0;
+                            var availableQty = Math.max(0, Number(targetGroup.REMAINING_QTY) - pendingQty);
+                            var overQty = Number(candidate.roll.QTY) - availableQty;
+                            if (overQty > 0.0005) {
+                                if (!bestOverQuantity || overQty < bestOverQuantity.overQty) {
+                                    bestOverQuantity = {
+                                        cardNo: candidate.card_no,
+                                        availableQty: availableQty,
+                                        overQty: overQty
+                                    };
+                                }
+                                return false;
+                            }
+                            selectedCandidate = candidate;
+                            return true;
                         });
-                        if (!targetGroup) {
-                            throw new Error('This roll does not match a quantity group on the selected batch.');
+
+                        if (!selectedCandidate) {
+                            if (bestOverQuantity) {
+                                throw new Error(
+                                    'OVER QUANTITY: Roll ' + roll + ' exceeds the remaining ' +
+                                    formatQty(bestOverQuantity.availableQty) + ' KG in Batch Card ' +
+                                    bestOverQuantity.cardNo + ' by ' + formatQty(bestOverQuantity.overQty) +
+                                    ' KG. The roll was not added.'
+                                );
+                            }
+                            throw new Error('This roll does not match any available scanned batch.');
                         }
-                        var pendingQty = getPendingQtyByGroup(Array.from(scannedRolls.values()))
-                            .get(String(targetGroup.GROUP_ID)) || 0;
-                        var availableQty = Number(targetGroup.REMAINING_QTY) - pendingQty;
-                        if (Number(row.QTY) - availableQty > 0.0005) {
-                            throw new Error(
-                                'Only ' + formatQty(Math.max(0, availableQty)) +
-                                ' KG remains for this PO / Fabrics Type / Color. Roll ' + roll +
-                                ' has ' + formatQty(row.QTY) + ' KG and was not added.'
-                            );
-                        }
+
+                        var selectedBatch = loadedBatches.get(String(selectedCandidate.card_no));
+                        activateBatch(selectedBatch);
+                        var row = selectedCandidate.roll;
+                        row.card_no = selectedCandidate.card_no;
                         scannedRolls.set(roll, row);
                         scannedPanel.classList.remove('is-hidden');
                         renderScannedRows();
@@ -894,7 +945,12 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                         );
                     });
                 }).catch(function(error) {
-                    showScanPopup(error.message);
+                    var isOverQuantity = error.message.indexOf('OVER QUANTITY:') === 0;
+                    showScanPopup(
+                        error.message,
+                        isOverQuantity ? 'Over Quantity' : undefined,
+                        isOverQuantity ? 'warning' : undefined
+                    );
                 }).then(function() {
                     finishScan();
                 });
@@ -1317,7 +1373,9 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                 gatePassNoInput.value = gatePassNo;
                 vehicleNoInput.value = vehicleNo;
                 api('confirm_delivery', {
-                    batches: deliveryGroups.map(function(group) {
+                    batches: deliveryGroups.filter(function(group) {
+                        return group.rows.length > 0;
+                    }).map(function(group) {
                         var scannedQty = group.rows.reduce(function(total, row) {
                             return total + (Number(row.QTY) || 0);
                         }, 0);

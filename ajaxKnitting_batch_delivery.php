@@ -498,19 +498,32 @@ try {
     }
 
     if ($action === 'load_batch_by_roll') {
-        $cardNo = isset($input['card_no']) && is_scalar($input['card_no'])
-            ? trim((string)$input['card_no'])
-            : (isset($_GET['card_no']) ? trim((string)$_GET['card_no']) : '');
+        $cardNos = isset($input['card_nos']) && is_array($input['card_nos'])
+            ? $input['card_nos']
+            : [];
+        if (!$cardNos) {
+            $cardNo = isset($input['card_no']) && is_scalar($input['card_no'])
+                ? trim((string)$input['card_no'])
+                : (isset($_GET['card_no']) ? trim((string)$_GET['card_no']) : '');
+            if ($cardNo !== '') {
+                $cardNos[] = $cardNo;
+            }
+        }
         $roll = isset($input['roll']) && is_scalar($input['roll'])
             ? trim((string)$input['roll'])
             : (isset($_GET['roll']) ? trim((string)$_GET['roll']) : '');
-        if ($cardNo === '' || $roll === '') {
-            respond(['success' => false, 'message' => 'Scan a Batch Card first, then scan a knitting roll.'], 400);
+        if (!$cardNos || $roll === '' || count($cardNos) > 50) {
+            respond(['success' => false, 'message' => 'Scan one or more Batch Cards first, then scan a knitting roll.'], 400);
         }
-
-        $batch = fetchDeliveryBatchRows($db, $cardNo);
-        if (!$batch['groups']) {
-            respond(['success' => false, 'message' => 'Batch Card ' . $cardNo . ' was not found.'], 404);
+        $uniqueCardNos = [];
+        foreach ($cardNos as $requestedCardNo) {
+            if (!is_scalar($requestedCardNo) || trim((string)$requestedCardNo) === '') {
+                respond(['success' => false, 'message' => 'One of the scanned Batch Card numbers is invalid.'], 400);
+            }
+            $requestedCardNo = trim((string)$requestedCardNo);
+            if (!in_array($requestedCardNo, $uniqueCardNos, true)) {
+                $uniqueCardNos[] = $requestedCardNo;
+            }
         }
         $rollStmt = $db->prepare(
             'SELECT DBDTID FROM dyeing_batch_delivery WHERE TRIM(ROLL) = ? LIMIT 1'
@@ -531,43 +544,75 @@ try {
         }
 
         $knittingRoll = fetchKnittingRoll($db, $roll);
-        $group = findDeliveryGroup(
-            $batch['groups'],
-            $knittingRoll['PO_NUMBER'],
-            $knittingRoll['FTYPE'],
-            $knittingRoll['COLOR']
-        );
-        if (!$group) {
-            respond([
-                'success' => false,
-                'message' => 'Roll ' . $roll . ' does not match this batch by PO Number, Fabrics Type and Color.'
-            ], 422);
-        }
-        if ((float)$group['REMAINING_QTY'] <= 0) {
-            respond([
-                'success' => false,
-                'message' => 'This PO / Fabrics Type / Color quantity is already fulfilled.'
-            ], 409);
-        }
         $rollQty = (float)formatDeliveryQuantity($knittingRoll['QTY']);
-        if ($rollQty - (float)$group['REMAINING_QTY'] > 0.0005) {
+        $candidates = [];
+        $overQuantityCandidates = [];
+        foreach ($uniqueCardNos as $candidateCardNo) {
+            $candidateBatch = fetchDeliveryBatchRows($db, $candidateCardNo);
+            if (!$candidateBatch['groups']) {
+                continue;
+            }
+            $group = findDeliveryGroup(
+                $candidateBatch['groups'],
+                $knittingRoll['PO_NUMBER'],
+                $knittingRoll['FTYPE'],
+                $knittingRoll['COLOR']
+            );
+            if (!$group) {
+                continue;
+            }
+
+            $remainingQty = (float)$group['REMAINING_QTY'];
+            $overQty = $rollQty - $remainingQty;
+            if ($overQty > 0.0005) {
+                $overQuantityCandidates[] = [
+                    'card_no' => $candidateCardNo,
+                    'remaining_qty' => $remainingQty,
+                    'over_qty' => $overQty
+                ];
+                continue;
+            }
+
+            $rollRow = array_merge($group, $knittingRoll);
+            $rollRow['GROUP_ID'] = $group['GROUP_ID'];
+            $rollRow['BATCH_LINE_ID'] = $group['BATCH_LINE_ID'];
+            $rollRow['QTY'] = formatDeliveryQuantity($rollQty);
+            $rollRow['card_no'] = $candidateCardNo;
+            $candidates[] = [
+                'card_no' => $candidateCardNo,
+                'roll' => $rollRow,
+                'group_id' => $group['GROUP_ID']
+            ];
+        }
+
+        if (!$candidates && $overQuantityCandidates) {
+            usort($overQuantityCandidates, function ($left, $right) {
+                return $left['over_qty'] <=> $right['over_qty'];
+            });
+            $overQuantity = $overQuantityCandidates[0];
             respond([
                 'success' => false,
-                'message' => 'Roll ' . $roll . ' is ' . formatDeliveryQuantity($rollQty) .
-                    ' KG, but only ' . formatDeliveryQuantity($group['REMAINING_QTY']) .
-                    ' KG remains for this PO / Fabrics Type / Color. The roll was not added.'
+                'message' => 'OVER QUANTITY: Roll ' . $roll . ' has ' . formatDeliveryQuantity($rollQty) .
+                    ' KG, exceeding the remaining ' . formatDeliveryQuantity($overQuantity['remaining_qty']) .
+                    ' KG in Batch Card ' . $overQuantity['card_no'] . ' by ' .
+                    formatDeliveryQuantity($overQuantity['over_qty']) .
+                    ' KG for this PO / Fabrics Type / Color. The roll was not added.'
             ], 409);
         }
 
-        $rollRow = array_merge($group, $knittingRoll);
-        $rollRow['GROUP_ID'] = $group['GROUP_ID'];
-        $rollRow['BATCH_LINE_ID'] = $group['BATCH_LINE_ID'];
-        $rollRow['QTY'] = formatDeliveryQuantity($rollQty);
+        if (!$candidates) {
+            respond([
+                'success' => false,
+                'message' => 'Roll ' . $roll . ' does not match any scanned Batch Card by PO Number, Fabrics Type and Color.'
+            ], 422);
+        }
+
         respond([
             'success' => true,
-            'card_no' => $cardNo,
-            'roll' => $rollRow,
-            'group_id' => $group['GROUP_ID']
+            'card_no' => $candidates[0]['card_no'],
+            'roll' => $candidates[0]['roll'],
+            'group_id' => $candidates[0]['group_id'],
+            'candidates' => $candidates
         ]);
     }
 
@@ -774,8 +819,9 @@ try {
               BUYER, STYLE, COLOR, DYMCNO, MCDIA, CUSTOMER, O_T, SL, FTYPE, FGSM, FDIA,
               FEEDER_PLAN, LOT_NO, YTYPE, YCOUNT, YBRAND, CATEGORY, GATE_PASS_NO, VEHICLE_NO,
               SILICON, NONSILICON, NWASH, EWASH, ENZYME, NONENZYME, PEACH, BRUSH, AOP,
-              SOFTENER, NONSOFTENER, OTHERS, DELIVERY_REMARKS, DOP, DID)
-             VALUES (" . implode(', ', array_fill(0, 43, '?')) . ")"
+              SOFTENER, NONSOFTENER, OTHERS, SHEARING, SINGEING, HEAT_SET,
+              DELIVERY_REMARKS, DOP, DID)
+             VALUES (" . implode(', ', array_fill(0, 46, '?')) . ")"
         );
         if (!$stmt) {
             throw new RuntimeException('Database error: ' . $db->error);
@@ -829,6 +875,9 @@ try {
                     $processValues['SOFTENER'],
                     $processValues['NONSOFTENER'],
                     $processValues['OTHERS'],
+                    $processValues['SHEARING'],
+                    $processValues['SINGEING'],
+                    $processValues['HEAT_SET'],
                     $validatedBatch['remarks'],
                     $dop,
                     $did

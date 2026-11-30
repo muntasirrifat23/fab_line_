@@ -151,7 +151,8 @@ if ($action === 'update_decisions') {
                 MCDIA, CUSTOMER, O_T, SL, FTYPE, FGSM, FDIA, FEEDER_PLAN, LOT_NO,
                 YTYPE, YCOUNT, YBRAND, CATEGORY, SINCHARGE, SUPERVISOR, BINCHARGE,
                 BMANAGER, DOP, DID, SILICON, NONSILICON, NWASH, EWASH, ENZYME,
-                NONENZYME, PEACH, BRUSH, AOP, SOFTENER, NONSOFTENER, OTHERS
+                NONENZYME, PEACH, BRUSH, AOP, SOFTENER, NONSOFTENER, OTHERS,
+                SHEARING, SINGEING, HEAT_SET
             )
             SELECT d.BUDAT, d.BCARD, d.ROLL, ?, d.PO_NUMBER, d.QTY, d.SONO, d.BUYER,
                    d.STYLE, d.COLOR, d.DYMCNO, d.MCDIA, d.CUSTOMER, d.O_T, d.SL,
@@ -159,7 +160,7 @@ if ($action === 'update_decisions') {
                    d.YCOUNT, d.YBRAND, d.CATEGORY, ?, ?, ?, ?, d.DOP, d.DID,
                    d.SILICON, d.NONSILICON, d.NWASH, d.EWASH, d.ENZYME,
                    d.NONENZYME, d.PEACH, d.BRUSH, d.AOP, d.SOFTENER,
-                   d.NONSOFTENER, d.OTHERS
+                   d.NONSOFTENER, d.OTHERS, d.SHEARING, d.SINGEING, d.HEAT_SET
             FROM dyeing_batch_delivery d
             LEFT JOIN dyeing_batch_verification v
                 ON v.BCARD = d.BCARD AND v.ROLL = d.ROLL AND v.DCOUNT = ?
@@ -357,7 +358,8 @@ try {
         MCDIA, CUSTOMER, O_T, SL, FTYPE, FGSM, FDIA, FEEDER_PLAN, LOT_NO,
         YTYPE, YCOUNT, YBRAND, CATEGORY, SINCHARGE, SUPERVISOR, BINCHARGE,
         BMANAGER, DOP, DID, SILICON, NONSILICON, NWASH, EWASH, ENZYME,
-        NONENZYME, PEACH, BRUSH, AOP, SOFTENER, NONSOFTENER, OTHERS
+        NONENZYME, PEACH, BRUSH, AOP, SOFTENER, NONSOFTENER, OTHERS,
+        SHEARING, SINGEING, HEAT_SET
     )
     SELECT d.BUDAT, d.BCARD, d.ROLL, ?, d.PO_NUMBER, d.QTY, d.SONO, d.BUYER,
            d.STYLE, d.COLOR, d.DYMCNO, d.MCDIA, d.CUSTOMER, d.O_T, d.SL,
@@ -365,7 +367,7 @@ try {
            d.YCOUNT, d.YBRAND, d.CATEGORY, ?, ?, ?, ?, d.DOP, d.DID,
            d.SILICON, d.NONSILICON, d.NWASH, d.EWASH, d.ENZYME,
            d.NONENZYME, d.PEACH, d.BRUSH, d.AOP, d.SOFTENER,
-           d.NONSOFTENER, d.OTHERS
+           d.NONSOFTENER, d.OTHERS, d.SHEARING, d.SINGEING, d.HEAT_SET
     FROM dyeing_batch_delivery d
     WHERE d.BCARD = ?
       AND NOT EXISTS (

@@ -366,9 +366,10 @@ if ($action === 'start_load') {
          (BUDAT, BCARD, ROLL, DCOUNT, PO_NUMBER, QTY, SONO, SHIFT, BUYER, STYLE, COLOR,
           MCNO, MCDIA, CUSTOMER, O_T, SL, FTYPE, FGSM, FDIA, FEEDER_PLAN, LOT_NO,
           YTYPE, YCOUNT, YBRAND, CATEGORY, DOP, DID, SILICON, NONSILICON, NWASH,
-          EWASH, ENZYME, NONENZYME, PEACH, BRUSH, AOP, SOFTENER, NONSOFTENER, OTHERS)
+          EWASH, ENZYME, NONENZYME, PEACH, BRUSH, AOP, SOFTENER, NONSOFTENER, OTHERS,
+          SHEARING, SINGEING, HEAT_SET)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                 ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                 ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     );
     if (!$insertStmt) {
         $db->rollback();
@@ -409,7 +410,7 @@ if ($action === 'start_load') {
         $verifiedOperatorId = $operator['DY_OP_ID'];
 
         if (!$insertStmt->bind_param(
-            'sssi' . str_repeat('s', 35),
+            'sssi' . str_repeat('s', 38),
             $budat,
             $batchCard,
             $roll,
@@ -448,7 +449,10 @@ if ($action === 'start_load') {
             $processValues['AOP'],
             $processValues['SOFTENER'],
             $processValues['NONSOFTENER'],
-            $processValues['OTHERS']
+            $processValues['OTHERS'],
+            $processValues['SHEARING'],
+            $processValues['SINGEING'],
+            $processValues['HEAT_SET']
         ) || !$insertStmt->execute()) {
             $error = $insertStmt->error;
             $insertStmt->close();

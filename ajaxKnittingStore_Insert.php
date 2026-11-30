@@ -56,23 +56,44 @@ function insertKnittingStoreRoll($statement, $item, $rackNo, $rackLocation, $una
 }
 
 function assertKnittingRollPassed($db, $roll) {
-    $escapedRoll = mysqli_real_escape_string($db, $roll);
-    $sql = "SELECT QC_STATUS FROM knitting_store_zone
-        WHERE TRIM(ROLL) = '$escapedRoll'
-        ORDER BY KSZTID DESC
-        LIMIT 1";
-    $result = mysqli_query($db, $sql);
+    $statement = mysqli_prepare(
+        $db,
+        'SELECT PO_NUMBER, QC_STATUS
+         FROM knitting_store_zone
+         WHERE TRIM(ROLL) = ?
+         ORDER BY KSZTID DESC
+         LIMIT 1'
+    );
+    if (!$statement) {
+        throw new RuntimeException('Unable to prepare Store Common Zone lookup for Roll ' . $roll . ': ' . mysqli_error($db));
+    }
+
+    mysqli_stmt_bind_param($statement, 's', $roll);
+    if (!mysqli_stmt_execute($statement)) {
+        $error = mysqli_stmt_error($statement);
+        mysqli_stmt_close($statement);
+        throw new RuntimeException('Unable to verify Store Common Zone data for Roll ' . $roll . ': ' . $error);
+    }
+
+    $result = mysqli_stmt_get_result($statement);
     if (!$result) {
-        throw new Exception('Unable to verify Store Common Zone data for Roll ' . $roll . ': ' . mysqli_error($db));
+        $error = mysqli_stmt_error($statement);
+        mysqli_stmt_close($statement);
+        throw new RuntimeException('Unable to read Store Common Zone data for Roll ' . $roll . ': ' . $error);
     }
 
     $zoneRoll = mysqli_fetch_assoc($result);
+    mysqli_free_result($result);
+    mysqli_stmt_close($statement);
+
     if (!$zoneRoll) {
         throw new RuntimeException('ROLL_ZONE_NOT_FOUND:' . $roll);
     }
     if (strtolower(trim((string) $zoneRoll['QC_STATUS'])) !== 'passed') {
         throw new RuntimeException('ROLL_NOT_QC_PASSED:' . $roll);
     }
+
+    return (string) ($zoneRoll['PO_NUMBER'] ?? '');
 }
 
 if (!isset($db) || !$db) {
@@ -220,8 +241,10 @@ try {
     mysqli_stmt_close($duplicateCheck);
     $duplicateCheck = null;
 
+    $zonePoNumbers = [];
     foreach ($items as $item) {
-        assertKnittingRollPassed($db, trim((string) $item['ROLL']));
+        $roll = trim((string) $item['ROLL']);
+        $zonePoNumbers[strtoupper($roll)] = assertKnittingRollPassed($db, $roll);
     }
 
     $insertStatement = mysqli_prepare($db, $insertSql);
@@ -248,6 +271,7 @@ try {
                 $updatedCount++;
             }
         } else {
+            $item['PO_NUMBER'] = $zonePoNumbers[strtoupper($roll)];
             insertKnittingStoreRoll($insertStatement, $item, $rackNo, $rackLocation, $uname, $uid);
         }
     }

@@ -147,7 +147,8 @@ $sourceFields = 'BUDAT, BCARD, ROLL, DCOUNT, PO_NUMBER, QTY, SONO, SHIFT, BUYER,
                  MCNO, MCDIA, CUSTOMER, O_T, SL, FTYPE, FGSM, FDIA, FEEDER_PLAN,
                  LOT_NO, YTYPE, YCOUNT, YBRAND, CATEGORY, DOP, DID, DYSTART,
                  SILICON, NONSILICON, NWASH, EWASH, ENZYME, NONENZYME, PEACH,
-                 BRUSH, AOP, SOFTENER, NONSOFTENER, OTHERS';
+                 BRUSH, AOP, SOFTENER, NONSOFTENER, OTHERS, SHEARING, SINGEING,
+                 HEAT_SET';
 
 if ($action === 'load_batch') {
     $countStmt = $db->prepare(
@@ -332,9 +333,9 @@ $insertStmt = $db->prepare(
       MCNO, MCDIA, CUSTOMER, O_T, SL, FTYPE, FGSM, FDIA, FEEDER_PLAN, LOT_NO,
       YTYPE, YCOUNT, YBRAND, CATEGORY, DOP, DID, DYSTART, SILICON, NONSILICON,
       NWASH, EWASH, ENZYME, NONENZYME, PEACH, BRUSH, AOP, SOFTENER, NONSOFTENER,
-      OTHERS)
+      OTHERS, SHEARING, SINGEING, HEAT_SET)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-             ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+             ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
 );
 if (!$insertStmt) {
     $db->rollback();
@@ -376,7 +377,7 @@ foreach ($rows as $row) {
     }
 
     if (!$insertStmt->bind_param(
-        'sssi' . str_repeat('s', 36),
+        'sssi' . str_repeat('s', 39),
         $budat,
         $batchCard,
         $roll,
@@ -416,7 +417,10 @@ foreach ($rows as $row) {
         $processValues['AOP'],
         $processValues['SOFTENER'],
         $processValues['NONSOFTENER'],
-        $processValues['OTHERS']
+        $processValues['OTHERS'],
+        $processValues['SHEARING'],
+        $processValues['SINGEING'],
+        $processValues['HEAT_SET']
     ) || !$insertStmt->execute()) {
         $error = $insertStmt->error;
         $insertStmt->close();
