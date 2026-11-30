@@ -138,6 +138,9 @@ try {
                                COALESCE(v.SOFTENER, d.SOFTENER) AS SOFTENER,
                                COALESCE(v.NONSOFTENER, d.NONSOFTENER) AS NONSOFTENER,
                                COALESCE(v.OTHERS, d.OTHERS) AS OTHERS,
+                               COALESCE(v.SHEARING, d.SHEARING) AS SHEARING,
+                               COALESCE(v.SINGEING, d.SINGEING) AS SINGEING,
+                               COALESCE(v.HEAT_SET, d.HEAT_SET) AS HEAT_SET,
                                COALESCE(v.DCOUNT, 1) AS DCOUNT,
                                v.SINCHARGE, v.SUPERVISOR, v.BINCHARGE, v.BMANAGER,
                                CASE
@@ -181,7 +184,7 @@ try {
                                d.FTYPE, d.FGSM, d.FDIA, d.YTYPE, d.YCOUNT, d.YBRAND,
                                d.SILICON, d.NONSILICON, d.NWASH, d.EWASH, d.ENZYME,
                                d.NONENZYME, d.PEACH, d.BRUSH, d.AOP, d.SOFTENER,
-                               d.NONSOFTENER, d.OTHERS,
+                               d.NONSOFTENER, d.OTHERS, d.SHEARING, d.SINGEING, d.HEAT_SET,
                                'verification' AS VERIFICATION_STATUS
                         FROM dyeing_batch_delivery d";
         }
@@ -560,7 +563,7 @@ function h($value)
                                         <td data-column="YBRAND"><?php echo h($row['YBRAND']); ?></td>
                                         <td data-column="PROCESS" data-process-cell>
                                             <div class="process-badges">
-                                                <?php foreach (['SILICON', 'NONSILICON', 'NWASH', 'EWASH', 'ENZYME', 'NONENZYME', 'PEACH', 'BRUSH', 'AOP', 'SOFTENER', 'NONSOFTENER', 'OTHERS'] as $processField): ?>
+                                                <?php foreach (dyeingProcessFieldNames() as $processField): ?>
                                                     <?php if (trim((string)($row[$processField] ?? '')) !== ''): ?>
                                                         <span class="process-badge"><?php echo h($row[$processField]); ?></span>
                                                     <?php endif; ?>

@@ -313,7 +313,8 @@ if (!isset($_SESSION['username'])) {
             ];
             var processFields = [
                 'SILICON', 'NONSILICON', 'NWASH', 'EWASH', 'ENZYME', 'NONENZYME',
-                'PEACH', 'BRUSH', 'AOP', 'SOFTENER', 'NONSOFTENER', 'OTHERS'
+                'PEACH', 'BRUSH', 'AOP', 'SOFTENER', 'NONSOFTENER', 'OTHERS',
+                'SHEARING', 'SINGEING', 'HEAT_SET'
             ];
 
             function escapeHtml(value) {

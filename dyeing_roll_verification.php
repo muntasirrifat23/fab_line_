@@ -427,7 +427,8 @@ unset($_SESSION['roll_manual_entry_authorized']);
                 ];
                 var processFields = [
                     'SILICON', 'NONSILICON', 'NWASH', 'EWASH', 'ENZYME', 'NONENZYME',
-                    'PEACH', 'BRUSH', 'AOP', 'SOFTENER', 'NONSOFTENER', 'OTHERS'
+                    'PEACH', 'BRUSH', 'AOP', 'SOFTENER', 'NONSOFTENER', 'OTHERS',
+                    'SHEARING', 'SINGEING', 'HEAT_SET'
                 ];
                 var html = '';
                 for (var start = 0; start < batch.rows.length;) {

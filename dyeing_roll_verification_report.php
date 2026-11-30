@@ -6,6 +6,7 @@ $reportConfig = [
     'operator' => "COALESCE(t.DOP, '')",
     'operator_id' => "COALESCE(t.DID, '')",
     'process_alias' => 'p',
+    'process_fallback_alias' => 't',
     'order' => 't.BCARD, t.DRVTID',
     'theme_start' => '#9d174d',
     'theme_end' => '#db2777'
@@ -25,6 +26,9 @@ $reportMachine = $reportConfig['machine'];
 $reportOperator = $reportConfig['operator'];
 $reportOperatorId = $reportConfig['operator_id'];
 $reportProcessAlias = $reportConfig['process_alias'];
+$reportProcessFallbackAlias = isset($reportConfig['process_fallback_alias'])
+    ? $reportConfig['process_fallback_alias']
+    : '';
 $reportOrder = $reportConfig['order'];
 $reportWhere = 't.DCOUNT = (
     SELECT MAX(current_cycle.DCOUNT)
@@ -39,7 +43,12 @@ $processFields = dyeingProcessFieldNames();
 
 $processSelect = [];
 foreach ($processFields as $field) {
-    $processSelect[] = "COALESCE({$reportProcessAlias}.`{$field}`, '') AS `{$field}`";
+    if ($reportProcessFallbackAlias !== '') {
+        $processSelect[] = "COALESCE(NULLIF({$reportProcessAlias}.`{$field}`, ''), " .
+            "NULLIF({$reportProcessFallbackAlias}.`{$field}`, ''), '') AS `{$field}`";
+    } else {
+        $processSelect[] = "COALESCE({$reportProcessAlias}.`{$field}`, '') AS `{$field}`";
+    }
 }
 
 $timeSelect = [];
@@ -95,6 +104,8 @@ $loadError = false;
 try {
     ensureDyeingCountColumn($db, 'dyeing_roll_verification');
     ensureDyeingCountColumn($db, 'dyeing_batch_verification');
+    ensureDyeingProcessColumns($db, 'dyeing_roll_verification');
+    ensureDyeingProcessColumns($db, 'dyeing_batch_delivery');
 } catch (Throwable $error) {
     error_log('Could not initialize Dyeing Roll Verification report count field: ' . $error->getMessage());
     http_response_code(500);
