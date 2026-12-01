@@ -12,9 +12,43 @@ function respond($payload, $statusCode = 200)
     exit;
 }
 
+function dyeingBatchHasRollVerification($db, $batchId, $dcount)
+{
+    $stmt = $db->prepare(
+        'SELECT 1
+         FROM dyeing_roll_verification
+         WHERE BCARD = ? AND DCOUNT = ?
+         LIMIT 1'
+    );
+    if (!$stmt) {
+        throw new RuntimeException('Could not check whether Roll Verification is complete: ' . $db->error);
+    }
+    if (!$stmt->bind_param('si', $batchId, $dcount) || !$stmt->execute()) {
+        $error = $stmt->error;
+        $stmt->close();
+        throw new RuntimeException('Could not check whether Roll Verification is complete: ' . $error);
+    }
+    $result = $stmt->get_result();
+    $verified = $result && $result->num_rows > 0;
+    if ($result) {
+        $result->free();
+    }
+    $stmt->close();
+    return $verified;
+}
+
 if (!isset($_SESSION['username'])) {
     respond(['success' => false, 'message' => 'Unauthorized. Please login.'], 401);
 }
+
+$approvalColumnsByUser = [
+    'd01' => 'SINCHARGE',
+    'd02' => 'SUPERVISOR',
+    'd03' => 'BINCHARGE',
+    'd04' => 'BMANAGER'
+];
+$approvalUserId = strtolower(trim((string)$_SESSION['username']));
+$isApprovalAdmin = $approvalUserId === 'admin';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     respond(['success' => false, 'message' => 'Use POST to saveBatch Approval.'], 405);
@@ -50,6 +84,9 @@ if ($action === 'update_decisions') {
         : [];
     $roleColumns = ['SINCHARGE', 'SUPERVISOR', 'BINCHARGE', 'BMANAGER'];
 
+    if (!$isApprovalAdmin) {
+        respond(['success' => false, 'message' => 'Only admin can edit all approval roles.'], 403);
+    }
     if (!hash_equals('1122', $password)) {
         respond(['success' => false, 'message' => 'Incorrect verification password.'], 403);
     }
@@ -60,23 +97,15 @@ if ($action === 'update_decisions') {
         respond(['success' => false, 'message' => 'Invalid dyeing count. Refresh and try again.'], 400);
     }
 
-    $passCount = 0;
     $failCount = 0;
     foreach ($roleColumns as $column) {
         if (!isset($decisions[$column]) || !in_array($decisions[$column], ['pass', 'fail'], true)) {
             respond(['success' => false, 'message' => 'Choose PASS or FAIL for all four roles.'], 400);
         }
-        if ($decisions[$column] === 'pass') {
-            $passCount++;
-        } else {
+        if ($decisions[$column] === 'fail') {
             $failCount++;
         }
     }
-    if (!(($passCount >= 2 && $passCount > $failCount) ||
-        ($failCount >= 2 && $failCount > $passCount))) {
-        respond(['success' => false, 'message' => 'Role decisions cannot be tied; choose a clear PASS or FAIL majority.'], 400);
-    }
-
     $inEditTransaction = false;
     try {
         if (!$db->begin_transaction()) {
@@ -118,18 +147,10 @@ if ($action === 'update_decisions') {
         $editableDecisions = null;
         while ($verification = $verificationResult->fetch_assoc()) {
             $verificationCount++;
-            $currentPassCount = 0;
-            $currentFailCount = 0;
             foreach ($roleColumns as $column) {
-                if ($verification[$column] === 'PASS') {
-                    $currentPassCount++;
-                } elseif ($verification[$column] === 'FAIL') {
-                    $currentFailCount++;
+                if (in_array($verification[$column], ['PASS', 'FAIL'], true)) {
+                    $hasVerifiedRoll = true;
                 }
-            }
-            if (($currentPassCount >= 2 && $currentPassCount > $currentFailCount) ||
-                ($currentFailCount >= 2 && $currentFailCount > $currentPassCount)) {
-                $hasVerifiedRoll = true;
             }
         }
         $roleStmt->close();
@@ -138,6 +159,9 @@ if ($action === 'update_decisions') {
         }
         if (!$hasVerifiedRoll) {
             throw new RuntimeException('At least one PASS or FAIL roll is required to edit this Batch Card.');
+        }
+        if (dyeingBatchHasRollVerification($db, $batchId, $dcount)) {
+            throw new DomainException('Approval decisions are locked after Roll Verification has started.');
         }
 
         $roleValues = [];
@@ -198,7 +222,10 @@ if ($action === 'update_decisions') {
 
         $updateStmt = $db->prepare(
             'UPDATE dyeing_batch_verification
-             SET SINCHARGE = ?, SUPERVISOR = ?, BINCHARGE = ?, BMANAGER = ?
+             SET SINCHARGE = COALESCE(?, SINCHARGE),
+                 SUPERVISOR = COALESCE(?, SUPERVISOR),
+                 BINCHARGE = COALESCE(?, BINCHARGE),
+                 BMANAGER = COALESCE(?, BMANAGER)
              WHERE BCARD = ? AND DCOUNT = ?'
         );
         if (!$updateStmt) {
@@ -226,8 +253,13 @@ if ($action === 'update_decisions') {
             'success' => true,
             'message' => 'Role decisions saved for every roll in the Batch Card.',
             'roll_count' => $deliveryCount,
-            'status' => $passCount > $failCount ? 'pass' : 'fail'
+            'status' => $failCount > 0 ? 'fail' : 'pass'
         ]);
+    } catch (DomainException $error) {
+        if ($inEditTransaction) {
+            $db->rollback();
+        }
+        respond(['success' => false, 'message' => $error->getMessage()], 409);
     } catch (Throwable $error) {
         if ($inEditTransaction) {
             $db->rollback();
@@ -243,6 +275,9 @@ if ($action === 'authorize_edit') {
         : '';
     $dcount = isset($input['dcount']) ? filter_var($input['dcount'], FILTER_VALIDATE_INT) : false;
 
+    if (!$isApprovalAdmin) {
+        respond(['success' => false, 'message' => 'Only admin can edit all approval roles.'], 403);
+    }
     if (!hash_equals('1122', $password)) {
         respond(['success' => false, 'message' => 'Incorrect verification password.'], 403);
     }
@@ -272,23 +307,17 @@ if ($action === 'authorize_edit') {
         $editableDecisions = null;
         while ($verification = $verificationResult->fetch_assoc()) {
             $verificationCount++;
-            $passCount = 0;
-            $failCount = 0;
+            $rowHasDecision = false;
             foreach (['SINCHARGE', 'SUPERVISOR', 'BINCHARGE', 'BMANAGER'] as $roleColumn) {
-                if ($verification[$roleColumn] === 'PASS') {
-                    $passCount++;
-                } elseif ($verification[$roleColumn] === 'FAIL') {
-                    $failCount++;
+                if (in_array($verification[$roleColumn], ['PASS', 'FAIL'], true)) {
+                    $hasVerifiedRoll = true;
+                    $rowHasDecision = true;
                 }
             }
-            if (($passCount >= 2 && $passCount > $failCount) ||
-                ($failCount >= 2 && $failCount > $passCount)) {
-                $hasVerifiedRoll = true;
-                if ($editableDecisions === null) {
-                    $editableDecisions = [];
-                    foreach ($roleColumns as $column) {
-                        $editableDecisions[$column] = strtolower((string) $verification[$column]);
-                    }
+            if ($rowHasDecision && $editableDecisions === null) {
+                $editableDecisions = [];
+                foreach ($roleColumns as $column) {
+                    $editableDecisions[$column] = strtolower((string) $verification[$column]);
                 }
             }
         }
@@ -298,6 +327,9 @@ if ($action === 'authorize_edit') {
         }
         if (!$hasVerifiedRoll) {
             respond(['success' => false, 'message' => 'At least one PASS or FAIL roll is required to edit this Batch Card.'], 409);
+        }
+        if (dyeingBatchHasRollVerification($db, $batchId, $dcount)) {
+            respond(['success' => false, 'message' => 'Approval decisions are locked after Roll Verification has started.'], 409);
         }
         respond([
             'success' => true,
@@ -331,8 +363,23 @@ foreach ($batchIds as $batchId) {
 
 $roleColumns = ['SINCHARGE', 'SUPERVISOR', 'BINCHARGE', 'BMANAGER'];
 $validDecisions = ['pass', 'fail'];
-$passCount = 0;
-$failCount = 0;
+foreach (array_keys($decisions) as $column) {
+    if (!in_array($column, $roleColumns, true)) {
+        respond(['success' => false, 'message' => 'An invalid approval role was provided.'], 400);
+    }
+}
+if (!$isApprovalAdmin) {
+    $currentApprovalColumn = $approvalColumnsByUser[$approvalUserId] ?? null;
+    if ($currentApprovalColumn === null) {
+        respond(['success' => false, 'message' => 'This account is not authorized to approve batches.'], 403);
+    }
+    if (count($decisions) !== 1 || !array_key_exists($currentApprovalColumn, $decisions)) {
+        respond(['success' => false, 'message' => 'You can only submit the approval assigned to your account.'], 403);
+    }
+}
+if (!$decisions) {
+    respond(['success' => false, 'message' => 'Select at least one PASS or FAIL decision.'], 400);
+}
 foreach ($roleColumns as $column) {
     if (!array_key_exists($column, $decisions)) {
         continue;
@@ -340,15 +387,6 @@ foreach ($roleColumns as $column) {
     if (!in_array($decisions[$column], $validDecisions, true)) {
         respond(['success' => false, 'message' => 'Role decisions must be PASS or FAIL.'], 400);
     }
-    if ($decisions[$column] === 'pass') {
-        $passCount++;
-    } else {
-        $failCount++;
-    }
-}
-
-if (!(($passCount >= 2 && $passCount > $failCount) || ($failCount >= 2 && $failCount > $passCount))) {
-    respond(['success' => false, 'message' => 'At least two matching decisions with no tie are required.'], 400);
 }
 
 $inTransaction = false;
@@ -394,18 +432,39 @@ try {
     );
     $updateStmt = $db->prepare(
         'UPDATE dyeing_batch_verification
-         SET SINCHARGE = ?, SUPERVISOR = ?, BINCHARGE = ?, BMANAGER = ?
+         SET SINCHARGE = COALESCE(?, SINCHARGE),
+             SUPERVISOR = COALESCE(?, SUPERVISOR),
+             BINCHARGE = COALESCE(?, BINCHARGE),
+             BMANAGER = COALESCE(?, BMANAGER)
          WHERE BCARD = ? AND DCOUNT = ?'
     );
     $recordCountStmt = $db->prepare(
         'SELECT COUNT(*) AS ROW_COUNT
          FROM dyeing_batch_verification WHERE BCARD = ? AND DCOUNT = ?'
     );
-    if (!$currentCountStmt || !$updateStmt || !$recordCountStmt) {
+    $statusStmt = $db->prepare(
+        "SELECT COUNT(*) AS ROW_COUNT,
+                SUM(CASE WHEN (
+                    COALESCE(UPPER(TRIM(SINCHARGE)) = 'FAIL', 0) +
+                    COALESCE(UPPER(TRIM(SUPERVISOR)) = 'FAIL', 0) +
+                    COALESCE(UPPER(TRIM(BINCHARGE)) = 'FAIL', 0) +
+                    COALESCE(UPPER(TRIM(BMANAGER)) = 'FAIL', 0)
+                ) > 0 THEN 1 ELSE 0 END) AS FAILED_ROWS,
+                SUM(CASE WHEN (
+                    COALESCE(UPPER(TRIM(SINCHARGE)) = 'PASS', 0) +
+                    COALESCE(UPPER(TRIM(SUPERVISOR)) = 'PASS', 0) +
+                    COALESCE(UPPER(TRIM(BINCHARGE)) = 'PASS', 0) +
+                    COALESCE(UPPER(TRIM(BMANAGER)) = 'PASS', 0)
+                ) > 0 THEN 1 ELSE 0 END) AS PASSED_ROWS
+         FROM dyeing_batch_verification
+         WHERE BCARD = ? AND DCOUNT = ?"
+    );
+    if (!$currentCountStmt || !$updateStmt || !$recordCountStmt || !$statusStmt) {
         $error = $db->error;
         if ($currentCountStmt) $currentCountStmt->close();
         if ($updateStmt) $updateStmt->close();
         if ($recordCountStmt) $recordCountStmt->close();
+        if ($statusStmt) $statusStmt->close();
         $insertStmt->close();
         throw new RuntimeException('Could not prepare verification cycle statements: ' . $error);
     }
@@ -415,12 +474,18 @@ try {
     }
     $inTransaction = true;
     $savedCards = [];
+    $batchStatuses = [];
     foreach ($batchIds as $batchId) {
         if (!$currentCountStmt->bind_param('s', $batchId) || !$currentCountStmt->execute()) {
             throw new RuntimeException('Could not determine dyeing count for ' . $batchId . ': ' . $currentCountStmt->error);
         }
         $currentCountRow = $currentCountStmt->get_result()->fetch_assoc();
         $dcount = max(1, (int) $currentCountRow['DCOUNT']);
+        if (dyeingBatchHasRollVerification($db, $batchId, $dcount)) {
+            throw new DomainException(
+                'Batch ' . $batchId . ' cannot be changed because Roll Verification has already started.'
+            );
+        }
 
         $shiftIncharge = isset($decisions['SINCHARGE']) ? strtoupper($decisions['SINCHARGE']) : null;
         $supervisor = isset($decisions['SUPERVISOR']) ? strtoupper($decisions['SUPERVISOR']) : null;
@@ -460,6 +525,13 @@ try {
         ) || !$updateStmt->execute()) {
             throw new RuntimeException('Could not apply verification decisions for ' . $batchId . ': ' . $updateStmt->error);
         }
+        if (!$statusStmt->bind_param('si', $batchId, $dcount) || !$statusStmt->execute()) {
+            throw new RuntimeException('Could not determine approval status for ' . $batchId . ': ' . $statusStmt->error);
+        }
+        $statusRow = $statusStmt->get_result()->fetch_assoc();
+        $batchStatuses[$batchId] = (int)($statusRow['FAILED_ROWS'] ?? 0) > 0
+            ? 'fail'
+            : ((int)($statusRow['PASSED_ROWS'] ?? 0) > 0 ? 'pass' : 'pending');
         $savedCards[] = $batchId;
     }
 
@@ -467,6 +539,7 @@ try {
     $currentCountStmt->close();
     $updateStmt->close();
     $recordCountStmt->close();
+    $statusStmt->close();
     if (!$db->commit()) {
         throw new RuntimeException('Could not completeBatch Approval save: ' . $db->error);
     }
@@ -475,8 +548,14 @@ try {
         'success' => true,
         'message' => 'Batch verification saved successfully.',
         'batch_ids' => $savedCards,
-        'status' => $passCount > $failCount ? 'pass' : 'fail'
+        'statuses' => $batchStatuses,
+        'status' => $batchStatuses[$savedCards[0]] ?? 'pending'
     ]);
+} catch (DomainException $error) {
+    if ($inTransaction) {
+        $db->rollback();
+    }
+    respond(['success' => false, 'message' => $error->getMessage()], 409);
 } catch (Throwable $error) {
     if ($inTransaction) {
         $db->rollback();

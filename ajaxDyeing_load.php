@@ -70,7 +70,7 @@ $failCount = "(COALESCE(UPPER(TRIM(verified.SINCHARGE)) = 'FAIL', 0) +
     COALESCE(UPPER(TRIM(verified.SUPERVISOR)) = 'FAIL', 0) +
     COALESCE(UPPER(TRIM(verified.BINCHARGE)) = 'FAIL', 0) +
     COALESCE(UPPER(TRIM(verified.BMANAGER)) = 'FAIL', 0))";
-$passFilter = $passCount . ' > ' . $failCount;
+$passFilter = '(' . $passCount . ' > 0 AND ' . $failCount . ' = 0)';
 if ($action === 'verify_operator') {
     if (isset($_GET['manual']) && $_GET['manual'] === '1' && empty($_SESSION['roll_manual_entry_authorized'])) {
         respond(['success' => false, 'message' => 'Verify the manual-entry password before entering an operator ID.'], 403);

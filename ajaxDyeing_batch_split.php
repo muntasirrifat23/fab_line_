@@ -139,8 +139,7 @@ function splitFinalVerificationCondition($alias) {
                    COALESCE({$alias}.BINCHARGE = 'FAIL', 0) +
                    COALESCE({$alias}.BMANAGER = 'FAIL', 0))";
 
-    return "(({$passCount} >= 2 AND {$passCount} > {$failCount}) OR
-             ({$failCount} >= 2 AND {$failCount} > {$passCount}))";
+    return "({$passCount} > 0 OR {$failCount} > 0)";
 }
 
 $finalVerificationCondition = splitFinalVerificationCondition('v');

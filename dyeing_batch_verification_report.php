@@ -1,6 +1,6 @@
 <?php
 $reportConfig = [
-    'title' => 'DyeingBatch Approval Report',
+    'title' => 'Dyeing Batch Approval Report',
     'from' => 'dyeing_batch_verification t',
     'machine' => "COALESCE(t.DYMCNO, '')",
     'operator' => "COALESCE(t.DOP, '')",
@@ -34,7 +34,7 @@ $reportWhere = 't.DCOUNT = (
 $reportThemeStart = $reportConfig['theme_start'];
 $reportThemeEnd = $reportConfig['theme_end'];
 $reportTimeColumns = isset($reportConfig['time_columns']) ? $reportConfig['time_columns'] : [];
-$reportColumnCount = 24 + count($reportTimeColumns);
+$reportColumnCount = 28 + count($reportTimeColumns);
 $processFields = dyeingProcessFieldNames();
 
 $processSelect = [];
@@ -64,6 +64,10 @@ $sql = "SELECT
             t.BCARD,
             t.ROLL,
             t.DCOUNT,
+            t.SINCHARGE,
+            t.SUPERVISOR,
+            t.BINCHARGE,
+            t.BMANAGER,
             t.PO_NUMBER,
             t.COLOR,
             t.QTY,
@@ -240,6 +244,10 @@ function dyeingReportEscape($value)
             [<?php echo json_encode($timeColumn); ?>, <?php echo json_encode($timeColumnLabels[$timeColumn]); ?>],
             <?php endforeach; ?>
             ['DCOUNT', 'DCount'],
+            ['SINCHARGE', 'SINCHARGE'],
+            ['SUPERVISOR', 'SUPERVISOR'],
+            ['BINCHARGE', 'BINCHARGE'],
+            ['BMANAGER', 'BMANAGER'],
             ['OPERATOR', 'Operator'],
             ['OP_ID', 'OP Id']
         ];

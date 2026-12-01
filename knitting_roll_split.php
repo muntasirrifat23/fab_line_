@@ -21,7 +21,8 @@ if (empty($_SESSION['username'])) {
 
 $userId = strtolower(trim((string) $_SESSION['username']));
 $userType = isset($_SESSION['user_type']) ? strtolower(trim((string) $_SESSION['user_type'])) : '';
-$isDyeingUser = $userId === 'd01' || $userType === 'dyeing_operator';
+$isDyeingUser = in_array($userId, array('d01', 'd02', 'd03', 'd04'), true)
+    || $userType === 'dyeing_operator';
 $isFinishingUser = $userId === 'f01' || $userType === 'finishing_operator';
 
 if ($isDyeingUser || $isFinishingUser) {

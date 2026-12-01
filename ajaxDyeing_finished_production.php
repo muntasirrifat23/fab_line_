@@ -214,7 +214,7 @@ $stmt->close();
 if (!$row) {
     respond([
         'success' => false,
-        'message' => 'Roll ' . $roll . ' was not found in Dyeing Unload, or it has already been sent to Re Dyeing.'
+        'message' => 'Roll ' . $roll . ' was not found in Dyeing Unload, or it has already been sent to Dyeing Reprocess.'
     ], 404);
 }
 

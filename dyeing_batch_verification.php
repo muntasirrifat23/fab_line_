@@ -8,6 +8,19 @@ if (!isset($_SESSION['username'])) {
     exit;
 }
 
+$approvalColumnsByUser = [
+    'd01' => 'SINCHARGE',
+    'd02' => 'SUPERVISOR',
+    'd03' => 'BINCHARGE',
+    'd04' => 'BMANAGER'
+];
+$approvalUserId = strtolower(trim((string)$_SESSION['username']));
+$isApprovalAdmin = $approvalUserId === 'admin';
+$currentApprovalColumn = $approvalColumnsByUser[$approvalUserId] ?? null;
+$visibleApprovalColumns = $isApprovalAdmin
+    ? array_values($approvalColumnsByUser)
+    : ($currentApprovalColumn === null ? [] : [$currentApprovalColumn]);
+
 $filters = [
     'batch' => isset($_GET['batch']) && is_scalar($_GET['batch']) ? trim((string)$_GET['batch']) : '',
     'po_number' => isset($_GET['po_number']) && is_scalar($_GET['po_number']) ? trim((string)$_GET['po_number']) : '',
@@ -143,30 +156,26 @@ try {
                                COALESCE(v.HEAT_SET, d.HEAT_SET) AS HEAT_SET,
                                COALESCE(v.DCOUNT, 1) AS DCOUNT,
                                v.SINCHARGE, v.SUPERVISOR, v.BINCHARGE, v.BMANAGER,
+                               EXISTS (
+                                   SELECT 1
+                                   FROM dyeing_roll_verification rv
+                                   WHERE rv.BCARD = d.BCARD
+                                     AND rv.DCOUNT = COALESCE(v.DCOUNT, 1)
+                               ) AS ROLL_VERIFICATION_DONE,
                                CASE
                                    WHEN v.DBVTID IS NULL THEN 'verification'
                                    WHEN (
-                                       COALESCE(v.SINCHARGE = 'PASS', 0) +
-                                       COALESCE(v.SUPERVISOR = 'PASS', 0) +
-                                       COALESCE(v.BINCHARGE = 'PASS', 0) +
-                                       COALESCE(v.BMANAGER = 'PASS', 0)
-                                   ) > (
                                        COALESCE(v.SINCHARGE = 'FAIL', 0) +
                                        COALESCE(v.SUPERVISOR = 'FAIL', 0) +
                                        COALESCE(v.BINCHARGE = 'FAIL', 0) +
                                        COALESCE(v.BMANAGER = 'FAIL', 0)
-                                   ) THEN 'pass'
+                                   ) > 0 THEN 'fail'
                                    WHEN (
-                                       COALESCE(v.SINCHARGE = 'FAIL', 0) +
-                                       COALESCE(v.SUPERVISOR = 'FAIL', 0) +
-                                       COALESCE(v.BINCHARGE = 'FAIL', 0) +
-                                       COALESCE(v.BMANAGER = 'FAIL', 0)
-                                   ) > (
                                        COALESCE(v.SINCHARGE = 'PASS', 0) +
                                        COALESCE(v.SUPERVISOR = 'PASS', 0) +
                                        COALESCE(v.BINCHARGE = 'PASS', 0) +
                                        COALESCE(v.BMANAGER = 'PASS', 0)
-                                   ) THEN 'fail'
+                                   ) > 0 THEN 'pass'
                                    ELSE 'verification'
                                END AS VERIFICATION_STATUS
                         FROM dyeing_batch_delivery d
@@ -185,6 +194,7 @@ try {
                                d.SILICON, d.NONSILICON, d.NWASH, d.EWASH, d.ENZYME,
                                d.NONENZYME, d.PEACH, d.BRUSH, d.AOP, d.SOFTENER,
                                d.NONSOFTENER, d.OTHERS, d.SHEARING, d.SINGEING, d.HEAT_SET,
+                               1 AS DCOUNT, 0 AS ROLL_VERIFICATION_DONE,
                                'verification' AS VERIFICATION_STATUS
                         FROM dyeing_batch_delivery d";
         }
@@ -381,6 +391,7 @@ function h($value)
             background: #f8fafc;
             font-weight: 700;
         }
+        .approval-item[hidden] { display: none; }
         .approval-options { display: flex; gap: 6px; }
         .approval-options .button { min-width: 68px; padding: 8px 10px; }
         .approval-choice[data-decision="pass"] { color: #065f46; background: #bbf7d0; }
@@ -492,9 +503,14 @@ function h($value)
                     <div class="approval-panel" id="approvalPanel" hidden>
                         <h2 class="approval-title">Batch Approval</h2>
                         <div class="approvals">
-                            <?php foreach (['Shift Incharge', 'Supervisor', 'Batch Incharge', 'Batch Manager'] as $index => $role): ?>
-                                <div class="approval-item">
-                                    <span><?php echo h($role); ?></span>
+                            <?php foreach ([
+                                ['Shift Incharge', 'SINCHARGE'],
+                                ['Supervisor', 'SUPERVISOR'],
+                                ['Batch Incharge', 'BINCHARGE'],
+                                ['Batch Manager', 'BMANAGER']
+                            ] as $index => $role): ?>
+                                <div class="approval-item" data-approval-role="<?php echo h($role[1]); ?>"<?php echo in_array($role[1], $visibleApprovalColumns, true) ? '' : ' hidden'; ?>>
+                                    <span><?php echo h($role[0]); ?></span>
                                     <div class="approval-options">
                                         <button class="button approval-choice" type="button" data-approval="<?php echo $index; ?>" data-decision="pass" aria-pressed="false">PASS</button>
                                         <button class="button approval-choice" type="button" data-approval="<?php echo $index; ?>" data-decision="fail" aria-pressed="false">FAIL</button>
@@ -503,7 +519,7 @@ function h($value)
                             <?php endforeach; ?>
                         </div>
                         <div class="approval-footer">
-                            <p class="approval-count" id="approvalCount" aria-live="polite">0 PASS, 0 FAIL. At least 2 matching decisions with no tie are required.</p>
+                            <p class="approval-count" id="approvalCount" aria-live="polite">Select a PASS or FAIL decision to save.</p>
                             <button class="button" type="button" id="verificationDoneButton" disabled>Verification Done</button>
                         </div>
                         <p class="verification-result" id="verificationResult" role="status" hidden></p>
@@ -517,10 +533,10 @@ function h($value)
                                 <th>Buyer</th><th>Style</th><th>MC Dia</th><th>Customer</th><th>O / T</th>
                                 <th>SL/VQ</th><th>Fabrics Type</th><th>GSM</th><th>Dia</th>
                                 <th>Yarn Type</th><th>Yarn Count</th><th>Yarn Brand</th><th>Process</th>
-                                <th data-approval-column hidden>Shift Incharge</th>
-                                <th data-approval-column hidden>Supervisor</th>
-                                <th data-approval-column hidden>Batch Incharge</th>
-                                <th data-approval-column hidden>Batch Manager</th>
+                                <th data-approval-column data-approval-role="SINCHARGE" hidden>Shift Incharge</th>
+                                <th data-approval-column data-approval-role="SUPERVISOR" hidden>Supervisor</th>
+                                <th data-approval-column data-approval-role="BINCHARGE" hidden>Batch Incharge</th>
+                                <th data-approval-column data-approval-role="BMANAGER" hidden>Batch Manager</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -533,6 +549,7 @@ function h($value)
                                         data-roll="<?php echo h($row['ROLL']); ?>"
                                         data-dcount="<?php echo h($row['DCOUNT'] ?? 1); ?>"
                                         data-status="<?php echo h($row['VERIFICATION_STATUS']); ?>"
+                                        data-roll-verification-done="<?php echo !empty($row['ROLL_VERIFICATION_DONE']) ? '1' : '0'; ?>"
                                         data-sincharge="<?php echo h($row['SINCHARGE'] ?? ''); ?>"
                                         data-supervisor="<?php echo h($row['SUPERVISOR'] ?? ''); ?>"
                                         data-bincharge="<?php echo h($row['BINCHARGE'] ?? ''); ?>"
@@ -570,10 +587,10 @@ function h($value)
                                                 <?php endforeach; ?>
                                             </div>
                                         </td>
-                                        <td data-approval-column hidden><?php echo h($row['SINCHARGE'] ?? ''); ?></td>
-                                        <td data-approval-column hidden><?php echo h($row['SUPERVISOR'] ?? ''); ?></td>
-                                        <td data-approval-column hidden><?php echo h($row['BINCHARGE'] ?? ''); ?></td>
-                                        <td data-approval-column hidden><?php echo h($row['BMANAGER'] ?? ''); ?></td>
+                                        <td data-approval-column data-approval-role="SINCHARGE" hidden><?php echo h($row['SINCHARGE'] ?? ''); ?></td>
+                                        <td data-approval-column data-approval-role="SUPERVISOR" hidden><?php echo h($row['SUPERVISOR'] ?? ''); ?></td>
+                                        <td data-approval-column data-approval-role="BINCHARGE" hidden><?php echo h($row['BINCHARGE'] ?? ''); ?></td>
+                                        <td data-approval-column data-approval-role="BMANAGER" hidden><?php echo h($row['BMANAGER'] ?? ''); ?></td>
                                     </tr>
                                 <?php endforeach; ?>
                             <?php endif; ?>
@@ -591,6 +608,8 @@ function h($value)
     <?php if ($errorMessage === '' && $rows): ?>
         <script>
             (function() {
+                var approvalUserRoles = <?php echo json_encode($visibleApprovalColumns); ?>;
+                var isApprovalAdmin = <?php echo $isApprovalAdmin ? 'true' : 'false'; ?>;
                 var approvalButtons = Array.from(document.querySelectorAll('.approval-choice'));
                 var approvalBatchButtons = Array.from(document.querySelectorAll('.approve-batch'));
                 var approvalCount = document.getElementById('approvalCount');
@@ -670,13 +689,9 @@ function h($value)
                 }
 
                 function updateTabs() {
-                    var counts = {verification: 0, pass: 0, fail: 0};
-                    rows.forEach(function(row) {
-                        var status = statuses[rowKey(row)] || 'verification';
-                        if (Object.prototype.hasOwnProperty.call(counts, status)) counts[status]++;
-                    });
                     document.querySelectorAll('[data-approval-column]').forEach(function(cell) {
-                        cell.hidden = activeStatus === 'verification';
+                        cell.hidden = activeStatus === 'verification' ||
+                            approvalUserRoles.indexOf(cell.dataset.approvalRole) === -1;
                     });
                     if (activeEditButton &&
                         statuses[rowKey(activeEditButton.closest('.delivery-row'))] !== activeStatus) {
@@ -690,9 +705,12 @@ function h($value)
                         var actionCell = row.querySelector('[data-action-cell]');
                         actionCell.hidden = !isVisible;
                         row.querySelector('[data-action-cell]').rowSpan = 1;
-                        row.querySelector('.approve-batch').hidden = status !== 'verification';
+                        var isRollVerificationDone = row.dataset.rollVerificationDone === '1';
+                        row.querySelector('.approve-batch').hidden =
+                            isRollVerificationDone || approvalUserRoles.length === 0;
                         row.querySelector('.edit-verification').hidden =
-                            status !== 'pass' && status !== 'fail';
+                            !isApprovalAdmin || isRollVerificationDone ||
+                            (status !== 'pass' && status !== 'fail');
                         var batchCell = row.querySelector('[data-batch-cell]');
                         batchCell.hidden = false;
                         batchCell.rowSpan = 1;
@@ -704,8 +722,11 @@ function h($value)
                     var visibleRows = rows.filter(function(row) {
                         return !row.hidden;
                     });
-                    approvalPanel.hidden = activeStatus !== 'verification' ||
-                        counts.verification === 0 || !activeApprovalBatch;
+                    approvalPanel.hidden = approvalUserRoles.length === 0 || !activeApprovalBatch ||
+                        !visibleRows.some(function(row) {
+                        return row.dataset.batch === activeApprovalBatch &&
+                            row.dataset.rollVerificationDone !== '1';
+                    });
                     roleDecisionPanel.hidden = activeStatus === 'verification' ||
                         !activeEditBatch || !visibleRows.some(function(row) {
                             return row.dataset.batch === activeEditBatch;
@@ -748,9 +769,9 @@ function h($value)
                         return decision === 'fail';
                     }).length;
                     approvalCount.textContent = passed + ' PASS, ' + failed +
-                        ' FAIL. At least 2 matching decisions with no tie are required.';
+                        ' FAIL. Any FAIL keeps the batch failed; PASS with no FAIL approves it.';
                     doneButton.disabled = completed || !activeApprovalBatch ||
-                        !((passed >= 2 && passed > failed) || (failed >= 2 && failed > passed));
+                        decisionValues.length === 0;
                 }
 
                 tabs.forEach(function(tab) {
@@ -773,7 +794,7 @@ function h($value)
                 approvalBatchButtons.forEach(function(button) {
                     button.addEventListener('click', function() {
                         var row = this.closest('.delivery-row');
-                        if (!row || statuses[rowKey(row)] !== 'verification') return;
+                        if (!row || row.dataset.rollVerificationDone === '1') return;
                         activeApprovalBatch = row.dataset.batch;
                         decisions = {};
                         completed = false;
@@ -816,7 +837,7 @@ function h($value)
                     var failed = Object.keys(decisions).filter(function(role) {
                         return decisions[role] === 'fail';
                     }).length;
-                    var finalStatus = passed > failed ? 'pass' : 'fail';
+                    var finalStatus = failed > 0 ? 'fail' : (passed > 0 ? 'pass' : 'verification');
                     var pendingBatchIds = activeApprovalBatch ? [activeApprovalBatch] : [];
                     var roleColumns = ['SINCHARGE', 'SUPERVISOR', 'BINCHARGE', 'BMANAGER'];
                     var savedDecisions = {};
@@ -843,18 +864,17 @@ function h($value)
                         }
 
                         (payload.batch_ids || pendingBatchIds).forEach(function(batchId) {
+                            var batchStatus = payload.statuses && payload.statuses[batchId]
+                                ? payload.statuses[batchId]
+                                : (payload.status || finalStatus);
                             rows.forEach(function(row) {
                                 if (row.dataset.batch === batchId) {
-                                    row.dataset.status = payload.status || finalStatus;
-                                    row.dataset.sincharge = savedDecisions.SINCHARGE
-                                        ? savedDecisions.SINCHARGE.toUpperCase() : '';
-                                    row.dataset.supervisor = savedDecisions.SUPERVISOR
-                                        ? savedDecisions.SUPERVISOR.toUpperCase() : '';
-                                    row.dataset.bincharge = savedDecisions.BINCHARGE
-                                        ? savedDecisions.BINCHARGE.toUpperCase() : '';
-                                    row.dataset.bmanager = savedDecisions.BMANAGER
-                                        ? savedDecisions.BMANAGER.toUpperCase() : '';
-                                    statuses[rowKey(row)] = row.dataset.status;
+                                    row.dataset.status = batchStatus;
+                                    Object.keys(savedDecisions).forEach(function(column) {
+                                        row.dataset[column.toLowerCase()] =
+                                            savedDecisions[column].toUpperCase();
+                                    });
+                                    statuses[rowKey(row)] = batchStatus;
                                 }
                             });
                         });
@@ -862,8 +882,9 @@ function h($value)
                         approvalButtons.forEach(function(button) {
                             button.disabled = true;
                         });
-                        this.textContent = 'Verification ' + finalStatus.toUpperCase();
-                        activeStatus = finalStatus;
+                        var savedStatus = payload.status || finalStatus;
+                        this.textContent = 'Verification ' + savedStatus.toUpperCase();
+                        activeStatus = savedStatus;
                         updateApprovals();
                         updateTabs();
                         showSuccessAndReload(
@@ -994,18 +1015,8 @@ function h($value)
                         saveButton.addEventListener('click', async function() {
                             var editedDecisions = Object.assign({}, editDecisions);
                             var selectedRoles = Object.keys(editedDecisions).length;
-                            var passCount = Object.values(editedDecisions).filter(function(decision) {
-                                return decision === 'pass';
-                            }).length;
-                            var failCount = Object.values(editedDecisions).filter(function(decision) {
-                                return decision === 'fail';
-                            }).length;
                             if (selectedRoles !== 4) {
                                 showEditError('Select PASS or FAIL for all four approval roles.');
-                                return;
-                            }
-                            if (passCount === failCount) {
-                                showEditError('This batch has 2 PASS and 2 FAIL decisions. Select a clear majority to save.');
                                 return;
                             }
                             saveButton.disabled = true;

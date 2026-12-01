@@ -7,7 +7,8 @@ if (!isset($_SESSION['username'])) {
 
 $user = strtolower(trim((string) ($_SESSION['username'] ?? '')));
 $userType = strtolower(trim((string) ($_SESSION['user_type'] ?? '')));
-$isDyeingUser = $user === 'd01' || $userType === 'dyeing_operator';
+$isDyeingUser = in_array($user, array('d01', 'd02', 'd03', 'd04'), true)
+  || $userType === 'dyeing_operator';
 $isKnittingUser = $user === 'k01' || in_array($userType, array('operator', 'qc'), true);
 $isFinishingUser = $user === 'f01' || $userType === 'finishing_operator';
 
