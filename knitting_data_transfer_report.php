@@ -7,6 +7,10 @@ if (!isset($_SESSION['username'])) {
     exit;
 }
 
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
+header('Expires: 0');
+
 require_once 'config.php';
 
 /* =====================================================
@@ -72,6 +76,8 @@ $sql = "
     SELECT
         l.KRTID AS TRANSFER_ID,
         s.ROLL AS TRANSFER_ROLL,
+        l.FROM_PO_NO AS TRANSFER_FROM_PO,
+        l.TO_PO_NO AS TRANSFER_TO_PO,
         l.FRACK AS TRANSFER_FROM_RACK,
         l.TORACK AS TRANSFER_TO_RACK,
         l.BUDAT AS TRANSFER_BUDAT,
@@ -82,7 +88,7 @@ $sql = "
         ) AS TRANSFER_DATETIME,
         s.*
 
-    FROM knitting_rack_transfer l
+    FROM knitting_data_transfer l
 
     INNER JOIN knitting_store s
         ON s.KSTID = l.KSTID
@@ -107,6 +113,8 @@ if ($search !== '') {
             OR l.TORACK LIKE ?
             OR CAST(l.BUDAT AS CHAR) LIKE ?
             OR CAST(l.TBUDATE AS CHAR) LIKE ?
+            OR l.FROM_PO_NO LIKE ?
+            OR l.TO_PO_NO LIKE ?
             OR s.PO_NUMBER LIKE ?
             OR s.BUYER LIKE ?
             OR s.STYLE LIKE ?
@@ -118,9 +126,9 @@ if ($search !== '') {
 
     $term = '%' . $search . '%';
 
-    $params = array_fill(0, 13, $term);
+    $params = array_fill(0, 15, $term);
 
-    $types = str_repeat('s', 13);
+    $types = str_repeat('s', 15);
 }
 
 /* =====================================================
@@ -165,7 +173,7 @@ if (!$db) {
 
     try {
 
-        ensureKnittingRackTransferTable($db);
+        ensureKnittingDataTransferTable($db);
 
     } catch (Throwable $e) {
 
@@ -174,7 +182,7 @@ if (!$db) {
             $e->getMessage()
         );
 
-        $reportError = 'Unable to prepare Store Rack Transfer records.';
+        $reportError = 'Unable to prepare Knitting Data Transfer records.';
     }
 
     if ($reportError === '') {
@@ -187,7 +195,7 @@ if (!$db) {
                 'Store Rack Transfer prepare error: ' . $db->error
             );
 
-            $reportError = 'Unable to load Store Rack Transfer records.';
+            $reportError = 'Unable to load Knitting Data Transfer records.';
 
         } else {
 
@@ -234,7 +242,7 @@ if (!$db) {
                     'Store Rack Transfer execute error: ' . $stmt->error
                 );
 
-                $reportError = 'Unable to load Store Rack Transfer records.';
+                $reportError = 'Unable to load Knitting Data Transfer records.';
             }
 
             $stmt->close();
@@ -250,8 +258,7 @@ if (!$db) {
     <meta charset="UTF-8">
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-Store Rack Transfer
-    <title> Report</title>
+    <title>Knitting Data Transfer Report</title>
 
     <link rel="stylesheet"
         href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
@@ -278,7 +285,7 @@ Store Rack Transfer
         }
 
         .report-content {
-            width: fit-content;
+            width: 100%;
             max-width: 100%;
             margin: 0 auto;
         }
@@ -333,7 +340,7 @@ Store Rack Transfer
             padding: 9px 12px;
             border: 1px solid #cbd5e1;
             border-radius: 8px;
-            font-size: 1.05rem;
+            font-size: 1.15rem;
             outline: none;
         }
 
@@ -381,7 +388,8 @@ Store Rack Transfer
 
         .transfer-report-table {
             width: 100%;
-            table-layout: auto;
+            min-width: 100%;
+            table-layout: fixed;
             border: 1px solid #94a3b8;
             border-collapse: separate;
             border-spacing: 0;
@@ -398,10 +406,10 @@ Store Rack Transfer
             border-bottom: 3px solid #0f766e;
             background: #334155;
             color: #fff;
-            font-size: .95rem;
-            font-weight: 800;
+            font-size: 1.05rem;
+            font-weight: 600;
             text-align: left;
-            white-space: nowrap;
+            white-space: normal;
         }
 
         .transfer-report-table tbody td {
@@ -409,8 +417,41 @@ Store Rack Transfer
             border-right: 1px solid #cbd5e1;
             border-bottom: 1px solid #e5e7eb;
             color: #334155;
-            white-space: nowrap;
+            font-size: 1.15rem;
+            white-space: normal;
+            overflow-wrap: anywhere;
             vertical-align: middle;
+        }
+
+        .knitting-report-header--tabs {
+            align-items: center !important;
+            position: relative !important;
+        }
+
+        .knitting-report-header--tabs .title-tabs {
+            position: absolute !important;
+            top: 50%;
+            left: 50%;
+            width: min(66%, 820px);
+            margin: 0 !important;
+            transform: translate(-50%, -50%);
+            text-align: center;
+        }
+
+        .knitting-report-header--tabs .title-tabs h1 {
+            width: 100%;
+            margin: 0;
+        }
+
+        .knitting-report-header--tabs h1 {
+            font-size: clamp(1.5rem, 2.7vw, 2rem) !important;
+            font-weight: 600 !important;
+        }
+
+        .knitting-report-header,
+        .report-toolbar,
+        .table-card {
+            width: 100%;
         }
 
         .transfer-report-table tbody tr:nth-child(even) {
@@ -567,7 +608,7 @@ Store Rack Transfer
         </a>
 
         <div class="title-tabs">
-            <h1>Store Rack Transfer Report</h1>
+            <h1>Knitting Data Transfer Report</h1>
         </div>
 
         <div aria-hidden="true"></div>
@@ -598,7 +639,7 @@ Store Rack Transfer
             Search
         </button>
 
-        <a href="knitting_rack_transfer_report.php" class="toolbar-button clear-button">
+        <a href="knitting_data_transfer_report.php" class="toolbar-button clear-button">
             <i class="fa-solid fa-rotate-left"></i>
             Clear
         </a>
@@ -617,10 +658,10 @@ Store Rack Transfer
 
                     <tr>
 
-                        <th class="no-print">Action</th>
                         <th>Transfer Date</th>
                         <th>Roll No</th>
                         <th>PO No</th>
+                        <th>Transfer PO No</th>
                         <th>Color</th>
                         <th class="text-end">QTY (KG)</th>
                         <th>Fabrics Type</th>
@@ -645,7 +686,7 @@ Store Rack Transfer
 
                         <tr class="empty-row">
                             <td colspan="9">
-                                No Store Rack Transfer records found.
+                                No Knitting Data Transfer records found.
                             </td>
                         </tr>
 
@@ -658,6 +699,14 @@ Store Rack Transfer
                             /* Prepare row values */
 
                             $row['ROLL'] = $row['TRANSFER_ROLL'] ?? '';
+                            $row['PO_NUMBER'] = knittingRackReportValue(
+                                $row['TRANSFER_FROM_PO'] ?? null,
+                                $row['PO_NUMBER'] ?? ''
+                            );
+                            $row['TRANSFER_PO_NO'] = knittingRackReportValue(
+                                $row['TRANSFER_TO_PO'] ?? null,
+                                $row['PO_NUMBER']
+                            );
 
                             $row['FROM_RACK'] =
                                 $row['TRANSFER_FROM_RACK'] ?? '';
@@ -670,42 +719,21 @@ Store Rack Transfer
                                 ? strtotime((string)$transferDateValue)
                                 : false;
                             $row['BUDAT'] = $transferDateTimestamp !== false
-                                ? date('d-m-Y H:i:s', $transferDateTimestamp)
+                                ? date('d-m-Y', $transferDateTimestamp)
                                 : knittingRackReportValue(
                                     $row['TRANSFER_BUDAT'] ?? null,
                                     $row['BUDAT'] ?? ''
                                 );
-
-                            /* JSON for print */
-
-                            $printJson = json_encode(
-                                $row,
-                                JSON_HEX_TAG |
-                                JSON_HEX_APOS |
-                                JSON_HEX_AMP |
-                                JSON_HEX_QUOT |
-                                JSON_INVALID_UTF8_SUBSTITUTE
-                            );
+                            if ($transferDateTimestamp === false && $row['BUDAT'] !== 'Not available') {
+                                $fallbackDateTimestamp = strtotime($row['BUDAT']);
+                                if ($fallbackDateTimestamp !== false) {
+                                    $row['BUDAT'] = date('d-m-Y', $fallbackDateTimestamp);
+                                }
+                            }
 
                             ?>
 
                             <tr>
-
-                                <td class="no-print">
-
-                                    <button
-                                        type="button"
-                                        class="action-button"
-                                        data-print-row="<?php echo knittingRackReportEscape($printJson ?: '{}'); ?>"
-                                        onclick="printTransferRow(this)"
-                                    >
-
-                                        <i class="fa-solid fa-print"></i>
-                                        Print
-
-                                    </button>
-
-                                </td>
 
                                 <td>
                                     <?php echo knittingRackReportEscape($row['BUDAT']); ?>
@@ -717,6 +745,10 @@ Store Rack Transfer
 
                                 <td>
                                     <?php echo knittingRackReportEscape($row['PO_NUMBER']); ?>
+                                </td>
+
+                                <td>
+                                    <?php echo knittingRackReportEscape($row['TRANSFER_PO_NO']); ?>
                                 </td>
 
                                 <td>
@@ -774,6 +806,7 @@ Store Rack Transfer
             { key: 'QTY', label: 'QTY' },
             { key: 'QC_STATUS', label: 'QC Pass' },
             { key: 'PO_NUMBER', label: 'PO Number' },
+            { key: 'TRANSFER_PO_NO', label: 'Transfer PO Number' },
             { key: 'SONO', label: 'SONO' },
             { key: 'SHIFT', label: 'Shift' },
             { key: 'BUYER', label: 'Buyer' },
@@ -1070,10 +1103,11 @@ Store Rack Transfer
 
                 </html>
             `;
+
         }
 
     </script>
-    <script src="js/knitting_rack_transfer_report.js"></script>
+    <script src="js/knitting_data_transfer_report.js"></script>
 
 </body>
 

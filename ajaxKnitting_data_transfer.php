@@ -1,5 +1,5 @@
 <?php
-// ajaxKnitting_rack_transfer.php
+// ajaxKnitting_data_transfer.php
 session_start();
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -14,11 +14,11 @@ if (!$db) {
 $action = trim($_REQUEST['action'] ?? '');
 
 try {
-    ensureKnittingRackTransferTable($db);
+    ensureKnittingDataTransferTable($db);
 } catch (Throwable $e) {
     error_log('Store Rack Transfer schema setup failed: ' . $e->getMessage());
     http_response_code(500);
-    echo json_encode(['success' => false, 'message' => 'Unable to prepare Store Rack Transfer logging.']);
+    echo json_encode(['success' => false, 'message' => 'Unable to prepare Knitting Data Transfer logging.']);
     exit();
 }
 
@@ -106,8 +106,9 @@ if ($action === 'get_roll_info') {
     // Fetch previous transfer logs for this store record
     $historyStmt = $db->prepare("
         SELECT KRTID AS id, BUDAT, KSTID, ROLLNO AS roll,
+               FROM_PO_NO AS from_po, TO_PO_NO AS to_po,
                FRACK AS from_rack, TORACK AS to_rack
-        FROM knitting_rack_transfer
+        FROM knitting_data_transfer
         WHERE KSTID = ?
         ORDER BY KRTID DESC
         LIMIT 10
@@ -263,6 +264,33 @@ if ($action === 'get_racks') {
 }
 
 // -------------------------------------------------------------
+// 2c. GET AVAILABLE PURCHASE ORDERS
+// -------------------------------------------------------------
+if ($action === 'get_po_numbers') {
+    $result = $db->query("
+        SELECT DISTINCT TRIM(PO_NUMBER) AS PO_NUMBER
+        FROM knitting_store
+        WHERE PO_NUMBER IS NOT NULL AND TRIM(PO_NUMBER) <> ''
+        ORDER BY TRIM(PO_NUMBER)
+    ");
+    if (!$result) {
+        error_log('Unable to load Store Rack Transfer PO numbers: ' . $db->error);
+        http_response_code(500);
+        echo json_encode(['success' => false, 'message' => 'Unable to load available PO numbers.']);
+        exit();
+    }
+
+    $poNumbers = [];
+    while ($row = $result->fetch_assoc()) {
+        $poNumbers[] = $row['PO_NUMBER'];
+    }
+    $result->free();
+
+    echo json_encode(['success' => true, 'data' => $poNumbers]);
+    exit();
+}
+
+// -------------------------------------------------------------
 // 2d. GET FIXED SHELVES FOR A SPECIFIC RACK
 // -------------------------------------------------------------
 if ($action === 'get_shelves') {
@@ -349,28 +377,30 @@ if ($action === 'transfer_rack') {
     $roll = trim($_POST['roll'] ?? '');
     $toRackNo = trim($_POST['to_rackno'] ?? '');
     $toRackLocation = strtoupper(trim($_POST['to_racklocation'] ?? ''));
+    $toPoNumber = trim($_POST['to_po_number'] ?? '');
+    $rackRequested = $toRackNo !== '' || $toRackLocation !== '';
 
     if ($roll === '') {
         echo json_encode(['success' => false, 'message' => 'Roll number is required.']);
         exit();
     }
 
-    if ($toRackNo === '' || !is_numeric($toRackNo) || intval($toRackNo) < 1 || intval($toRackNo) > 99) {
-        echo json_encode(['success' => false, 'message' => 'Please select a valid destination Rack Number (1-99).']);
+    if (($toRackNo === '') !== ($toRackLocation === '')) {
+        echo json_encode(['success' => false, 'message' => 'Select both a destination rack and shelf, or leave both empty for a PO-only transfer.']);
         exit();
     }
 
-    if ($toRackLocation === '') {
-        echo json_encode(['success' => false, 'message' => 'Please select a specific Shelf/Location (e.g., A1, B2) for this roll.']);
-        exit();
-    }
+    if ($rackRequested) {
+        if (!is_numeric($toRackNo) || intval($toRackNo) < 1 || intval($toRackNo) > 99) {
+            echo json_encode(['success' => false, 'message' => 'Please select a valid destination Rack Number (1-99).']);
+            exit();
+        }
 
-    if (!preg_match('/^[A-Z][0-9]{1,2}$/', $toRackLocation)) {
-        echo json_encode(['success' => false, 'message' => 'Invalid Shelf/Location format. Please select a valid shelf (e.g., A1, B2, C3).']);
-        exit();
+        if (!preg_match('/^[A-Z][0-9]{1,2}$/', $toRackLocation)) {
+            echo json_encode(['success' => false, 'message' => 'Invalid Shelf/Location format. Please select a valid shelf (e.g., A1, B2, C3).']);
+            exit();
+        }
     }
-
-    $toRackNoPad = str_pad($toRackNo, 2, '0', STR_PAD_LEFT);
 
     // Check existing roll in knitting_store
     $chkStmt = $db->prepare("SELECT KSTID, ROLL, BUDAT, RACKNO, RACKLOCATION, QTY, PO_NUMBER, BUYER, STYLE, COLOR, FTYPE FROM knitting_store WHERE TRIM(ROLL) = ? LIMIT 1");
@@ -385,43 +415,77 @@ if ($action === 'transfer_rack') {
         exit();
     }
 
-    $currRackNoPad = $curr['RACKNO'] ? str_pad($curr['RACKNO'], 2, '0', STR_PAD_LEFT) : '';
+    $currentPoNumber = trim((string)($curr['PO_NUMBER'] ?? ''));
+    if (strcasecmp($toPoNumber, $currentPoNumber) === 0) {
+        $toPoNumber = $currentPoNumber;
+    }
+    $poChanged = $toPoNumber !== $currentPoNumber;
+    if ($poChanged) {
+        if ($toPoNumber === '') {
+            echo json_encode(['success' => false, 'message' => 'Select an available Transfer PO No.']);
+            exit();
+        }
+        $poStmt = $db->prepare("SELECT 1 FROM knitting_store WHERE TRIM(PO_NUMBER) = ? LIMIT 1");
+        $poStmt->bind_param('s', $toPoNumber);
+        $poStmt->execute();
+        $poExists = $poStmt->get_result()->num_rows > 0;
+        $poStmt->close();
+        if (!$poExists) {
+            echo json_encode(['success' => false, 'message' => 'Transfer PO No must be selected from the available PO list.']);
+            exit();
+        }
+    }
+
+    $currRackValue = trim((string)($curr['RACKNO'] ?? ''));
+    $currRackNoPad = $currRackValue !== '' ? str_pad($currRackValue, 2, '0', STR_PAD_LEFT) : '';
     $currLoc = strtoupper(trim($curr['RACKLOCATION'] ?? ''));
     $currFullRack = $currRackNoPad . $currLoc;
+    $fromRackRecord = $currFullRack ?: ($currRackNoPad ?: 'NONE');
+    $toRackNoPad = $rackRequested ? str_pad($toRackNo, 2, '0', STR_PAD_LEFT) : $currRackNoPad;
+    $toRackLocation = $rackRequested ? $toRackLocation : $currLoc;
     $newFullRack = $toRackNoPad . $toRackLocation;
+    $rackChanged = $rackRequested
+        && ($currRackNoPad !== $toRackNoPad || $currLoc !== $toRackLocation);
 
-    if ($currRackNoPad === $toRackNoPad && $currLoc === $toRackLocation) {
+    if (!$poChanged && !$rackChanged) {
         echo json_encode([
-            'success' => false, 
-            'message' => "Roll '$roll' is already located at Rack $toRackNoPad (Shelf $toRackLocation)! Please select a different shelf."
+            'success' => false,
+            'message' => 'No changes to transfer. Select a different PO or destination rack and shelf.'
         ]);
         exit();
     }
 
-    // Begin Transaction
     $db->begin_transaction();
     try {
-        // 1. Update knitting_store with explicit user-chosen Rack and Shelf
-        $updateStmt = $db->prepare("UPDATE knitting_store SET RACKNO = ?, RACKLOCATION = ? WHERE KSTID = ?");
-        $updateStmt->bind_param('ssi', $toRackNoPad, $toRackLocation, $curr['KSTID']);
+        if ($rackChanged && $poChanged) {
+            $updateStmt = $db->prepare("UPDATE knitting_store SET RACKNO = ?, RACKLOCATION = ?, PO_NUMBER = ? WHERE KSTID = ?");
+            $updateStmt->bind_param('sssi', $toRackNoPad, $toRackLocation, $toPoNumber, $curr['KSTID']);
+        } elseif ($rackChanged) {
+            $updateStmt = $db->prepare("UPDATE knitting_store SET RACKNO = ?, RACKLOCATION = ? WHERE KSTID = ?");
+            $updateStmt->bind_param('ssi', $toRackNoPad, $toRackLocation, $curr['KSTID']);
+        } else {
+            $updateStmt = $db->prepare("UPDATE knitting_store SET PO_NUMBER = ? WHERE KSTID = ?");
+            $updateStmt->bind_param('si', $toPoNumber, $curr['KSTID']);
+        }
         if (!$updateStmt->execute()) {
             throw new Exception("Store update failed: " . $updateStmt->error);
         }
         $updateStmt->close();
 
-        // 2. Insert into the KSTID-linked Store Rack Transfer table
-        $fromRackRecord = $currFullRack ?: ($currRackNoPad ?: 'NONE');
+        $toRackRecord = $rackChanged ? $newFullRack : $fromRackRecord;
         $logStmt = $db->prepare("
-            INSERT INTO knitting_rack_transfer (BUDAT, KSTID, ROLLNO, FRACK, TORACK, TBUDATE)
-            VALUES (?, ?, ?, ?, ?, NOW())
+            INSERT INTO knitting_data_transfer (BUDAT, KSTID, ROLLNO, FROM_PO_NO, TO_PO_NO, FRACK, TORACK, TBUDATE)
+            VALUES (?, ?, ?, ?, ?, ?, ?, NOW())
         ");
         $logStmt->bind_param(
-            'sisss',
+            'sisssss',
             $curr['BUDAT'],
             $curr['KSTID'],
             $curr['ROLL'],
+            $currentPoNumber,
+            $toPoNumber,
             $fromRackRecord,
-            $newFullRack
+            $toRackRecord
         );
         if (!$logStmt->execute()) {
             throw new Exception("Audit log insert failed: " . $logStmt->error);
@@ -430,14 +494,30 @@ if ($action === 'transfer_rack') {
 
         $db->commit();
 
+        $changeType = $poChanged && $rackChanged
+            ? 'po_and_rack'
+            : ($poChanged ? 'po_only' : 'rack_only');
+        $changeParts = [];
+        if ($poChanged) {
+            $changeParts[] = 'PO changed to ' . $toPoNumber;
+        }
+        if ($rackChanged) {
+            $changeParts[] = 'moved to Rack ' . $toRackNoPad . ' (Shelf ' . $toRackLocation . ')';
+        }
+
         echo json_encode([
             'success' => true,
-            'message' => "Roll '$roll' successfully moved to Rack $toRackNoPad (Shelf $toRackLocation)!",
+            'message' => "Roll '$roll' updated: " . implode(' and ', $changeParts) . '.',
             'roll' => $roll,
+            'from_po_number' => $currentPoNumber,
+            'to_po_number' => $toPoNumber,
             'from_rack' => $fromRackRecord,
-            'to_rack' => $newFullRack,
+            'to_rack' => $toRackRecord,
             'to_rackno' => $toRackNoPad,
-            'to_racklocation' => $toRackLocation
+            'to_racklocation' => $toRackLocation,
+            'po_changed' => $poChanged,
+            'rack_changed' => $rackChanged,
+            'change_type' => $changeType
         ]);
         exit();
 
@@ -462,40 +542,47 @@ if ($action === 'batch_transfer') {
         $rawRolls = json_decode($rawRolls, true) ?: explode(',', $rawRolls);
     }
     $rolls = array_values(array_filter(array_map('trim', (array)$rawRolls)));
+    $transferPoNumbers = isset($_POST['transfer_pos']) && is_array($_POST['transfer_pos'])
+        ? $_POST['transfer_pos']
+        : [];
 
     $toRackNo = trim($_POST['to_rackno'] ?? '');
     $toRackLocation = strtoupper(trim($_POST['to_racklocation'] ?? ''));
+    $rackRequested = $toRackNo !== '' || $toRackLocation !== '';
 
     if (empty($rolls)) {
         echo json_encode(['success' => false, 'message' => 'No rolls selected for transfer.']);
         exit();
     }
 
-    if ($toRackNo === '' || !is_numeric($toRackNo) || intval($toRackNo) < 1 || intval($toRackNo) > 99) {
-        echo json_encode(['success' => false, 'message' => 'Please select a valid destination Rack Number (1-99).']);
+    if (($toRackNo === '') !== ($toRackLocation === '')) {
+        echo json_encode(['success' => false, 'message' => 'Select both a destination rack and shelf, or leave both empty for a PO-only transfer.']);
         exit();
     }
 
-    if ($toRackLocation === '') {
-        echo json_encode(['success' => false, 'message' => 'Please select a destination Shelf/Location (e.g., A1, B2) for the batch transfer.']);
-        exit();
+    if ($rackRequested) {
+        if (!is_numeric($toRackNo) || intval($toRackNo) < 1 || intval($toRackNo) > 99) {
+            echo json_encode(['success' => false, 'message' => 'Please select a valid destination Rack Number (1-99).']);
+            exit();
+        }
+
+        if (!preg_match('/^[A-Z][0-9]{1,2}$/', $toRackLocation)) {
+            echo json_encode(['success' => false, 'message' => 'Invalid Shelf/Location format. Please select a valid shelf (e.g., A1, B2, C3).']);
+            exit();
+        }
     }
 
-    if (!preg_match('/^[A-Z][0-9]{1,2}$/', $toRackLocation)) {
-        echo json_encode(['success' => false, 'message' => 'Invalid Shelf/Location format. Please select a valid shelf (e.g., A1, B2, C3).']);
-        exit();
-    }
-
-    $toRackNoPad = str_pad($toRackNo, 2, '0', STR_PAD_LEFT);
-    $toRecord = $toRackNoPad . $toRackLocation;
+    $toRackNoPad = $rackRequested ? str_pad($toRackNo, 2, '0', STR_PAD_LEFT) : '';
 
     $db->begin_transaction();
     try {
         $transferredCount = 0;
         $allocations = [];
+        $changeCounts = ['po_only' => 0, 'rack_only' => 0, 'po_and_rack' => 0];
+        $unchangedCount = 0;
 
         foreach ($rolls as $roll) {
-            $chkStmt = $db->prepare("SELECT KSTID, ROLL, BUDAT, RACKNO, RACKLOCATION FROM knitting_store WHERE TRIM(ROLL) = ? LIMIT 1");
+            $chkStmt = $db->prepare("SELECT KSTID, ROLL, BUDAT, RACKNO, RACKLOCATION, PO_NUMBER FROM knitting_store WHERE TRIM(ROLL) = ? LIMIT 1");
             $chkStmt->bind_param('s', $roll);
             $chkStmt->execute();
             $curr = $chkStmt->get_result()->fetch_assoc();
@@ -503,28 +590,69 @@ if ($action === 'batch_transfer') {
 
             if (!$curr) continue;
 
-            $currRackNoPad = $curr['RACKNO'] ? str_pad($curr['RACKNO'], 2, '0', STR_PAD_LEFT) : '';
+            $currentPoNumber = trim((string)($curr['PO_NUMBER'] ?? ''));
+            $toPoNumber = trim((string)($transferPoNumbers[$roll] ?? $currentPoNumber));
+            if (strcasecmp($toPoNumber, $currentPoNumber) === 0) {
+                $toPoNumber = $currentPoNumber;
+            }
+            $poChanged = $toPoNumber !== $currentPoNumber;
+            if ($poChanged) {
+                if ($toPoNumber === '') {
+                    throw new Exception("Select an available Transfer PO No for roll '$roll'.");
+                }
+                $poStmt = $db->prepare("SELECT 1 FROM knitting_store WHERE TRIM(PO_NUMBER) = ? LIMIT 1");
+                $poStmt->bind_param('s', $toPoNumber);
+                if (!$poStmt->execute()) {
+                    throw new Exception("Unable to validate Transfer PO No for roll '$roll': " . $poStmt->error);
+                }
+                $poExists = $poStmt->get_result()->num_rows > 0;
+                $poStmt->close();
+                if (!$poExists) {
+                    throw new Exception("Transfer PO No for roll '$roll' must be selected from the available PO list.");
+                }
+            }
+
+            $currRackValue = trim((string)($curr['RACKNO'] ?? ''));
+            $currRackNoPad = $currRackValue !== '' ? str_pad($currRackValue, 2, '0', STR_PAD_LEFT) : '';
             $currLoc = strtoupper(trim($curr['RACKLOCATION'] ?? ''));
             $fromRecord = ($currRackNoPad . $currLoc) ?: 'NONE';
+            $targetRackNoPad = $rackRequested ? $toRackNoPad : $currRackNoPad;
+            $targetLocation = $rackRequested ? $toRackLocation : $currLoc;
+            $rackChanged = $rackRequested
+                && ($currRackNoPad !== $targetRackNoPad || $currLoc !== $targetLocation);
 
-            // Update knitting_store with explicit user-chosen Rack and Shelf
-            $uStmt = $db->prepare("UPDATE knitting_store SET RACKNO = ?, RACKLOCATION = ? WHERE KSTID = ?");
-            $uStmt->bind_param('ssi', $toRackNoPad, $toRackLocation, $curr['KSTID']);
+            if (!$poChanged && !$rackChanged) {
+                $unchangedCount++;
+                continue;
+            }
+
+            if ($rackChanged && $poChanged) {
+                $uStmt = $db->prepare("UPDATE knitting_store SET RACKNO = ?, RACKLOCATION = ?, PO_NUMBER = ? WHERE KSTID = ?");
+                $uStmt->bind_param('sssi', $targetRackNoPad, $targetLocation, $toPoNumber, $curr['KSTID']);
+            } elseif ($rackChanged) {
+                $uStmt = $db->prepare("UPDATE knitting_store SET RACKNO = ?, RACKLOCATION = ? WHERE KSTID = ?");
+                $uStmt->bind_param('ssi', $targetRackNoPad, $targetLocation, $curr['KSTID']);
+            } else {
+                $uStmt = $db->prepare("UPDATE knitting_store SET PO_NUMBER = ? WHERE KSTID = ?");
+                $uStmt->bind_param('si', $toPoNumber, $curr['KSTID']);
+            }
             if (!$uStmt->execute()) {
                 throw new Exception("Store update failed for roll '$roll': " . $uStmt->error);
             }
             $uStmt->close();
 
-            // Insert the transfer record linked to the store row
+            $toRecord = $rackChanged ? $targetRackNoPad . $targetLocation : $fromRecord;
             $lStmt = $db->prepare("
-                INSERT INTO knitting_rack_transfer (BUDAT, KSTID, ROLLNO, FRACK, TORACK, TBUDATE)
-                VALUES (?, ?, ?, ?, ?, NOW())
+                INSERT INTO knitting_data_transfer (BUDAT, KSTID, ROLLNO, FROM_PO_NO, TO_PO_NO, FRACK, TORACK, TBUDATE)
+                VALUES (?, ?, ?, ?, ?, ?, ?, NOW())
             ");
             $lStmt->bind_param(
-                'sisss',
+                'sisssss',
                 $curr['BUDAT'],
                 $curr['KSTID'],
                 $curr['ROLL'],
+                $currentPoNumber,
+                $toPoNumber,
                 $fromRecord,
                 $toRecord
             );
@@ -534,16 +662,45 @@ if ($action === 'batch_transfer') {
             $lStmt->close();
 
             $transferredCount++;
-            $allocations[] = "$roll → $toRecord";
+            $changeType = $poChanged && $rackChanged
+                ? 'po_and_rack'
+                : ($poChanged ? 'po_only' : 'rack_only');
+            $changeCounts[$changeType]++;
+            $allocations[] = [
+                'roll' => $roll,
+                'from_po_number' => $currentPoNumber,
+                'to_po_number' => $toPoNumber,
+                'from_rack' => $fromRecord,
+                'to_rack' => $toRecord,
+                'change_type' => $changeType
+            ];
+        }
+
+        if ($transferredCount === 0) {
+            throw new Exception('No selected rolls have any PO or rack changes.');
         }
 
         $db->commit();
+        $summaryParts = [];
+        foreach ([
+            'po_only' => 'PO only',
+            'rack_only' => 'rack only',
+            'po_and_rack' => 'PO and rack'
+        ] as $type => $label) {
+            if ($changeCounts[$type] > 0) {
+                $summaryParts[] = $changeCounts[$type] . ' ' . $label;
+            }
+        }
+        $message = "Updated $transferredCount roll(s): " . implode(', ', $summaryParts) . '.';
+        if ($unchangedCount > 0) {
+            $message .= " $unchangedCount unchanged roll(s) skipped.";
+        }
+
         echo json_encode([
             'success' => true,
-            'message' => "Successfully transferred $transferredCount rolls to Rack $toRackNoPad (Shelf $toRackLocation)!",
+            'message' => $message,
             'count' => $transferredCount,
-            'to_rackno' => $toRackNoPad,
-            'to_racklocation' => $toRackLocation,
+            'change_counts' => $changeCounts,
             'allocations' => $allocations
         ]);
         exit();
@@ -564,8 +721,9 @@ if ($action === 'get_logs') {
     $sql = "SELECT l.KRTID AS id, l.KSTID, l.BUDAT, l.TBUDATE,
                    s.ROLL AS roll,
                    l.FRACK AS from_rack, l.TORACK AS to_rack,
-                   s.BUYER, s.STYLE, s.COLOR, CAST(s.QTY AS DECIMAL(10,2)) AS QTY, s.PO_NUMBER
-            FROM knitting_rack_transfer l
+           l.FROM_PO_NO AS from_po_number, l.TO_PO_NO AS to_po_number,
+           s.BUYER, s.STYLE, s.COLOR, CAST(s.QTY AS DECIMAL(10,2)) AS QTY, s.PO_NUMBER
+            FROM knitting_data_transfer l
             INNER JOIN knitting_store s ON s.KSTID = l.KSTID
             ORDER BY l.KRTID DESC
             LIMIT $limit";
@@ -594,7 +752,7 @@ if ($action === 'get_stats') {
     $stRow = mysqli_fetch_assoc(mysqli_query($db, "SELECT COUNT(*) as total_rolls, COALESCE(SUM(CAST(QTY AS DECIMAL(10,2))),0) as total_qty, COUNT(DISTINCT RACKNO) as active_racks FROM knitting_store"));
     
     // Transfers today
-    $trRow = mysqli_fetch_assoc(mysqli_query($db, "SELECT COUNT(*) as transfers_today FROM knitting_rack_transfer WHERE DATE(TBUDATE) = CURDATE()"));
+    $trRow = mysqli_fetch_assoc(mysqli_query($db, "SELECT COUNT(*) as transfers_today FROM knitting_data_transfer WHERE DATE(TBUDATE) = CURDATE()"));
 
     // Distinct rack numbers in use
     $rackListRes = mysqli_query($db, "SELECT DISTINCT RACKNO FROM knitting_store WHERE RACKNO IS NOT NULL AND TRIM(RACKNO) <> '' ORDER BY CAST(RACKNO AS UNSIGNED)");

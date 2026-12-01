@@ -94,40 +94,82 @@ if (!$db) {
 // Set charset
 mysqli_set_charset($db, 'utf8mb4');
 
-if (!function_exists('ensureKnittingRackTransferTable')) {
-    function ensureKnittingRackTransferTable(mysqli $db): void
+if (!function_exists('ensureKnittingDataTransferTable')) {
+    function ensureKnittingDataTransferTable(mysqli $db): void
     {
         $result = $db->query("
             SELECT TABLE_NAME
             FROM information_schema.TABLES
             WHERE TABLE_SCHEMA = DATABASE()
-              AND TABLE_NAME = 'knitting_rack_transfer'
+              AND TABLE_NAME IN ('knitting_data_transfer', 'knitting_rack_transfer')
         ");
         if (!$result) {
-            throw new RuntimeException('Unable to inspect Store Rack Transfer table: ' . $db->error);
+            throw new RuntimeException('Unable to inspect Knitting Data Transfer tables: ' . $db->error);
         }
 
-        $tableExists = $result->num_rows > 0;
+        $existingTables = [];
+        while ($row = $result->fetch_assoc()) {
+            $existingTables[] = $row['TABLE_NAME'];
+        }
         $result->free();
 
-        if (!$tableExists) {
+        $hasNewTable = in_array('knitting_data_transfer', $existingTables, true);
+        $hasLegacyTable = in_array('knitting_rack_transfer', $existingTables, true);
+        if ($hasNewTable && $hasLegacyTable) {
+            throw new RuntimeException(
+                'Both knitting_data_transfer and knitting_rack_transfer exist; reconcile them before continuing.'
+            );
+        }
+
+        if ($hasLegacyTable) {
+            if (!$db->query('RENAME TABLE knitting_rack_transfer TO knitting_data_transfer')) {
+                throw new RuntimeException('Unable to rename the legacy transfer table: ' . $db->error);
+            }
+        } elseif (!$hasNewTable) {
             $sql = "
-                    CREATE TABLE knitting_rack_transfer (
+                    CREATE TABLE knitting_data_transfer (
                         BUDAT DATE NULL,
                         KRTID INT(11) NOT NULL AUTO_INCREMENT,
                         KSTID INT(11) NOT NULL,
                         ROLLNO VARCHAR(100) NOT NULL,
+                        FROM_PO_NO VARCHAR(100) NULL,
+                        TO_PO_NO VARCHAR(100) NULL,
                         FRACK VARCHAR(50) NULL,
                         TORACK VARCHAR(50) NULL,
                         TBUDATE DATETIME NULL,
                         PRIMARY KEY (KRTID),
-                        KEY idx_knitting_rack_transfer_kstid (KSTID),
-                        KEY idx_knitting_rack_transfer_budat (BUDAT)
+                        KEY idx_knitting_data_transfer_kstid (KSTID),
+                        KEY idx_knitting_data_transfer_budat (BUDAT)
                     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
             ";
 
             if (!$db->query($sql)) {
-                throw new RuntimeException('Unable to create Store Rack Transfer table: ' . $db->error);
+                throw new RuntimeException('Unable to create Knitting Data Transfer table: ' . $db->error);
+            }
+        }
+
+        foreach ([
+            'FROM_PO_NO' => 'VARCHAR(100) NULL AFTER ROLLNO',
+            'TO_PO_NO' => 'VARCHAR(100) NULL AFTER FROM_PO_NO'
+        ] as $columnName => $columnDefinition) {
+            $columnResult = $db->query("
+                SELECT COLUMN_NAME
+                FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE()
+                  AND TABLE_NAME = 'knitting_data_transfer'
+                  AND COLUMN_NAME = '" . $db->real_escape_string($columnName) . "'
+            ");
+            if (!$columnResult) {
+                throw new RuntimeException('Unable to inspect Knitting Data Transfer PO columns: ' . $db->error);
+            }
+
+            $hasColumn = $columnResult->num_rows > 0;
+            $columnResult->free();
+
+            if (!$hasColumn && !$db->query(
+                'ALTER TABLE knitting_data_transfer ADD COLUMN ' . $columnName . ' ' . $columnDefinition
+            )) {
+                throw new RuntimeException('Unable to add Knitting Data Transfer PO column ' . $columnName . ': ' . $db->error);
             }
         }
 
@@ -135,7 +177,7 @@ if (!function_exists('ensureKnittingRackTransferTable')) {
             SELECT COLUMN_NAME
             FROM information_schema.COLUMNS
             WHERE TABLE_SCHEMA = DATABASE()
-              AND TABLE_NAME = 'knitting_rack_transfer'
+              AND TABLE_NAME = 'knitting_data_transfer'
               AND COLUMN_NAME = 'TBUDATE'
         ");
         if (!$columnResult) {
@@ -146,9 +188,9 @@ if (!function_exists('ensureKnittingRackTransferTable')) {
         $columnResult->free();
 
         if (!$hasTransferDateTime && !$db->query(
-            'ALTER TABLE knitting_rack_transfer ADD COLUMN TBUDATE DATETIME NULL AFTER TORACK'
+            'ALTER TABLE knitting_data_transfer ADD COLUMN TBUDATE DATETIME NULL AFTER TORACK'
         )) {
-            throw new RuntimeException('Unable to add transfer datetime column: ' . $db->error);
+            throw new RuntimeException('Unable to add Knitting Data Transfer datetime column: ' . $db->error);
         }
     }
 }

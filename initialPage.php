@@ -20,7 +20,7 @@ $restrictedMenusByUserId = array(
     'kcard' => array('knit_card'),
     'kpro' => array('knitting_production'),
     'kqc' => array('knitting_inspection'),
-    'kstore' => array('knitting_store_zone', 'knitting_store', 'knitting_rack_transfer', 'knitting_roll_split'),
+    'kstore' => array('knitting_store_zone', 'knitting_store', 'knitting_data_transfer', 'knitting_roll_split'),
     'kbd' => array('knitting_batch_delivery')
 );
 $moduleButtons = array(
@@ -31,7 +31,7 @@ $moduleButtons = array(
     'knitting_inspection' => array('Knitting Inspection', 'fas fa-clipboard-check'),
     'knitting_store_zone' => array('Store Common Zone', 'fas fa-boxes-stacked'),
     'knitting_store' => array('Knitting Store', 'fas fa-boxes-stacked'),
-    'knitting_rack_transfer' => array('Store Rack Transfer', 'fas fa-right-left'),
+    'knitting_data_transfer' => array('Knitting Data Transfer', 'fas fa-right-left'),
     'knitting_roll_split' => array('Knitting Roll Split', 'fas fa-scissors'),
     'knitting_batch_delivery' => array('Batch Delivery', 'fas fa-truck')
 );
@@ -87,7 +87,7 @@ if ($isDyeingUser) {
         'knit_card',
         'knitting_inspection',
         'knitting_store',
-        'knitting_rack_transfer',
+        'knitting_data_transfer',
         'knitting_roll_split',
         'dyeing_batch_delivery',
         'user_management',
@@ -155,9 +155,9 @@ if (isset($_POST['knitting_store_zone'])) {
     header('location:knitting_store_zone.php');
     exit();
 }
-if (isset($_POST['knitting_rack_transfer'])) {
+if (isset($_POST['knitting_data_transfer'])) {
     $_SESSION['lineNo'] = $_POST['option'];
-    header('location:knitting_rack_transfer.php');
+    header('location:knitting_data_transfer.php');
     exit();
 }
 if (isset($_POST['knitting_roll_split'])) {
@@ -658,8 +658,8 @@ mysqli_close($db);
                             <i class="fas fa-boxes-stacked"></i> Knitting Store
                         </button>
 
-                        <button class="w3-button w3-teal" name="knitting_rack_transfer" id="knitting_rack_transfer">
-                            <i class="fas fa-right-left"></i> Store Rack Transfer
+                        <button class="w3-button w3-teal" name="knitting_data_transfer" id="knitting_data_transfer">
+                            <i class="fas fa-right-left"></i> Knitting Data Transfer
                         </button>
 
                         <?php if (!$isFinishingUser): ?>

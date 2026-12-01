@@ -21,7 +21,7 @@ for ($r = 1; $r <= 50; $r++) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Store Rack Transfer | Knitting Store</title>
+  <title>Knitting Data Transfer | Knitting Store</title>
   <!-- Fonts & Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -905,6 +905,19 @@ for ($r = 1; $r <= 50; $r++) {
       border-top: 5px solid #10b981;
       min-width: min(360px, calc(100vw - 32px));
       justify-content: center;
+    }
+    .transfer-success-popup {
+      width: 440px !important;
+      min-height: 245px;
+      max-width: calc(100vw - 32px) !important;
+      padding: 28px 16px !important;
+    }
+    .transfer-success-popup .swal2-html-container {
+      font-size: clamp(.72rem, 1.6vw, 1rem);
+      font-weight: 700;
+    }
+    .transfer-success-popup--single-line .swal2-html-container {
+      white-space: nowrap;
       text-align: center;
       animation: centeredToastIn 0.25s ease;
     }
@@ -1345,7 +1358,7 @@ for ($r = 1; $r <= 50; $r++) {
       color: #fff;
       box-shadow: none;
     }
-    .brand-main-title { font-size: clamp(1.15rem, 2.2vw, 1.55rem); }
+    .brand-main-title { font-size: clamp(1.35rem, 2.5vw, 1.8rem); }
     .brand-subtitle { font-size: .75rem; color: #d1fae5; }
     .btn-nav-dashboard, .btn-nav-history {
       min-height: 40px;
@@ -1401,7 +1414,7 @@ for ($r = 1; $r <= 50; $r++) {
       border: 1px solid #cbd5e1;
       border-radius: 8px;
       background: #fff;
-      font-size: .9rem;
+      font-size: 1.05rem;
       font-weight: 500;
     }
     .search-box i { left: 13px; font-size: .95rem; }
@@ -1412,12 +1425,12 @@ for ($r = 1; $r <= 50; $r++) {
       border: 1px solid #cbd5e1;
       border-radius: 8px;
       background: #fff;
-      font-size: .88rem;
+      font-size: 1rem;
       font-weight: 600;
     }
     .table-container { padding: 0 16px 16px; }
     .rack-table {
-      min-width: 1120px;
+      min-width: 1320px;
       border-collapse: separate;
       border-spacing: 0;
       font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
@@ -1433,7 +1446,7 @@ for ($r = 1; $r <= 50; $r++) {
       border-radius: 0 !important;
       background: #134e4a;
       color: #fff;
-      font-size: .78rem;
+      font-size: 1.05rem;
       letter-spacing: .3px;
       white-space: nowrap;
     }
@@ -1455,14 +1468,14 @@ for ($r = 1; $r <= 50; $r++) {
     .roll-barcode-text {
       padding: 5px 9px;
       border-radius: 7px;
-      font-size: .85rem;
+      font-size: .95rem;
       letter-spacing: 0;
     }
     .badge-curr-rack {
       gap: 5px;
       padding: 5px 9px;
       border-radius: 7px;
-      font-size: .82rem;
+      font-size: 1rem;
       box-shadow: none;
     }
     .table-data-po, .table-data-color, .table-data-fabric, .table-data-date {
@@ -1471,6 +1484,77 @@ for ($r = 1; $r <= 50; $r++) {
     .table-data-qty { font-size: .92rem; }
     .destination-group { min-width: 240px; gap: 4px; }
     .destination-selects-wrapper { gap: 6px; }
+    .transfer-po-picker {
+      width: 150px;
+      max-width: 100%;
+      min-width: 0;
+      position: relative;
+    }
+    .transfer-po-field {
+      display: flex;
+      width: 100%;
+      min-height: 36px;
+      overflow: hidden;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      background: #fff;
+    }
+    .transfer-po-field input {
+      width: 100%;
+      min-width: 0;
+      padding: 6px 9px;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      color: #111827;
+      font: inherit;
+      font-size: 1rem;
+    }
+    .transfer-po-toggle {
+      flex: 0 0 34px;
+      border: 0;
+      border-left: 1px solid #e2e8f0;
+      background: #f8fafc;
+      color: #334155;
+    }
+    .transfer-po-toggle:hover,
+    .transfer-po-toggle[aria-expanded="true"] {
+      background: #e2e8f0;
+    }
+    .transfer-po-menu {
+      position: fixed;
+      z-index: 1200;
+      max-height: 230px;
+      overflow-y: auto;
+      padding: 4px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      background: #fff;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, .18);
+    }
+    .transfer-po-option {
+      display: block;
+      width: 100%;
+      padding: 8px 10px;
+      border: 0;
+      border-radius: 4px;
+      background: #fff;
+      color: #000;
+      font: inherit;
+      font-size: 1.05rem;
+      font-weight: 600;
+      text-align: left;
+    }
+    .transfer-po-option:hover,
+    .transfer-po-option:focus {
+      outline: 0;
+      background: #eff6ff;
+    }
+    .transfer-po-empty {
+      padding: 8px 10px;
+      color: #64748b;
+      font-size: 1rem;
+    }
     .inline-rack-select, .inline-shelf-select {
       min-height: 38px;
       padding: 7px 9px;
@@ -1479,20 +1563,25 @@ for ($r = 1; $r <= 50; $r++) {
     }
     .inline-rack-select { width: 104px; }
     .inline-shelf-select { min-width: 120px; }
-    .shelf-picker-trigger { min-height: 38px; padding: 7px 25px 7px 9px; font-size: .92rem; }
+    .shelf-picker-trigger { min-height: 38px; padding: 7px 25px 7px 9px; font-size: 1rem; }
     .btn-transfer-row {
       padding: 7px 10px;
       border-radius: 7px;
-      font-size: .8rem;
+      font-size: 1rem;
       box-shadow: none;
     }
-    .rack-table th { padding: 9px 7px; font-size: 1rem; }
+    .rack-table th { padding: 11px 9px; font-size: 1.1rem; font-weight: 600; }
     .rack-table td {
       padding: 6px 7px;
-      color: #334155;
-      font-size: 1rem;
-      font-weight: 500;
-      line-height: 1.2;
+      color: #111827;
+      font-size: 1.15rem;
+      font-weight: 600;
+      line-height: 1.3;
+    }
+    .rack-table th:nth-child(5),
+    .rack-table td:nth-child(5) {
+      width: 165px;
+      min-width: 165px;
     }
     .rack-table td .roll-barcode-text,
     .rack-table td .badge-curr-rack,
@@ -1505,10 +1594,10 @@ for ($r = 1; $r <= 50; $r++) {
       border-radius: 0;
       background: transparent;
       box-shadow: none;
-      color: #334155;
+      color: #111827;
       font-family: inherit;
-      font-size: 1.2rem;
-      font-weight: 400;
+      font-size: 1.4rem;
+      font-weight: 500;
       letter-spacing: 0;
     }
     .rack-table td .table-data-po,
@@ -1517,18 +1606,18 @@ for ($r = 1; $r <= 50; $r++) {
       border: 0;
       border-radius: 0;
       background: transparent;
-      color: #334155;
+      color: #111827;
       font-family: inherit;
-      font-size: 1.2rem;
-      font-weight: 400;
+      font-size: 1.4rem;
+      font-weight: 500;
       line-height: 1.15;
       letter-spacing: 0;
     }
     .rack-table td .badge-curr-rack { gap: 5px; }
     .rack-table td .badge-curr-rack i { color: inherit; }
     .rack-table td .inline-rack-select,
-    .rack-table td .inline-shelf-select { font-size: .92rem; }
-    .rack-table td .btn-transfer-row { font-size: .88rem; }
+    .rack-table td .inline-shelf-select { font-size: 1rem; }
+    .rack-table td .btn-transfer-row { font-size: 1rem; }
 
     .batch-toolbar {
       top: 50%;
@@ -1646,9 +1735,9 @@ for ($r = 1; $r <= 50; $r++) {
       .nav-center { grid-column: 2; justify-content: flex-end; }
       .brand-icon { width: 32px; height: 32px; font-size: .95rem; }
       .brand-title { gap: 7px; }
-      .brand-main-title { font-size: clamp(.85rem, 3.8vw, 1rem); white-space: nowrap; }
+      .brand-main-title { font-size: clamp(1rem, 4vw, 1.2rem); white-space: nowrap; }
       .brand-subtitle { font-size: .56rem; letter-spacing: .25px; }
-      .btn-nav-dashboard { min-height: 34px; padding: 6px 8px; font-size: .7rem; gap: 5px; }
+      .btn-nav-dashboard { min-height: 36px; padding: 6px 8px; font-size: .82rem; gap: 5px; }
       .btn-nav-dashboard i { font-size: .75rem; }
       .container-fluid { padding-right: 10px !important; padding-left: 10px !important; }
       .kpi-card { min-height: 70px; padding: 9px 10px; gap: 8px; }
@@ -1695,7 +1784,7 @@ for ($r = 1; $r <= 50; $r++) {
 
     @media (max-width: 380px) {
       .btn-nav-dashboard span { display: none; }
-      .brand-main-title { font-size: .82rem; }
+      .brand-main-title { font-size: .95rem; }
       .brand-subtitle { font-size: .5rem; }
       .batch-toolbar-content { flex-wrap: wrap; row-gap: 6px; padding: 8px; }
       .batch-center, .batch-control-row { width: 100%; justify-content: center; }
@@ -1726,7 +1815,7 @@ for ($r = 1; $r <= 50; $r++) {
             <i class="fa-solid fa-arrows-split-up-and-left"></i>
           </span>
           <div class="brand-text-group">
-            <h1 class="brand-main-title">Store Rack Transfer</h1>
+            <h1 class="brand-main-title">Knitting Data Transfer</h1>
           </div>
         </div>
       </div>
@@ -1777,7 +1866,7 @@ for ($r = 1; $r <= 50; $r++) {
 
           <div class="batch-right">
             <button type="button" class="btn-batch-apply" id="btnApplyBatch">
-              <i class="fa-solid fa-check"></i> Update Rack
+              <i class="fa-solid fa-check"></i> Apply Transfer
             </button>
             <button type="button" class="btn-batch-cancel" id="btnCancelBatch" title="Clear roll selection">
               <i class="fa-solid fa-xmark"></i> Cancel
@@ -1798,6 +1887,7 @@ for ($r = 1; $r <= 50; $r++) {
               <th>Date</th>
               <th>Roll No</th>
               <th>PO No</th>
+              <th>Transfer PO No</th>
               <th>Color</th>
               <th class="text-end">QTY</th>
               <th>Fabrics Type</th>
@@ -1808,7 +1898,7 @@ for ($r = 1; $r <= 50; $r++) {
           </thead>
           <tbody id="rollsTableBody">
             <tr>
-              <td colspan="10" class="text-center py-5 text-muted fs-5">
+              <td colspan="11" class="text-center py-5 text-muted fs-5">
                 <i class="fa-solid fa-spinner fa-spin me-2"></i> Loading store rolls...
               </td>
             </tr>
@@ -1837,6 +1927,9 @@ for ($r = 1; $r <= 50; $r++) {
 
       let allRollsData = [];
       let databaseRacks = [];
+      let availablePoNumbers = [];
+      let poInputsByRoll = {};
+      let poMenusByRoll = {};
       let dbRackOptionsHtml = '<option value="" disabled selected>Select Rack...</option>';
 
       // -----------------------------------------------------------
@@ -1844,7 +1937,7 @@ for ($r = 1; $r <= 50; $r++) {
       // -----------------------------------------------------------
       function loadDatabaseRacks(callback) {
         $.ajax({
-          url: 'ajaxKnitting_rack_transfer.php',
+          url: 'ajaxKnitting_data_transfer.php',
           type: 'GET',
           data: { action: 'get_racks' },
           dataType: 'json',
@@ -1880,6 +1973,28 @@ for ($r = 1; $r <= 50; $r++) {
         });
       }
 
+      function loadAvailablePoNumbers(callback) {
+        $.ajax({
+          url: 'ajaxKnitting_data_transfer.php',
+          type: 'GET',
+          data: { action: 'get_po_numbers' },
+          dataType: 'json',
+          success: function(resp) {
+            if (!resp || !resp.success || !Array.isArray(resp.data)) {
+              showToast((resp && resp.message) || 'Unable to load available PO numbers.', 'danger');
+              if (typeof callback === 'function') callback(false);
+              return;
+            }
+            availablePoNumbers = resp.data.map(function(po) { return String(po); });
+            if (typeof callback === 'function') callback(true);
+          },
+          error: function() {
+            showToast('Unable to load available PO numbers.', 'danger');
+            if (typeof callback === 'function') callback(false);
+          }
+        });
+      }
+
       // -----------------------------------------------------------
       // Dynamic Dependent Shelves Loader (From Database)
       // -----------------------------------------------------------
@@ -1888,7 +2003,7 @@ for ($r = 1; $r <= 50; $r++) {
         resetShelfPicker($shelfSelect, 'Loading shelves...');
         
         $.ajax({
-          url: 'ajaxKnitting_rack_transfer.php',
+          url: 'ajaxKnitting_data_transfer.php',
           type: 'GET',
           data: {
             action: 'get_shelves',
@@ -1949,8 +2064,10 @@ for ($r = 1; $r <= 50; $r++) {
       $(document).ready(function() {
         // Load master racks before fetching stored rolls.
         loadDatabaseRacks(function() {
-          loadStats();
-          loadStoreRolls();
+          loadAvailablePoNumbers(function() {
+            loadStats();
+            loadStoreRolls();
+          });
         });
 
         // Search input with debounce
@@ -2002,11 +2119,66 @@ for ($r = 1; $r <= 50; $r++) {
         $(window).on('scroll', function() {
           $('.shelf-picker-menu').prop('hidden', true);
           $('.shelf-picker-trigger').attr('aria-expanded', 'false');
+          hideTransferPoMenus();
         });
 
         // Rack filter change
         $('#rackFilterSelect').on('change', function() {
           loadStoreRolls();
+        });
+
+        $(document).on('focus click', '.transfer-po-input', function() {
+          showTransferPoMenu($(this), String($(this).val() || ''));
+        });
+
+        $(document).on('input', '.transfer-po-input', function() {
+          showTransferPoMenu($(this), String($(this).val() || ''));
+        });
+
+        $(document).on('click', '.transfer-po-toggle', function(event) {
+          event.preventDefault();
+          event.stopPropagation();
+          const roll = $(this).attr('data-roll');
+          const $input = poInputsByRoll[roll];
+          const $menu = poMenusByRoll[roll];
+          if (!$input || !$menu) return;
+          if (!$menu.prop('hidden')) {
+            hideTransferPoMenus();
+            return;
+          }
+          $input.trigger('focus');
+          showTransferPoMenu($input, '');
+        });
+
+        $(document).on('click', '.transfer-po-option', function(event) {
+          event.preventDefault();
+          const roll = $(this).attr('data-roll');
+          const $input = poInputsByRoll[roll];
+          if ($input) $input.val($(this).attr('data-po'));
+          hideTransferPoMenus();
+        });
+
+        $(document).on('keydown', '.transfer-po-input', function(event) {
+          const roll = $(this).attr('data-roll');
+          const $menu = poMenusByRoll[roll];
+          if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            showTransferPoMenu($(this), String($(this).val() || ''));
+          } else if (event.key === 'Enter' && $menu && !$menu.prop('hidden')) {
+            const $firstOption = $menu.find('.transfer-po-option:visible').first();
+            if ($firstOption.length) {
+              event.preventDefault();
+              $firstOption.trigger('click');
+            }
+          } else if (event.key === 'Escape') {
+            hideTransferPoMenus();
+          }
+        });
+
+        $(document).on('click', function(event) {
+          if (!$(event.target).closest('.transfer-po-picker, .transfer-po-menu').length) {
+            hideTransferPoMenus();
+          }
         });
 
         // Check All / Batch selection
@@ -2058,7 +2230,7 @@ for ($r = 1; $r <= 50; $r++) {
         const rackFilter = $('#rackFilterSelect').val();
 
         $.ajax({
-          url: 'ajaxKnitting_rack_transfer.php',
+          url: 'ajaxKnitting_data_transfer.php',
           type: 'GET',
           data: {
             action: 'get_inventory',
@@ -2072,13 +2244,13 @@ for ($r = 1; $r <= 50; $r++) {
               renderTable(resp.data);
             } else {
               allRollsData = [];
-              $('#rollsTableBody').html('<tr><td colspan="10" class="text-center py-5 text-muted fs-5"><i class="fa-solid fa-box-open me-2 text-secondary"></i> No rolls found in store.</td></tr>');
+              $('#rollsTableBody').html('<tr><td colspan="11" class="text-center py-5 text-muted fs-5"><i class="fa-solid fa-box-open me-2 text-secondary"></i> No rolls found in store.</td></tr>');
             }
             updateBatchToolbar();
             if (typeof callback === 'function') callback();
           },
           error: function() {
-            $('#rollsTableBody').html('<tr><td colspan="10" class="text-center py-5 text-danger fs-5"><i class="fa-solid fa-triangle-exclamation me-2"></i> Failed to connect to server.</td></tr>');
+            $('#rollsTableBody').html('<tr><td colspan="11" class="text-center py-5 text-danger fs-5"><i class="fa-solid fa-triangle-exclamation me-2"></i> Failed to connect to server.</td></tr>');
             if (typeof callback === 'function') callback();
           }
         });
@@ -2086,10 +2258,13 @@ for ($r = 1; $r <= 50; $r++) {
 
       function renderTable(data) {
         const $tbody = $('#rollsTableBody');
+        $('.transfer-po-menu').remove();
+        poInputsByRoll = {};
+        poMenusByRoll = {};
         $tbody.empty();
 
         if (!data || data.length === 0) {
-          $tbody.html('<tr><td colspan="10" class="text-center py-5 text-muted fs-5"><i class="fa-solid fa-box-open me-2 text-secondary"></i> No rolls matched the search filter.</td></tr>');
+          $tbody.html('<tr><td colspan="11" class="text-center py-5 text-muted fs-5"><i class="fa-solid fa-box-open me-2 text-secondary"></i> No rolls matched the search filter.</td></tr>');
           return;
         }
 
@@ -2101,6 +2276,8 @@ for ($r = 1; $r <= 50; $r++) {
           const safeDate = $('<div>').text(row.BUDAT || row.CREATED_DATE || '-').html();
           const safeRoll = $('<div>').text(row.ROLL).html();
           const safePO = $('<div>').text(row.PO_NUMBER || '-').html();
+          const currentPO = String(row.PO_NUMBER || '');
+          const safeCurrentPO = $('<div>').text(currentPO).html().replace(/"/g, '&quot;');
           const safeColor = $('<div>').text(row.COLOR || '-').html();
           const qtyText = String(row.QTY == null ? '' : row.QTY).trim();
           const safeQty = /^-?\d+\.0+$/.test(qtyText) ? qtyText.replace(/\.0+$/, '') : $('<div>').text(qtyText || '-').html();
@@ -2117,6 +2294,17 @@ for ($r = 1; $r <= 50; $r++) {
                 <span class="roll-barcode-text">${safeRoll}</span>
               </td>
               <td><span class="table-data-po">${safePO}</span></td>
+              <td>
+                <div class="transfer-po-picker">
+                  <div class="transfer-po-field">
+                    <input type="search" class="transfer-po-input" data-roll="${safeRoll}" data-original-po="${safeCurrentPO}" role="combobox" aria-autocomplete="list" aria-expanded="false" value="${safeCurrentPO}" placeholder="Search or select PO..." aria-label="Transfer PO for ${safeRoll}">
+                    <button type="button" class="transfer-po-toggle" data-roll="${safeRoll}" aria-label="Show available PO numbers" aria-expanded="false">
+                      <i class="fa-solid fa-chevron-down"></i>
+                    </button>
+                  </div>
+                  <div class="transfer-po-menu" data-roll="${safeRoll}" role="listbox" hidden></div>
+                </div>
+              </td>
               <td><span class="table-data-color">${safeColor}</span></td>
               <td class="text-end table-data-qty">${safeQty}</td>
               <td><span class="table-data-fabric">${safeFabric}</span></td>
@@ -2147,7 +2335,53 @@ for ($r = 1; $r <= 50; $r++) {
             </tr>
           `;
           $tbody.append(tr);
+          const $lastRow = $tbody.children('tr').last();
+          const $poInput = $lastRow.find('.transfer-po-input');
+          const $poMenu = $lastRow.find('.transfer-po-menu').detach().appendTo(document.body);
+          poInputsByRoll[row.ROLL] = $poInput;
+          poMenusByRoll[row.ROLL] = $poMenu;
         });
+      }
+
+      function showTransferPoMenu($input, searchTerm) {
+        const roll = $input.attr('data-roll');
+        const $menu = poMenusByRoll[roll];
+        if (!$menu) return;
+
+        hideTransferPoMenus();
+        const term = String(searchTerm || '').trim().toLowerCase();
+        const options = availablePoNumbers.filter(function(po) {
+          return term === '' || po.toLowerCase().indexOf(term) !== -1;
+        });
+        $menu.empty();
+        if (options.length === 0) {
+          $('<div>', { class: 'transfer-po-empty' }).text('No matching PO numbers').appendTo($menu);
+        } else {
+          options.forEach(function(po) {
+            $('<button>', {
+              type: 'button',
+              class: 'transfer-po-option',
+              role: 'option',
+              'data-roll': roll,
+              'data-po': po
+            }).text(po).appendTo($menu);
+          });
+        }
+
+        const bounds = $input.closest('.transfer-po-field')[0].getBoundingClientRect();
+        $menu.css({
+          left: bounds.left + 'px',
+          top: bounds.bottom + 'px',
+          width: bounds.width + 'px'
+        }).prop('hidden', false);
+        $input.attr('aria-expanded', 'true');
+        $input.closest('.transfer-po-picker').find('.transfer-po-toggle').attr('aria-expanded', 'true');
+      }
+
+      function hideTransferPoMenus() {
+        $('.transfer-po-menu').prop('hidden', true);
+        $('.transfer-po-input').attr('aria-expanded', 'false');
+        $('.transfer-po-toggle').attr('aria-expanded', 'false');
       }
 
       // -----------------------------------------------------------
@@ -2169,54 +2403,71 @@ for ($r = 1; $r <= 50; $r++) {
       // 2b. Single Roll Transfer Execution (User-Selected Rack & Shelf)
       // -----------------------------------------------------------
       window.transferSingleRoll = function(roll) {
-        const toRackNo = $(`#select-rack-${roll}`).val();
-        const toRackLoc = $(`#select-shelf-${roll}`).val();
+        const $rollRow = $('#rollsTableBody .row-checkbox').filter(function() {
+          return String($(this).val()) === String(roll);
+        }).closest('tr');
+        const $poInput = $rollRow.find('.transfer-po-input');
+        const toRackNo = String($(`#select-rack-${roll}`).val() || '');
+        const toRackLoc = String($(`#select-shelf-${roll}`).val() || '');
+        const toPoNumber = String($poInput.val() || '').trim();
+        const originalPoNumber = String($poInput.attr('data-original-po') || '').trim();
+        const poChanged = toPoNumber.toLowerCase() !== originalPoNumber.toLowerCase();
+        const rackRequested = toRackNo !== '' || toRackLoc !== '';
 
-        if (!toRackNo) {
-          showToast('Please select a Destination Rack first.', 'warning');
-          $(`#select-rack-${roll}`).focus();
+        if ((toRackNo !== '') !== (toRackLoc !== '')) {
+          showToast('Select both a destination rack and shelf, or leave both empty for a PO-only transfer.', 'warning');
           return;
         }
 
-        if (!toRackLoc) {
-          showToast('Please select a specific Shelf/Location (e.g., A1, B2) for this roll.', 'warning');
-          $(`#select-shelf-${roll}`).closest('.shelf-picker').find('.shelf-picker-trigger').trigger('focus');
+        if (poChanged && (!toPoNumber || !availablePoNumbers.some(function(po) {
+          return po.toLowerCase() === toPoNumber.toLowerCase();
+        }))) {
+          showToast('Please select a valid Transfer PO No from the available PO list.', 'warning');
+          $poInput.trigger('focus');
+          return;
+        }
+
+        if (!poChanged && !rackRequested) {
+          showToast('No changes to transfer. Select a different PO or destination rack and shelf.', 'warning');
           return;
         }
 
         const $btn = $(`#btn-trans-${roll}`);
-        $btn.prop('disabled', true).html('<i class="fa-solid fa-spinner fa-spin"></i> Moving...');
+        $btn.prop('disabled', true).html('<i class="fa-solid fa-spinner fa-spin"></i> Applying...');
 
         $.ajax({
-          url: 'ajaxKnitting_rack_transfer.php',
+          url: 'ajaxKnitting_data_transfer.php',
           type: 'POST',
           data: {
             action: 'transfer_rack',
             roll: roll,
             to_rackno: toRackNo,
-            to_racklocation: toRackLoc
+            to_racklocation: toRackLoc,
+            to_po_number: toPoNumber
           },
           dataType: 'json',
           success: function(resp) {
             $btn.prop('disabled', false).html('<i class="fa-solid fa-arrow-right-arrow-left"></i> Transfer');
             if (resp && resp.success) {
-              // Update badge in real-time
-              const newDisp = `Rack ${resp.to_rackno}${resp.to_racklocation ? ' (' + resp.to_racklocation + ')' : ''}`;
-              $(`#badge-${roll}`).text(newDisp);
-
-              // Highlight row
               const $row = $(`#row-${roll}`);
+              $row.find('.table-data-po').text(resp.to_po_number || '-');
+              $poInput.val(resp.to_po_number || '').attr('data-original-po', resp.to_po_number || '');
+              if (resp.rack_changed) {
+                const newDisp = resp.to_rackno
+                  ? `Rack ${resp.to_rackno}${resp.to_racklocation ? ' (' + resp.to_racklocation + ')' : ''}`
+                  : 'Unassigned';
+                $(`#badge-${roll}`).text(newDisp);
+                window.onRackChange(roll);
+                loadStats();
+                loadDatabaseRacks();
+              }
+
               $row.addClass('row-updated');
               setTimeout(function() {
                 $row.removeClass('row-updated');
               }, 2500);
 
-              // Re-check rack shelf availability for this row
-              window.onRackChange(roll);
-
-              showTransferSuccess(1, resp.to_rackno, resp.to_racklocation);
-              loadStats();
-              loadDatabaseRacks();
+              showTransferSuccess(resp.message);
             } else {
               showToast(resp.message || 'Transfer failed.', 'danger');
             }
@@ -2246,27 +2497,48 @@ for ($r = 1; $r <= 50; $r++) {
       }
 
       function applyBatchTransfer() {
-        const toRackNo = $('#batchTargetRack').val();
-        if (!toRackNo) {
-          showToast('Please select a target Destination Rack in the batch bar.', 'warning');
-          $('#batchTargetRack').focus();
-          return;
-        }
+        const toRackNo = String($('#batchTargetRack').val() || '');
+        const toRackLocation = String($('#batchTargetShelf').val() || '');
+        const rackRequested = toRackNo !== '' || toRackLocation !== '';
 
-        const toRackLocation = $('#batchTargetShelf').val();
-        if (!toRackLocation) {
-          showToast('Please select a target Shelf/Location (e.g., A1, B2) in the batch bar.', 'warning');
-          $('#batchTargetShelf').closest('.shelf-picker').find('.shelf-picker-trigger').trigger('focus');
+        if ((toRackNo !== '') !== (toRackLocation !== '')) {
+          showToast('Select both a destination rack and shelf, or leave both empty for PO-only changes.', 'warning');
           return;
         }
 
         const selectedRolls = [];
+        const transferPoNumbers = {};
         $('.row-checkbox:checked').each(function() {
-          selectedRolls.push($(this).val());
+          const roll = $(this).val();
+          const $row = $(this).closest('tr');
+          const $poInput = $row.find('.transfer-po-input');
+          const toPoNumber = String($poInput.val() || '').trim();
+          const originalPoNumber = String($poInput.attr('data-original-po') || '').trim();
+          const poChanged = toPoNumber.toLowerCase() !== originalPoNumber.toLowerCase();
+          if (poChanged && (!toPoNumber || !availablePoNumbers.some(function(po) {
+            return po.toLowerCase() === toPoNumber.toLowerCase();
+          }))) {
+            showToast('Please select a valid Transfer PO No for every selected roll.', 'warning');
+            $poInput.trigger('focus');
+            selectedRolls.length = 0;
+            return false;
+          }
+          selectedRolls.push(roll);
+          transferPoNumbers[roll] = toPoNumber;
         });
 
+        if (selectedRolls.length !== $('.row-checkbox:checked').length) return;
         if (selectedRolls.length === 0) {
           showToast('No rolls selected.', 'warning');
+          return;
+        }
+        const hasPoChanges = selectedRolls.some(function(roll) {
+          const $input = $(`#row-${roll} .transfer-po-input`);
+          return String($input.val() || '').trim().toLowerCase()
+            !== String($input.attr('data-original-po') || '').trim().toLowerCase();
+        });
+        if (!rackRequested && !hasPoChanges) {
+          showToast('No changes to transfer. Change a PO or select a destination rack and shelf.', 'warning');
           return;
         }
 
@@ -2274,28 +2546,32 @@ for ($r = 1; $r <= 50; $r++) {
         $btn.prop('disabled', true).html('<i class="fa-solid fa-spinner fa-spin me-1"></i> Updating...');
 
         $.ajax({
-          url: 'ajaxKnitting_rack_transfer.php',
+          url: 'ajaxKnitting_data_transfer.php',
           type: 'POST',
           data: {
             action: 'batch_transfer',
             rolls: selectedRolls,
             to_rackno: toRackNo,
-            to_racklocation: toRackLocation
+            to_racklocation: toRackLocation,
+            transfer_pos: transferPoNumbers
           },
           dataType: 'json',
           success: function(resp) {
-            $btn.prop('disabled', false).html('<i class="fa-solid fa-check me-1"></i> Update Rack');
+            $btn.prop('disabled', false).html('<i class="fa-solid fa-check me-1"></i> Apply Transfer');
             if (resp && resp.success) {
-              showTransferSuccess(resp.count, resp.to_rackno, resp.to_racklocation);
-              loadStats();
-              loadDatabaseRacks();
+              const changes = resp.change_counts || {};
+              if ((changes.rack_only || 0) + (changes.po_and_rack || 0) > 0) {
+                loadStats();
+                loadDatabaseRacks();
+              }
+              showTransferSuccess(resp.message);
               loadStoreRolls();
             } else {
               showToast(resp.message || 'Batch transfer failed.', 'danger');
             }
           },
           error: function() {
-            $btn.prop('disabled', false).html('<i class="fa-solid fa-check me-1"></i> Update Rack');
+            $btn.prop('disabled', false).html('<i class="fa-solid fa-check me-1"></i> Apply Transfer');
             showToast('Error communicating with server.', 'danger');
           }
         });
@@ -2306,7 +2582,7 @@ for ($r = 1; $r <= 50; $r++) {
       // -----------------------------------------------------------
       function loadStats() {
         $.ajax({
-          url: 'ajaxKnitting_rack_transfer.php',
+          url: 'ajaxKnitting_data_transfer.php',
           type: 'GET',
           data: { action: 'get_stats' },
           dataType: 'json',
@@ -2362,15 +2638,19 @@ for ($r = 1; $r <= 50; $r++) {
         }, Math.max(0, duration - 300));
       }
 
-      function showTransferSuccess(count, rackNo, shelf) {
-        const rackNumber = String(rackNo).padStart(2, '0');
-        const message = Number(count) + ' roll(s) stored in Rack ' + rackNumber + shelf;
-
+      function showTransferSuccess(message) {
         if (typeof Swal !== 'undefined') {
+          const popupClass = String(message).length <= 60
+            ? 'transfer-success-popup transfer-success-popup--single-line'
+            : 'transfer-success-popup';
           Swal.fire({
             icon: 'success',
-            title: 'All Rolls Stored!',
+            title: 'Transfer Complete',
             text: message,
+            width: '440px',
+            customClass: {
+              popup: popupClass
+            },
             timer: 3000,
             timerProgressBar: true,
             showConfirmButton: false,
