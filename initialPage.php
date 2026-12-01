@@ -14,6 +14,37 @@ $isKnittingUser = $userId === 'k01' || in_array($userType, array('operator', 'qc
 $isDyeingUser = in_array($userId, array('d01', 'd02', 'd03', 'd04'), true)
     || $userType === 'dyeing_operator';
 $isFinishingUser = $userId === 'f01' || $userType === 'finishing_operator';
+$restrictedMenusByUserId = array(
+    'kin' => array('subcontract_input'),
+    'kpg' => array('knitting_program'),
+    'kcard' => array('knit_card'),
+    'kpro' => array('knitting_production'),
+    'kqc' => array('knitting_inspection'),
+    'kstore' => array('knitting_store_zone', 'knitting_store', 'knitting_rack_transfer', 'knitting_roll_split'),
+    'kbd' => array('knitting_batch_delivery')
+);
+$moduleButtons = array(
+    'subcontract_input' => array('Subcontract Input', 'fa-solid fa-clipboard-list'),
+    'knitting_program' => array('Knitting Program', 'fas fa-industry'),
+    'knit_card' => array('Knit Card', 'fas fa-tag'),
+    'knitting_production' => array('Knitting Production', 'fas fa-industry'),
+    'knitting_inspection' => array('Knitting Inspection', 'fas fa-clipboard-check'),
+    'knitting_store_zone' => array('Store Common Zone', 'fas fa-boxes-stacked'),
+    'knitting_store' => array('Knitting Store', 'fas fa-boxes-stacked'),
+    'knitting_rack_transfer' => array('Store Rack Transfer', 'fas fa-right-left'),
+    'knitting_roll_split' => array('Knitting Roll Split', 'fas fa-scissors'),
+    'knitting_batch_delivery' => array('Batch Delivery', 'fas fa-truck')
+);
+$isModuleRestrictedUser = isset($restrictedMenusByUserId[$userId]);
+$allowedModuleActions = $isModuleRestrictedUser ? $restrictedMenusByUserId[$userId] : array();
+
+if ($isModuleRestrictedUser && count($_POST) > 0) {
+    $requestedActions = array_keys($_POST);
+    if (count($requestedActions) !== 1 || !in_array($requestedActions[0], $allowedModuleActions, true)) {
+        http_response_code(403);
+        exit('You are not authorized to access this action.');
+    }
+}
 
 if ($isFinishingUser) {
     foreach (array_keys($_POST) as $action) {
@@ -577,7 +608,16 @@ mysqli_close($db);
         <div class="glass-panel">
             <form action="initialPage.php" method="post">
 
-                <?php if ($isFinishingUser): ?>
+                <?php if ($isModuleRestrictedUser): ?>
+                    <div class="btn-grid">
+                        <?php foreach ($allowedModuleActions as $action): ?>
+                            <button class="w3-button w3-teal" name="<?php echo htmlspecialchars($action, ENT_QUOTES, 'UTF-8'); ?>" id="<?php echo htmlspecialchars($action, ENT_QUOTES, 'UTF-8'); ?>">
+                                <i class="<?php echo htmlspecialchars($moduleButtons[$action][1], ENT_QUOTES, 'UTF-8'); ?>"></i>
+                                <?php echo htmlspecialchars($moduleButtons[$action][0], ENT_QUOTES, 'UTF-8'); ?>
+                            </button>
+                        <?php endforeach; ?>
+                    </div>
+                <?php elseif ($isFinishingUser): ?>
                     <div class="btn-grid">
                         <button class="w3-button w3-teal" name="finished_production" id="finished_production">
                             <i class="fas fa-circle-check"></i> Finished Production
@@ -687,6 +727,7 @@ mysqli_close($db);
         </div>
     </div>
 
+    <?php if (!$isModuleRestrictedUser): ?>
     <!-- Line Selection Modal (for DASHBOARD TV) -->
     <div id="lineSelectionModal" class="w3-modal">
         <div class="w3-modal-content w3-card-4 w3-animate-zoom" style="max-width:600px">
@@ -731,6 +772,7 @@ mysqli_close($db);
             </div><br>
         </div>
     </div>
+    <?php endif; ?>
 
     <!-- Footer -->
     <div id="pageFooter" class="w3-container">
