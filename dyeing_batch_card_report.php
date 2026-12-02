@@ -184,10 +184,17 @@ function dyeingReportEscape($value)
         .print-meta td { height: 6mm; }
         .print-batch-layout, .print-route-section { margin-top: 1mm; }
         .print-batch-layout { table-layout: fixed; }
-        .print-batch-layout > tbody > tr:first-child > td:first-child { width: 8%; }
-        .print-batch-layout > tbody > tr:first-child > td:nth-child(2) { width: 67%; }
+        .print-batch-layout > colgroup > col:first-child { width: 8%; }
+        .print-batch-layout > colgroup > col:nth-child(2) { width: 92%; }
         .print-section-title { width: 8%; font-size: 7pt; font-weight: 700; }
+        .print-batch-top { width: 100%; margin-top: 0; table-layout: fixed; }
+        .print-batch-layout > tbody > tr > td:nth-child(2) { padding: 0 !important; border: 0 !important; }
+        .print-batch-top > tbody > tr > td { padding: 0 !important; border: 0 !important; vertical-align: top; }
+        .print-batch-top > colgroup > col:first-child { width: 73%; }
+        .print-batch-top > colgroup > col:nth-child(2) { width: 27%; }
         .print-batch-inner { width: 100%; table-layout: fixed; }
+        .print-collar-cuff { width: 100%; margin-top: 0; table-layout: fixed; }
+        .print-collar-cuff td { height: 5mm; }
         .print-fabric-table th { font-size: 5.5pt; font-weight: 700; }
         .print-fabric-table td { height: 5.5mm; line-height: 1.05; white-space: normal; }
         .print-fabric-table th:nth-child(1) { width: 9%; }
@@ -198,8 +205,10 @@ function dyeingReportEscape($value)
         .print-fabric-table th:nth-child(6) { width: 10%; }
         .print-fabric-table th:nth-child(7) { width: 7%; }
         .print-fabric-table th:nth-child(8) { width: 10%; }
-        .print-process-cell { width: 25%; padding: 0 !important; vertical-align: top !important; }
+        .print-process-cell { padding: 0 !important; vertical-align: top !important; }
         .print-process-options { table-layout: fixed; }
+        .print-fabric-table tbody tr:last-child td,
+        .print-process-options tbody tr:last-child td { border-bottom: 0; }
         .print-process-options th { height: 4mm; font-size: 6.2pt; }
         .print-process-options td { height: 3.7mm; padding: 1px 2px; text-align: left; white-space: normal; overflow-wrap: anywhere; }
         .print-process-options .process-check { width: 5%; padding-right: 0; padding-left: 0; text-align: center; }
@@ -210,6 +219,11 @@ function dyeingReportEscape($value)
         .print-signatures td { height: 10mm; padding: 0 2mm; border: 0; font-size: 6pt; font-weight: 700; white-space: nowrap; vertical-align: bottom; }
         .print-sign-line { width: 86%; height: 0; margin: 0 auto 2mm; border-top: 1px solid #000; }
         .print-route-label { width: 8%; font-weight: 700; }
+        .print-finishing { width: 100%; table-layout: fixed; }
+        .print-quality { width: 100%; table-layout: fixed; }
+        .print-quality .quality-group-title td,
+        .print-quality .quality-fields td { height: 4mm; }
+        .print-quality .quality-check td { height: 5.2mm; }
         .print-route-section td { height: 6.5mm; }
         .print-route-section .print-comment { height: 10mm; text-align: left !important; vertical-align: top !important; }
         .print-route-section .print-section-title { height: auto; }
@@ -228,6 +242,7 @@ function dyeingReportEscape($value)
         .print-dyeing tr:nth-child(2) td { height: 5mm; }
         .print-dyeing tr:nth-child(3) td { height: 7mm; }
         .print-dyeing td { line-height: 1.05; }
+        .print-dyeing .dyeing-comments { height: 10mm; }
         .print-dyeing .print-section-title,
         .print-heat-set .print-section-title,
         .print-finishing .print-section-title,
@@ -462,9 +477,6 @@ function dyeingReportEscape($value)
                 }
                 processRows.push('<tr>' + processCells + '</tr>');
             }
-            if (!processRows.length) {
-                processRows.push('<tr><td colspan="4">-</td></tr>');
-            }
             var processHtml = '<table class="print-process-options"><colgroup>' +
                 '<col style="width:5%"><col style="width:45%">' +
                 '<col style="width:5%"><col style="width:45%">' +
@@ -521,56 +533,73 @@ function dyeingReportEscape($value)
                 '</td><td class="meta-label">Finish GSM</td><td>' + escapeHtml(first.FGSM) +
                 '</td><td class="meta-label">SO Number</td><td>' + escapeHtml(first.SONO) +
                 '</td><td class="meta-label">Yarn Lot</td><td>' + escapeHtml(first.LOT_NO) + '</td></tr></table>' +
-                '<table class="print-batch-layout"><tr><td class="print-section-title">Batch</td>' +
-                '<td><table class="print-batch-inner print-fabric-table"><thead><tr><th>F/T</th><th>Fabrication</th>' +
+                '<table class="print-batch-layout"><colgroup><col><col></colgroup>' +
+                '<tr><td class="print-section-title" rowspan="2">Batch</td><td>' +
+                '<table class="print-batch-top"><colgroup><col><col></colgroup><tr><td>' +
+                '<table class="print-batch-inner print-fabric-table"><thead><tr><th>F/T</th><th>Fabrication</th>' +
                 '<th>M/C DIA X Gauge</th><th>F/DIA</th><th>GSM</th><th>Qty (kg)</th><th>Roll</th>' +
                 '<th>Remark</th></tr></thead><tbody>' + fabricRows +
                 '<tr><td colspan="5" class="print-grand-total">Total Wt (kg) / Total Roll</td><td>' +
                 formatQty(totalQty) + '</td><td></td><td></td></tr></tbody></table></td>' +
-                '<td class="print-process-cell">' + processHtml + '</td></tr>' +
-                '<tr><td colspan="3" class="print-comment">Comments:</td></tr></table>' +
+                '<td class="print-process-cell">' + processHtml + '</td></tr></table></td></tr>' +
+                '<tr><td><table class="print-collar-cuff"><colgroup><col><col span="6"><col span="6"><col></colgroup>' +
+                '<tr><td rowspan="2">Size</td><td colspan="6">Collar</td><td colspan="6">Cuff</td>' +
+                '<td rowspan="2">Grand Total (kg)</td></tr>' +
+                '<tr><td></td><td></td><td></td><td></td><td></td><td>Wt (kg)</td>' +
+                '<td></td><td></td><td></td><td></td><td></td><td>Wt (kg)</td></tr>' +
+                '<tr><td>Pcs</td>' + new Array(12).fill('<td></td>').join('') + '<td></td></tr></table></td></tr>' +
+                '<tr><td class="print-section-title">Comments:</td><td class="print-comment"></td></tr></table>' +
                 '<table class="print-dyeing"><colgroup>' +
                 '<col style="width:8%"><col style="width:11%"><col style="width:7%">' +
                 '<col style="width:6.6%"><col style="width:6.6%"><col style="width:6.6%"><col style="width:6.6%"><col style="width:6.6%">' +
                 '<col style="width:8%"><col style="width:8%"><col style="width:17%"><col style="width:8%">' +
                 '</colgroup><tr><td class="print-section-title" rowspan="3">Dyeing</td>' +
-                '<td rowspan="2"><strong>Shade</strong><br>□ OK<br>□ Not OK</td>' +
-                '<td rowspan="2"><strong>Sign</strong></td>' +
+                '<td rowspan="2"><strong>Shade</strong></td><td rowspan="2"><strong>Sign</strong></td>' +
                 '<td colspan="5" class="print-subtitle">Proposed Parameter (Stenter)</td>' +
                 '<td colspan="3" class="print-subtitle">Color Fastness</td><td rowspan="2"><strong>Sign</strong></td></tr>' +
                 '<tr><td>Speed</td><td>Temp.</td><td>Softener</td><td>P/P</td><td>pH</td>' +
-                '<td>Wash<br>□</td><td>Water<br>□</td><td>Rubbing / Perspiration<br>□</td></tr>' +
-                '<tr><td colspan="2">Shade: □ OK &nbsp; □ Not OK</td>' +
-                '<td colspan="5" class="print-comment">Comments:</td>' +
-                '<td colspan="4">Sign: __________________</td></tr></table>' +
+                '<td>Wash</td><td>Water</td><td>Rubbing / Perspiration</td></tr>' +
+                '<tr><td>□ OK<br>□ Not OK</td><td></td><td></td><td></td><td></td><td></td><td></td>' +
+                '<td>□</td><td>□</td><td>□</td><td></td></tr>' +
+                '<tr><td class="print-section-title">Comments:</td><td colspan="11" class="print-comment dyeing-comments"></td></tr></table>' +
                 '<table class="print-heat-set"><tr><td class="print-section-title" rowspan="2">Heat Set<br>Parameter</td>' +
                 '<td>R. Dia</td><td>Set Dia</td><td>A. Dia</td><td>R. GSM</td><td>A. GSM</td>' +
                 '<td>Speed</td><td>Temp.</td><td>Over Feed%</td><td>Blower</td><td>Remark</td><td>Sign</td></tr>' +
                 '<tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr></table>' +
-                '<table class="print-finishing"><tr><td class="print-section-title" rowspan="13">Finishing</td>' +
-                '<td colspan="10" class="print-subtitle">Shade Roll Parameter (Stenter)</td></tr>' +
-                '<tr><td>Shade</td><td>Sign</td><td>Speed</td><td>Temp.</td><td>Softener</td><td>P/P</td><td>pH</td><td>Over Feed%</td><td>Remark</td><td>Sign</td></tr>' +
-                '<tr><td>OK / Not OK</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>' +
-                '<tr><td colspan="10" class="print-subtitle">Shade Roll Parameter (Compactor)</td></tr>' +
-                '<tr><td>Shade</td><td>Sign</td><td>Speed</td><td>Temp.</td><td>B/P</td><td>Set Dia</td><td>Act. Dia</td><td>Comp.%</td><td>Remark</td><td>Sign</td></tr>' +
-                '<tr><td>OK / Not OK</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>' +
-                '<tr><td colspan="10" class="print-subtitle">Bulk Parameter (Stenter)</td></tr>' +
-                '<tr><td>DIA</td><td>GSM</td><td>Speed</td><td>Temp.</td><td>Softener</td><td>P/P</td><td>pH</td><td>Over Feed%</td><td>Remark</td><td>Sign</td></tr>' +
-                '<tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>' +
-                '<tr><td colspan="10" class="print-subtitle">Bulk Parameter (Compactor)</td></tr>' +
-                '<tr><td>DIA</td><td>GSM</td><td>Speed</td><td>Temp.</td><td>B/P</td><td>Set Dia</td><td>Act. Dia</td><td>Comp.%</td><td>Remark</td><td>Sign</td></tr>' +
-                '<tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>' +
-                '<tr><td colspan="10" class="print-comment">Comments:</td></tr></table>' +
-                '<table class="print-quality"><tr><td class="print-section-title" rowspan="4">Quality</td>' +
-                '<td colspan="4" class="print-subtitle">Online Check (Stenter)</td>' +
-                '<td colspan="4" class="print-subtitle">Online Check (Compact)</td>' +
-                '<td colspan="2" class="print-subtitle">Decision</td></tr>' +
-                '<tr><td>Shade</td><td>Sign</td><td>DIA</td><td>GSM</td>' +
-                '<td>Shade</td><td>Sign</td><td>Surface</td><td>Uneven</td>' +
-                '<td colspan="2">□ Go for Compacting</td></tr>' +
-                '<tr><td>□ OK</td><td></td><td></td><td></td><td>□ OK / □ Not OK</td><td></td><td></td><td></td>' +
-                '<td colspan="2">□ Return to Dyeing/Finishing</td></tr>' +
-                '<tr><td colspan="9" class="print-comment">Comments:</td><td colspan="2">Sign: __________</td></tr></table>' +
+                '<table class="print-finishing"><colgroup><col style="width:8%"><col span="15" style="width:6.1333%"></colgroup>' +
+                '<tr><td class="print-section-title" rowspan="6">Finishing</td>' +
+                '<td>Shade</td><td>Sign</td><td colspan="6" class="print-subtitle">Shade Roll Parameter (Stenter)</td>' +
+                '<td colspan="6" class="print-subtitle">Shade Roll Parameter (Compactor)</td><td>Sign</td></tr>' +
+                '<tr><td>OK</td><td>□</td><td>Speed</td><td>Temp.</td><td>Softener</td><td>P/P</td>' +
+                '<td>pH</td><td>Over Feed%</td><td>Speed</td><td>Temp.</td><td>B/P</td><td>Set Dia</td>' +
+                '<td>Act. Dia</td><td>Comp.%</td><td></td></tr>' +
+                '<tr><td>Not OK</td><td>□</td>' + new Array(13).fill('<td></td>').join('') + '</tr>' +
+                '<tr><td colspan="8" class="print-subtitle">Bulk Parameter (Stenter)</td>' +
+                '<td colspan="6" class="print-subtitle">Bulk Parameter (Compactor)</td><td class="print-subtitle">Sign</td></tr>' +
+                '<tr><td>DIA</td><td>GSM</td><td>Speed</td><td>Temp.</td><td>Softener</td><td>P/P</td><td>pH</td><td>Over Feed%</td>' +
+                '<td>Speed</td><td>Temp.</td><td>B/P</td><td>Set Dia</td><td>Act. Dia</td><td>Comp.%</td><td></td></tr>' +
+                '<tr>' + new Array(15).fill('<td></td>').join('') + '</tr>' +
+                '<tr><td class="print-section-title">Comments:</td><td colspan="14" class="print-comment"></td></tr></table>' +
+                '<table class="print-quality"><colgroup><col style="width:8%"><col style="width:6%"><col style="width:4%">' +
+                '<col span="5" style="width:7.5%"><col style="width:7.5%"><col style="width:26%"><col style="width:11%"></colgroup>' +
+                '<tr class="quality-group-title"><td class="print-section-title" rowspan="8">Quality</td>' +
+                '<td>Shade</td><td>Sign</td><td colspan="5" class="print-subtitle">Online Check (Stenter)</td>' +
+                '<td colspan="2" class="print-subtitle">Decision</td><td class="print-subtitle">Sign</td></tr>' +
+                '<tr class="quality-fields"><td></td><td></td><td>Shade</td><td>Dia</td><td>GSM</td><td>Surface</td><td>Uneven</td>' +
+                '<td></td><td></td><td></td></tr>' +
+                '<tr class="quality-check"><td>OK</td><td>□</td><td></td><td></td><td></td><td></td><td></td>' +
+                '<td>□ OK</td><td>Go for Compacting</td><td></td></tr>' +
+                '<tr class="quality-check"><td>Not OK</td><td>□</td><td></td><td></td><td></td><td></td><td></td>' +
+                '<td>□ Not OK</td><td>Return to Dyeing/Finishing</td><td></td></tr>' +
+                '<tr class="quality-group-title"><td>Shade</td><td>Sign</td><td colspan="5" class="print-subtitle">Online Check (Compacting)</td>' +
+                '<td colspan="2" class="print-subtitle">Decision</td><td class="print-subtitle">Sign</td></tr>' +
+                '<tr class="quality-fields"><td></td><td></td><td>Shade</td><td>Dia</td><td>GSM</td><td>Surface</td><td>Uneven</td>' +
+                '<td></td><td></td><td></td></tr>' +
+                '<tr class="quality-check"><td>OK</td><td>□</td><td></td><td></td><td></td><td></td><td></td>' +
+                '<td>□ OK</td><td>Keep in Rack</td><td></td></tr>' +
+                '<tr class="quality-check"><td>Not OK</td><td>□</td><td></td><td></td><td></td><td></td><td></td>' +
+                '<td>□ Not OK</td><td>Return to Dyeing/Finishing</td><td></td></tr>' +
+                '<tr><td class="print-section-title">Comments:</td><td colspan="10" class="print-comment"></td></tr></table>' +
                 '<table class="print-store"><tr><td class="print-section-title" rowspan="2">Finish<br>Fabrics<br>Store</td>' +
                 '<td>Rack No.</td><td>Other Position</td><td>Position after R/P</td><td>Remark</td><td>Sign</td></tr>' +
                 '<tr><td></td><td></td><td></td><td></td><td></td></tr></table>' +
