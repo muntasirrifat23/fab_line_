@@ -560,6 +560,7 @@ $isFinishingUser = $user === 'f01' || $userType === 'finishing_operator';
 
           <?php
           $dyeingReports = [
+            ['dyeing_batch_delivery_report.php', 'Batch Delivery Report', 'fa-truck', 'delivery'],
             ['dyeing_batch_split_report.php', 'Batch Split Report', 'fa-scissors', 'split'],
             ['dyeing_batch_verification_report.php', 'Batch Verification Report', 'fa-clipboard-check', 'verification'],
             ['dyeing_roll_verification_report.php', 'Roll Verification Report', 'fa-qrcode', 'roll-verification'],

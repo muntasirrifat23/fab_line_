@@ -31,7 +31,8 @@ try {
     exit('Could not initialize dyeing batch quantities. Please contact the administrator.');
 }
 
-$reportTitle = $reportConfig['title'];
+$isDeliveryReport = isset($_GET['delivery_report']) && $_GET['delivery_report'] === '1';
+$reportTitle = $isDeliveryReport ? 'Dyeing Batch Delivery Report' : $reportConfig['title'];
 $reportFrom = $reportConfig['from'];
 $reportMachine = $reportConfig['machine'];
 $reportOperator = $reportConfig['operator'];
@@ -129,6 +130,51 @@ if (!$result) {
     $result->free();
 }
 
+$deliveryRows = [];
+if ($isDeliveryReport) {
+    $deliverySchema = $db->query('SHOW COLUMNS FROM `dyeing_batch_delivery`');
+    if (!$deliverySchema) {
+        error_log('Dyeing batch delivery report schema query failed: ' . $db->error);
+        http_response_code(500);
+        exit('Could not load dyeing batch delivery data. Please contact the administrator.');
+    }
+
+    $deliveryColumnNames = [];
+    while ($column = $deliverySchema->fetch_assoc()) {
+        $deliveryColumnNames[] = strtoupper($column['Field']);
+    }
+    $deliverySchema->free();
+    foreach (['DBDTID', 'BCARD', 'ROLL', 'QTY'] as $requiredColumn) {
+        if (!in_array($requiredColumn, $deliveryColumnNames, true)) {
+            error_log('Dyeing batch delivery report is missing required column: ' . $requiredColumn);
+            http_response_code(500);
+            exit('The dyeing batch delivery table is missing required data columns. Please contact the administrator.');
+        }
+    }
+
+    $categorySelect = in_array('CATEGORY', $deliveryColumnNames, true)
+        ? "COALESCE(`CATEGORY`, '')"
+        : "''";
+    $remarksSelect = in_array('DELIVERY_REMARKS', $deliveryColumnNames, true)
+        ? "COALESCE(`DELIVERY_REMARKS`, '')"
+        : "''";
+    $deliverySql = "SELECT `DBDTID`, `BCARD`, `ROLL`, `QTY`,
+                           {$categorySelect} AS `CATEGORY`,
+                           {$remarksSelect} AS `DELIVERY_REMARKS`
+                    FROM `dyeing_batch_delivery`
+                    ORDER BY CAST(`BCARD` AS UNSIGNED) DESC, `DBDTID` ASC";
+    $deliveryResult = $db->query($deliverySql);
+    if (!$deliveryResult) {
+        error_log('Dyeing batch delivery report query failed: ' . $db->error);
+        http_response_code(500);
+        exit('Could not load dyeing batch delivery data. Please contact the administrator.');
+    }
+    while ($deliveryRow = $deliveryResult->fetch_assoc()) {
+        $deliveryRows[] = $deliveryRow;
+    }
+    $deliveryResult->free();
+}
+
 function dyeingReportEscape($value)
 {
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
@@ -216,6 +262,17 @@ function dyeingReportEscape($value)
         .print-process-options .process-option { width: 50%; text-align: left; }
         .print-grand-total { font-weight: 700; text-align: right !important; }
         .print-comment { height: 8mm; text-align: left !important; vertical-align: top !important; }
+        .delivery-print-page { padding: 8mm !important; break-before: page; page-break-before: always; }
+        .delivery-measure-table { border: 1px solid #000 !important; border-collapse: separate !important; border-spacing: 0; }
+        .delivery-measure-table th { height: 7mm; padding: 1px 2px; border: 0 !important; border-right: 1px solid #000 !important; border-bottom: 1px solid #000 !important; font-size: 7pt; }
+        .delivery-measure-table td { height: 6mm; padding: 1px 2px; border: 0 !important; border-right: 1px solid #000 !important; border-bottom: 1px solid #000 !important; font-size: 7pt; }
+        .delivery-measure-table tr > :last-child { border-right: 0 !important; }
+        .delivery-measure-table tbody tr:last-child td { border-bottom: 0 !important; }
+        .delivery-measure-table thead th { font-weight: 400; }
+        .delivery-print-footer { margin-top: 1mm; }
+        .delivery-print-footer td { height: 6mm; padding: 1px 2px; font-size: 6.5pt; text-align: left; }
+        .delivery-print-footer .delivery-footer-value { text-align: center; }
+        .delivery-print-footer .delivery-sign { text-align: center; vertical-align: middle; }
         .print-subtitle { font-weight: 700; }
         .print-signatures { position: absolute; right: 8mm; bottom: 5mm; left: 8mm; width: 194mm !important; margin: 0; border: 0; }
         .print-signatures td { height: 10mm; padding: 0 2mm; border: 0; font-size: 6pt; font-weight: 700; white-space: nowrap; vertical-align: bottom; }
@@ -305,6 +362,8 @@ function dyeingReportEscape($value)
     </main>
     <script>
         var reportRows = <?php echo json_encode($rows, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE); ?>;
+        var isDeliveryReport = <?php echo json_encode($isDeliveryReport); ?>;
+        var deliveryRows = <?php echo json_encode($deliveryRows, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE); ?>;
         var reportColumns = [
             ['ACTION', 'ACTION'],
             ['BCARD', 'Batch'],
@@ -391,6 +450,77 @@ function dyeingReportEscape($value)
         function categoryLabel(row) {
             var category = categoryForRow(row);
             return {BODY: 'Body', RIB: 'RIB', NECK: 'Neck'}[category] || '';
+        }
+
+        function renderDeliveryPages(batch) {
+            var batchDeliveries = deliveryRows.filter(function(row) {
+                return String(row.BCARD || '').trim() === String(batch).trim();
+            });
+            var rowsPerPage = 34;
+            var recordsPerPage = rowsPerPage * 4;
+            var pageCount = Math.max(1, Math.ceil(batchDeliveries.length / recordsPerPage));
+            var bodyMarkup = '';
+            var finishBodyTotal = 0;
+            var finishRibTotal = 0;
+
+            batchDeliveries.forEach(function(row) {
+                var quantity = Number(row.QTY);
+                var category = String(row.CATEGORY || '').trim().toUpperCase();
+                if (!Number.isFinite(quantity)) return;
+                if (category === 'BODY') finishBodyTotal += quantity;
+                if (category === 'RIB') finishRibTotal += quantity;
+            });
+
+            for (var pageIndex = 0; pageIndex < pageCount; pageIndex++) {
+                var pageRows = batchDeliveries.slice(
+                    pageIndex * recordsPerPage,
+                    (pageIndex + 1) * recordsPerPage
+                );
+                var tableRows = '';
+                for (var rowIndex = 0; rowIndex < rowsPerPage; rowIndex++) {
+                    var remarks = [];
+                    var cells = '';
+                    for (var pairIndex = 0; pairIndex < 4; pairIndex++) {
+                        var delivery = pageRows[pairIndex * rowsPerPage + rowIndex];
+                        var remark = String(delivery && delivery.DELIVERY_REMARKS || '').trim();
+                        if (remark && remarks.indexOf(remark) === -1) remarks.push(remark);
+                        cells += '<td>' + (delivery ? escapeHtml(delivery.ROLL) : '') + '</td>' +
+                            '<td>' + (delivery ? escapeHtml(formatQty(delivery.QTY)) : '') + '</td>';
+                    }
+                    tableRows += '<tr>' + cells + '<td>' +
+                        escapeHtml(remarks.join(' / ')) + '</td></tr>';
+                }
+
+                var metricsFooter = '<table class="delivery-print-footer"><colgroup>' +
+                    '<col span="10" style="width:10%"></colgroup><tbody><tr>' +
+                    '<td>Shrinkage</td><td class="delivery-footer-value"></td>' +
+                    '<td>Length%</td><td class="delivery-footer-value"></td>' +
+                    '<td>Width%</td><td class="delivery-footer-value"></td>' +
+                    '<td>Spirality%</td><td class="delivery-footer-value"></td>' +
+                    '<td>Remarks</td><td class="delivery-footer-value"></td></tr></tbody></table>' +
+                    '<table class="delivery-print-footer"><colgroup>' +
+                    '<col span="10" style="width:10%"></colgroup><tbody>' +
+                    '<tr><td colspan="4">Total Grey Weight (Body) Kg</td><td colspan="2"></td>' +
+                    '<td rowspan="2">Process Lose%</td><td colspan="2" rowspan="2"></td>' +
+                    '<td class="delivery-sign" rowspan="4">Sign</td></tr>' +
+                    '<tr><td colspan="4">Total Finish Weight (Body) Kg</td><td colspan="2" class="delivery-footer-value">' +
+                    escapeHtml(formatQty(finishBodyTotal)) + '</td></tr>' +
+                    '<tr><td colspan="4">Total Grey Weight (RIB) Kg</td><td colspan="2"></td>' +
+                    '<td rowspan="2">Process Lose%</td><td colspan="2" rowspan="2"></td></tr>' +
+                    '<tr><td colspan="4">Total Finish Weight (RIB) Kg</td><td colspan="2" class="delivery-footer-value">' +
+                    escapeHtml(formatQty(finishRibTotal)) + '</td></tr></tbody></table>';
+
+                bodyMarkup += '<article class="print-page delivery-print-page">' +
+                    '<table class="delivery-measure-table"><colgroup>' +
+                    '<col span="9" style="width:11.111%"></colgroup><thead>' +
+                    '<tr><th>Roll</th><th>Qty (KG)</th><th>Roll</th><th>Qty (KG)</th>' +
+                    '<th>Roll</th><th>Qty (KG)</th><th>Roll</th><th>Qty (KG)</th>' +
+                    '<th>Remarks</th></tr>' +
+                    '</thead><tbody>' + tableRows + '</tbody></table>' +
+                    (pageIndex === pageCount - 1 ? metricsFooter : '') +
+                    '</article>';
+            }
+            return bodyMarkup;
         }
 
         function renderPrintReport(batch, rows) {
@@ -612,7 +742,7 @@ function dyeingReportEscape($value)
                 'Batch Incharge</td><td><div class="print-sign-line"></div>Batch Manager</td></tr></table></article>';
 
             var printReport = document.getElementById('batchPrintReport');
-            printReport.innerHTML = pageOne;
+            printReport.innerHTML = pageOne + (isDeliveryReport ? renderDeliveryPages(batch) : '');
             printReport.setAttribute('aria-hidden', 'false');
             if (typeof QRCode === 'undefined') {
                 throw new Error('QR-code library could not be loaded. Check the internet connection and retry printing.');
