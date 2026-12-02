@@ -172,13 +172,14 @@ function dyeingReportEscape($value)
         .print-page { position: relative; box-sizing: border-box; width: 210mm; height: 297mm; margin: 0 auto; padding: 6mm 8mm 13mm; overflow: hidden; color: #111; background: #fff; font: 6.3pt Arial, sans-serif; }
         .print-page table { width: 100%; min-width: 0; border-collapse: collapse; table-layout: fixed; font-size: 6.1pt; }
         .print-page th, .print-page td { padding: 1px 2px; border: 1px solid #000; color: #000; text-align: center; vertical-align: middle; overflow-wrap: anywhere; word-break: break-word; }
-        .print-header td { height: 20mm; }
-        .print-brand { width: 14%; color: #a51f79; font: italic 15pt Georgia, serif; }
-        .print-title { width: 57%; font-size: 10pt; font-weight: 700; }
+        .print-header td { height: 26mm; }
+        .print-brand { color: #a51f79; font: italic 13pt Georgia, serif; padding: 1px 2mm !important; white-space: nowrap; }
+        .print-title { font-size: 10pt; font-weight: 700; }
         .print-title span { font-size: 8pt; }
-        .print-header-info { width: 29%; font-size: 5.2pt; text-align: left !important; }
-        .print-qr-cell { float: right; width: 18mm; border: 0 !important; }
-        .print-qr-cell img, .print-qr-cell canvas { width: 18mm !important; height: 18mm !important; }
+        .print-header-info { font-size: 5.2pt; text-align: left !important; }
+        .print-batch-details { font-size: 8pt; line-height: 1.35; }
+        .print-header-qr { padding: 0 !important; text-align: center !important; }
+        .print-header-qr img, .print-header-qr canvas { width: 24mm !important; height: 24mm !important; }
         .print-meta { margin-top: 1mm; }
         .print-meta .meta-label { width: 10%; font-weight: 700; }
         .print-meta td { height: 6mm; }
@@ -207,8 +208,8 @@ function dyeingReportEscape($value)
         .print-fabric-table th:nth-child(8) { width: 10%; }
         .print-process-cell { padding: 0 !important; vertical-align: top !important; }
         .print-process-options { table-layout: fixed; }
-        .print-fabric-table tbody tr:last-child td,
-        .print-process-options tbody tr:last-child td { border-bottom: 0; }
+        .print-fabric-table tbody tr:last-child td { border-bottom: 0; }
+        .print-process-options tbody tr:last-child td { border-bottom: 1px solid #000; }
         .print-process-options th { height: 4mm; font-size: 6.2pt; }
         .print-process-options td { height: 3.7mm; padding: 1px 2px; text-align: left; white-space: normal; overflow-wrap: anywhere; }
         .print-process-options .process-check { width: 5%; padding-right: 0; padding-left: 0; text-align: center; }
@@ -269,7 +270,7 @@ function dyeingReportEscape($value)
             .no-print { display: none !important; }
             main > .table-card { display: none !important; }
             .batch-print-report { display: block !important; }
-            .print-page { margin: 0; padding: 5mm 8mm 10mm; width: 210mm; height: 297mm; min-height: 0; break-inside: avoid; page-break-inside: avoid; }
+            .print-page { margin: 0; padding: 25.4mm 8mm 10mm; width: 210mm; height: 297mm; min-height: 0; break-inside: avoid; page-break-inside: avoid; }
         }
     </style>
 </head>
@@ -508,20 +509,22 @@ function dyeingReportEscape($value)
             });
 
             var dateValue = String(first.BUDAT || '').trim();
-            if (dateValue && /^\d{4}-\d{2}-\d{2}$/.test(dateValue)) {
-                var dateParts = dateValue.split('-');
-                dateValue = dateParts[2] + '-' + dateParts[1] + '-' + dateParts[0];
+            var dateMatch = dateValue.match(/^(\d{4})-(\d{2})-(\d{2})/);
+            if (dateMatch) {
+                dateValue = dateMatch[3] + '-' + dateMatch[2] + '-' + dateMatch[1];
             }
 
             var pageOne = '<article class="print-page">' +
-                '<table class="print-header"><tr><td class="print-brand">PURBANI</td>' +
+                '<table class="print-header"><colgroup><col style="width:26mm"><col style="width:28mm">' +
+                '<col style="width:63mm"><col style="width:51mm"><col style="width:26mm"></colgroup><tr>' +
+                '<td class="print-header-qr"><div class="batch-qr" data-batch="' + escapeHtml(batch) + '"></div></td>' +
+                '<td class="print-brand">PURBANI</td>' +
                 '<td class="print-title">PURBANI FABRICS LTD.<br><span>Process Route Card</span></td>' +
-                '<td class="print-header-info"><div class="print-qr-cell"><div class="batch-qr" data-batch="' +
-                escapeHtml(batch) + '"></div></div><strong>FORM NO:</strong> PFL-QF-BATCH-001<br>' +
-                '<strong>EFFECTIVE DATE:</strong> 01.06.2021<br><strong>REVISION NO.</strong> 00<br>' +
-                '<strong>DATE:</strong> ' + escapeHtml(dateValue) + '</td></tr></table>' +
+                '<td class="print-header-info"><div class="print-batch-details"><strong>Batch No:</strong> ' + escapeHtml(batch) + '<br>' +
+                '<strong>Date:</strong> ' + escapeHtml(dateValue) + '</div></td>' +
+                '<td class="print-header-qr"><div class="batch-qr" data-batch="' + escapeHtml(batch) + '"></div></td></tr></table>' +
                 '<table class="print-meta">' +
-                '<tr><td class="meta-label">Dyeing Batch No.</td><td>' + escapeHtml(batch) +
+                '<tr><td class="meta-label">Batch No.</td><td>' + escapeHtml(batch) +
                 '</td><td class="meta-label">Style No.</td><td>' + escapeHtml(first.STYLE) +
                 '</td><td class="meta-label">M/C No.</td><td>' + escapeHtml(first.MCNO) +
                 '</td><td class="meta-label">PO Number</td><td>' + escapeHtml(first.PO_NUMBER) + '</td></tr>' +
@@ -613,12 +616,13 @@ function dyeingReportEscape($value)
             if (typeof QRCode === 'undefined') {
                 throw new Error('QR-code library could not be loaded. Check the internet connection and retry printing.');
             }
-            var qrContainer = printReport.querySelector('.batch-qr');
-            new QRCode(qrContainer, {
-                text: String(batch),
-                width: 68,
-                height: 68,
-                correctLevel: QRCode.CorrectLevel.M
+            printReport.querySelectorAll('.batch-qr').forEach(function(qrContainer) {
+                new QRCode(qrContainer, {
+                    text: String(batch),
+                    width: 96,
+                    height: 96,
+                    correctLevel: QRCode.CorrectLevel.M
+                });
             });
         }
 
