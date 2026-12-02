@@ -521,7 +521,7 @@ $isFinishingUser = $user === 'f01' || $userType === 'finishing_operator';
                 <button type="submit" class="btn btn-report">
                   <i class="fa-solid fa-arrow-right-arrow-left card-btn"></i>
                   <span class="floor-text">
-                    <span>Knitting Data Transfer Report</span>
+                    <span>Data Transfer Report</span>
                   </span>
                 </button>
               </form>
@@ -534,7 +534,7 @@ $isFinishingUser = $user === 'f01' || $userType === 'finishing_operator';
                 <button type="submit" class="btn btn-report">
                   <i class="fa-solid fa-truck card-btn"></i>
                   <span class="floor-text">
-                    <span>Batch Delivery Report</span>
+                    <span>Knitting Batch Delivery</span>
                   </span>
                 </button>
               </form>

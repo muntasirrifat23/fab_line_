@@ -169,27 +169,27 @@ function dyeingReportEscape($value)
         .empty-row td, .error-row td { padding: 28px; color: #64748b; text-align: center; font-weight: 700; }
         .error-row td { color: #b91c1c; }
         .batch-print-report { display: none; }
-        .print-page { position: relative; box-sizing: border-box; width: 210mm; height: 297mm; margin: 0 auto; padding: 6mm 8mm 13mm; overflow: hidden; color: #111; background: #fff; font: 6.3pt Arial, sans-serif; }
-        .print-page table { width: 100%; min-width: 0; border-collapse: collapse; table-layout: fixed; font-size: 6.1pt; }
+        .print-page { position: relative; box-sizing: border-box; width: 210mm; height: 297mm; margin: 0 auto; padding: 6mm 8mm 13mm; overflow: hidden; color: #111; background: #fff; font: 7pt Arial, sans-serif; }
+        .print-page table { width: 100%; min-width: 0; border-collapse: collapse; table-layout: fixed; font-size: 6.9pt; }
         .print-page th, .print-page td { padding: 1px 2px; border: 1px solid #000; color: #000; text-align: center; vertical-align: middle; overflow-wrap: anywhere; word-break: break-word; }
+        .print-page > table { border-right: 1px solid #000; }
         .print-header td { height: 26mm; }
         .print-brand { color: #a51f79; font: italic 13pt Georgia, serif; padding: 1px 2mm !important; white-space: nowrap; }
-        .print-title { font-size: 10pt; font-weight: 700; }
-        .print-title span { font-size: 8pt; }
-        .print-header-info { font-size: 5.2pt; text-align: left !important; }
-        .print-batch-details { font-size: 8pt; line-height: 1.35; }
+        .print-title { padding: 3mm 2mm 1mm !important; vertical-align: top !important; font-size: 13pt; font-weight: 700; }
+        .print-title span { font-size: 9pt; }
+        .print-batch-details { margin-top: 3mm; font-size: 8pt; line-height: 1.25; text-align: center; }
         .print-header-qr { padding: 0 !important; text-align: center !important; }
         .print-header-qr img, .print-header-qr canvas { width: 24mm !important; height: 24mm !important; }
-        .print-meta { margin-top: 1mm; }
+        .print-meta { margin-top: 0; }
         .print-meta .meta-label { width: 10%; font-weight: 700; }
         .print-meta td { height: 7mm; padding: 1mm 2px; line-height: 1.05; white-space: normal; overflow-wrap: anywhere; word-break: normal; }
-        .print-batch-layout, .print-route-section { margin-top: 1mm; }
+        .print-batch-layout, .print-route-section { margin-top: 0; }
         .print-batch-layout { table-layout: fixed; }
         .print-batch-layout > colgroup > col:first-child { width: 8%; }
         .print-batch-layout > colgroup > col:nth-child(2) { width: 92%; }
         .print-section-title { width: 8%; font-size: 7pt; font-weight: 700; }
         .print-batch-top { width: 100%; margin-top: 0; table-layout: fixed; }
-        .print-batch-layout > tbody > tr > td:nth-child(2) { padding: 0 !important; border: 0 !important; }
+        .print-batch-layout > tbody > tr > td:nth-child(2) { padding: 0 !important; border-top: 0 !important; border-bottom: 0 !important; border-left: 0 !important; border-right: 1px solid #000 !important; }
         .print-batch-top > tbody > tr > td { padding: 0 !important; border: 0 !important; vertical-align: top; }
         .print-batch-top > colgroup > col:first-child { width: 73%; }
         .print-batch-top > colgroup > col:nth-child(2) { width: 27%; }
@@ -209,11 +209,11 @@ function dyeingReportEscape($value)
         .print-fabric-table th:nth-child(8) { width: 10%; }
         .print-process-cell { padding: 0 !important; vertical-align: top !important; }
         .print-process-options { table-layout: fixed; }
-        .print-fabric-table tbody tr:last-child td { border-bottom: 0; }
+        .print-fabric-table tbody tr:last-child td { border-bottom: 1px solid #000; }
         .print-process-options tbody tr:last-child td { border-bottom: 1px solid #000; }
         .print-process-options th { height: 4mm; font-size: 6.2pt; }
         .print-process-options td { height: 3.7mm; padding: 1px 2px; text-align: left; white-space: normal; overflow-wrap: anywhere; }
-        .print-process-options .process-check { width: 5%; padding-right: 0; padding-left: 0; text-align: center; }
+        .print-process-options .process-option { width: 50%; text-align: left; }
         .print-grand-total { font-weight: 700; text-align: right !important; }
         .print-comment { height: 8mm; text-align: left !important; vertical-align: top !important; }
         .print-subtitle { font-weight: 700; }
@@ -233,17 +233,17 @@ function dyeingReportEscape($value)
         .print-heat-set,
         .print-finishing,
         .print-quality,
-        .print-store { margin-top: 1mm; }
+        .print-store { margin-top: 0; }
         .print-dyeing td,
         .print-heat-set td,
         .print-finishing td,
         .print-quality td,
         .print-store td { height: 5.2mm; }
         .print-dyeing { table-layout: fixed; }
-        .print-dyeing tr:first-child td { height: 7mm; }
-        .print-dyeing tr:nth-child(2) td { height: 5mm; }
-        .print-dyeing tr:nth-child(3) td { height: 7mm; }
-        .print-dyeing td { line-height: 1.05; }
+        .print-dyeing tr:first-child td { height: 6mm; }
+        .print-dyeing tr:nth-child(2) td,
+        .print-dyeing tr:nth-child(3) td { height: 6mm; }
+        .print-dyeing td { line-height: 1.05; white-space: normal; }
         .print-dyeing .dyeing-comments { height: 10mm; }
         .print-dyeing .print-section-title,
         .print-heat-set .print-section-title,
@@ -470,20 +470,18 @@ function dyeingReportEscape($value)
                     var label = field === 'OTHERS' && processRow
                         ? processRow[field]
                         : (processLabels[field] || field);
-                    return '<td class="process-check">' +
-                        '&#9745;</td><td>' +
+                    return '<td class="process-option">&#9745; ' +
                         escapeHtml(label) + '</td>';
                 }).join('');
                 if (processIndex + 1 >= selectedProcessOptions.length) {
-                    processCells += '<td colspan="2"></td>';
+                    processCells += '<td class="process-option"></td>';
                 }
                 processRows.push('<tr>' + processCells + '</tr>');
             }
             var processHtml = '<table class="print-process-options"><colgroup>' +
-                '<col style="width:5%"><col style="width:45%">' +
-                '<col style="width:5%"><col style="width:45%">' +
+                '<col style="width:50%"><col style="width:50%">' +
                 '</colgroup><thead><tr>' +
-                '<th colspan="4">Process</th></tr></thead><tbody>' +
+                '<th colspan="2">Process</th></tr></thead><tbody>' +
                 processRows.join('') + '</tbody></table>';
             var fabricRows = '';
             var categoryOrder = ['BODY', 'RIB', 'NECK'];
@@ -517,11 +515,11 @@ function dyeingReportEscape($value)
 
             var pageOne = '<article class="print-page">' +
                 '<table class="print-header"><colgroup><col style="width:26mm"><col style="width:28mm">' +
-                '<col style="width:63mm"><col style="width:51mm"><col style="width:26mm"></colgroup><tr>' +
+                '<col style="width:114mm"><col style="width:26mm"></colgroup><tr>' +
                 '<td class="print-header-qr"><div class="batch-qr" data-batch="' + escapeHtml(batch) + '"></div></td>' +
                 '<td class="print-brand">PURBANI</td>' +
-                '<td class="print-title">PURBANI FABRICS LTD.<br><span>Process Route Card</span></td>' +
-                '<td class="print-header-info"><div class="print-batch-details"><strong>Batch No:</strong> ' + escapeHtml(batch) + '<br>' +
+                '<td class="print-title">PURBANI FABRICS LTD.<br><span>Process Route Card</span>' +
+                '<div class="print-batch-details"><strong>Batch No:</strong> ' + escapeHtml(batch) + '<br>' +
                 '<strong>Date:</strong> ' + escapeHtml(dateValue) + '</div></td>' +
                 '<td class="print-header-qr"><div class="batch-qr" data-batch="' + escapeHtml(batch) + '"></div></td></tr></table>' +
                 '<table class="print-meta"><colgroup><col style="width:10%"><col style="width:15%">' +
@@ -556,19 +554,18 @@ function dyeingReportEscape($value)
                 '<td></td><td></td><td></td><td></td><td></td><td>Wt (kg)</td></tr>' +
                 '<tr><td>Pcs</td>' + new Array(12).fill('<td></td>').join('') + '<td></td></tr></table></td></tr>' +
                 '<tr><td class="print-section-title">Comments:</td><td class="print-comment"></td></tr></table>' +
-                '<table class="print-dyeing"><colgroup>' +
-                '<col style="width:8%"><col style="width:11%"><col style="width:7%">' +
-                '<col style="width:6.6%"><col style="width:6.6%"><col style="width:6.6%"><col style="width:6.6%"><col style="width:6.6%">' +
-                '<col style="width:8%"><col style="width:8%"><col style="width:17%"><col style="width:8%">' +
-                '</colgroup><tr><td class="print-section-title" rowspan="3">Dyeing</td>' +
-                '<td rowspan="2"><strong>Shade</strong></td><td rowspan="2"><strong>Sign</strong></td>' +
-                '<td colspan="5" class="print-subtitle">Proposed Parameter (Stenter)</td>' +
-                '<td colspan="3" class="print-subtitle">Color Fastness</td><td rowspan="2"><strong>Sign</strong></td></tr>' +
-                '<tr><td>Speed</td><td>Temp.</td><td>Softener</td><td>P/P</td><td>pH</td>' +
-                '<td>Wash</td><td>Water</td><td>Rubbing / Perspiration</td></tr>' +
-                '<tr><td>□ OK<br>□ Not OK</td><td></td><td></td><td></td><td></td><td></td><td></td>' +
-                '<td>□</td><td>□</td><td>□</td><td></td></tr>' +
-                '<tr><td class="print-section-title">Comments:</td><td colspan="11" class="print-comment dyeing-comments"></td></tr></table>' +
+                '<table class="print-dyeing"><colgroup><col style="width:8%"><col style="width:7%">' +
+                '<col style="width:3%"><col style="width:5%"><col span="5" style="width:6%">' +
+                '<col style="width:15%"><col style="width:3%"><col style="width:19%"><col style="width:3%">' +
+                '<col style="width:7%"></colgroup>' +
+                '<tr><td class="print-section-title" rowspan="3">Dyeing</td><td>Shade</td><td></td>' +
+                '<td rowspan="3">Sign</td><td colspan="5" class="print-subtitle">Proposed Parameter (Stenter)</td>' +
+                '<td colspan="4" class="print-subtitle">Color Fastness</td><td rowspan="3">Sign</td></tr>' +
+                '<tr><td>OK</td><td>□</td><td>Speed</td><td>Temp.</td><td>Softener</td><td>P/P</td><td>pH</td>' +
+                '<td>Wash</td><td>□</td><td>Water</td><td>□</td></tr>' +
+                '<tr><td>Not OK</td><td>□</td><td></td><td></td><td></td><td></td><td></td>' +
+                '<td>Rubbing</td><td>□</td><td>Perspiration</td><td>□</td></tr>' +
+                '<tr><td class="print-section-title">Comments:</td><td colspan="13" class="print-comment dyeing-comments"></td></tr></table>' +
                 '<table class="print-heat-set"><tr><td class="print-section-title" rowspan="2">Heat Set<br>Parameter</td>' +
                 '<td>R. Dia</td><td>Set Dia</td><td>A. Dia</td><td>R. GSM</td><td>A. GSM</td>' +
                 '<td>Speed</td><td>Temp.</td><td>Over Feed%</td><td>Blower</td><td>Remark</td><td>Sign</td></tr>' +
