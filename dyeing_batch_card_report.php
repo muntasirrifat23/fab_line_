@@ -182,7 +182,7 @@ function dyeingReportEscape($value)
         .print-header-qr img, .print-header-qr canvas { width: 24mm !important; height: 24mm !important; }
         .print-meta { margin-top: 1mm; }
         .print-meta .meta-label { width: 10%; font-weight: 700; }
-        .print-meta td { height: 6mm; }
+        .print-meta td { height: 7mm; padding: 1mm 2px; line-height: 1.05; white-space: normal; overflow-wrap: anywhere; word-break: normal; }
         .print-batch-layout, .print-route-section { margin-top: 1mm; }
         .print-batch-layout { table-layout: fixed; }
         .print-batch-layout > colgroup > col:first-child { width: 8%; }
@@ -196,6 +196,7 @@ function dyeingReportEscape($value)
         .print-batch-inner { width: 100%; table-layout: fixed; }
         .print-collar-cuff { width: 100%; margin-top: 0; table-layout: fixed; }
         .print-collar-cuff td { height: 5mm; }
+        .print-collar-cuff .grand-total-label { white-space: nowrap; }
         .print-fabric-table th { font-size: 5.5pt; font-weight: 700; }
         .print-fabric-table td { height: 5.5mm; line-height: 1.05; white-space: normal; }
         .print-fabric-table th:nth-child(1) { width: 9%; }
@@ -523,7 +524,9 @@ function dyeingReportEscape($value)
                 '<td class="print-header-info"><div class="print-batch-details"><strong>Batch No:</strong> ' + escapeHtml(batch) + '<br>' +
                 '<strong>Date:</strong> ' + escapeHtml(dateValue) + '</div></td>' +
                 '<td class="print-header-qr"><div class="batch-qr" data-batch="' + escapeHtml(batch) + '"></div></td></tr></table>' +
-                '<table class="print-meta">' +
+                '<table class="print-meta"><colgroup><col style="width:10%"><col style="width:15%">' +
+                '<col style="width:10%"><col style="width:15%"><col style="width:10%"><col style="width:15%">' +
+                '<col style="width:10%"><col style="width:15%"></colgroup>' +
                 '<tr><td class="meta-label">Batch No.</td><td>' + escapeHtml(batch) +
                 '</td><td class="meta-label">Style No.</td><td>' + escapeHtml(first.STYLE) +
                 '</td><td class="meta-label">M/C No.</td><td>' + escapeHtml(first.MCNO) +
@@ -545,9 +548,10 @@ function dyeingReportEscape($value)
                 '<tr><td colspan="5" class="print-grand-total">Total Wt (kg) / Total Roll</td><td>' +
                 formatQty(totalQty) + '</td><td></td><td></td></tr></tbody></table></td>' +
                 '<td class="print-process-cell">' + processHtml + '</td></tr></table></td></tr>' +
-                '<tr><td><table class="print-collar-cuff"><colgroup><col><col span="6"><col span="6"><col></colgroup>' +
+                '<tr><td><table class="print-collar-cuff"><colgroup><col style="width:7%">' +
+                '<col span="6" style="width:6%"><col span="6" style="width:6%"><col style="width:21%"></colgroup>' +
                 '<tr><td rowspan="2">Size</td><td colspan="6">Collar</td><td colspan="6">Cuff</td>' +
-                '<td rowspan="2">Grand Total (kg)</td></tr>' +
+                '<td rowspan="2" class="grand-total-label">Grand<br>Total (kg)</td></tr>' +
                 '<tr><td></td><td></td><td></td><td></td><td></td><td>Wt (kg)</td>' +
                 '<td></td><td></td><td></td><td></td><td></td><td>Wt (kg)</td></tr>' +
                 '<tr><td>Pcs</td>' + new Array(12).fill('<td></td>').join('') + '<td></td></tr></table></td></tr>' +
