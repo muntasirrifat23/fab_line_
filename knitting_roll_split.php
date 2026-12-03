@@ -262,6 +262,7 @@ if (isset($_POST['action']) && $_POST['action'] === 'split') {
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <script src="js/barcode-keyboard-scanner.js" defer></script>
 
     <style>
         body {
@@ -1423,35 +1424,7 @@ if (isset($_POST['action']) && $_POST['action'] === 'split') {
                     }
                 },
                 function(decodedText) {
-                    if (qrScanLocked) return;
-                    qrScanLocked = true;
-
-                    var roll = extractRollFromQR(decodedText);
-                    if (!roll) {
-                        setQrScannerStatus('This QR code does not contain a valid roll number.', true);
-                        Swal.fire({
-                            icon: 'warning',
-                            title: 'Invalid QR Code',
-                            text: 'Please scan a valid knitting store roll QR code.',
-                            confirmButtonColor: '#2563eb'
-                        }).then(function() {
-                            qrScanLocked = false;
-                            setQrScannerStatus('Scanning...');
-                        });
-                        return;
-                    }
-                    $('#rollInput').val(roll);
-                    setQrScannerStatus('QR scanned. Loading store data...');
-                    $('#searchStatus').text('Loading roll data...');
-                    stopQrScanner().then(function(stopped) {
-                        if (!stopped) {
-                            qrScanLocked = false;
-                            return;
-                        }
-                        $('#qr-reader').empty();
-                        $('#qrScannerPanel').show();
-                        loadRoll(roll, true, false);
-                    });
+                    handleRollScan(decodedText);
                 },
                 function() {}
             ).then(function() {
@@ -1509,6 +1482,43 @@ if (isset($_POST['action']) && $_POST['action'] === 'split') {
                 });
             });
         }
+
+        function handleRollScan(scannedText) {
+            if (qrScanLocked) return;
+            qrScanLocked = true;
+
+            var roll = extractRollFromQR(scannedText);
+            if (!roll) {
+                setQrScannerStatus('This QR code does not contain a valid roll number.', true);
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Invalid QR Code',
+                    text: 'Please scan a valid knitting store roll QR code.',
+                    confirmButtonColor: '#2563eb'
+                }).then(function() {
+                    qrScanLocked = false;
+                    setQrScannerStatus(qrScannerRunning ? 'Scanning...' : 'Ready to scan');
+                });
+                return;
+            }
+
+            $('#rollInput').val(roll);
+            setQrScannerStatus('QR scanned. Loading store data...');
+            $('#searchStatus').text('Loading roll data...');
+            stopQrScanner().then(function(stopped) {
+                if (!stopped) {
+                    qrScanLocked = false;
+                    return;
+                }
+                $('#qr-reader').empty();
+                $('#qrScannerPanel').show();
+                loadRoll(roll, true, false);
+            });
+        }
+
+        document.addEventListener('fabline:barcode', function(event) {
+            handleRollScan(event.detail.text);
+        });
 
         function resumeScannerIfVisible() {
             if (!resumeScannerAfterVisibility || document.hidden || pageIsLeaving || qrScannerStarting) return;

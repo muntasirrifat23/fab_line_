@@ -16,6 +16,7 @@ unset($_SESSION['finished_production_operator_id']);
     <title>Finished Production</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <script src="js/barcode-keyboard-scanner.js" defer></script>
     <style>
         * { box-sizing: border-box; }
         [hidden] { display: none !important; }
@@ -381,6 +382,10 @@ unset($_SESSION['finished_production_operator_id']);
                 if (operator) lookupRoll(value);
                 else verifyOperator(value);
             }
+
+            document.addEventListener('fabline:barcode', function(event) {
+                processScan(event.detail.text);
+            });
 
             function scannerConfig() {
                 return {

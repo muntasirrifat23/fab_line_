@@ -17,6 +17,7 @@ unset($_SESSION['roll_manual_entry_authorized']);
     <title>FabLine | Roll Verification</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <script src="js/barcode-keyboard-scanner.js" defer></script>
     <style>
         * { box-sizing: border-box; }
         body {
@@ -695,6 +696,10 @@ unset($_SESSION['roll_manual_entry_authorized']);
                     loadScannedBatch(scanValue, false);
                 }
             }
+
+            document.addEventListener('fabline:barcode', function(event) {
+                handleScannerResult(event.detail.text);
+            });
 
             document.getElementById('anotherBatchButton').addEventListener('click', function() {
                 window.location.reload();

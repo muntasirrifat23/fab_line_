@@ -16,6 +16,7 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <?php if ($isStoreZone): ?>
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <script src="js/barcode-keyboard-scanner.js" defer></script>
   <?php endif; ?>
   <style>
     * {
@@ -2776,6 +2777,10 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
         if (navigator.vibrate) navigator.vibrate(20);
         processScannedData(decodedText);
       }
+
+      document.addEventListener('fabline:barcode', function(event) {
+        onScanSuccess(event.detail.text);
+      });
 
       async function restartScanner() {
         if (isCameraTransitioning) return;

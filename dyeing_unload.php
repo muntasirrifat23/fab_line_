@@ -15,6 +15,7 @@ if (!isset($_SESSION['username'])) {
     <title>FabLine | Dyeing Unload</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <script src="js/barcode-keyboard-scanner.js" defer></script>
     <style>
         * { box-sizing: border-box; }
         [hidden] { display: none !important; }
@@ -519,6 +520,10 @@ if (!isset($_SESSION['username'])) {
                         if (!scanPanel.hidden && manualEntryAuthorized) batchInput.focus();
                     });
             }
+
+            document.addEventListener('fabline:barcode', function(event) {
+                processScan(event.detail.text, false);
+            });
 
             function resetBatchScan() {
                 currentBatch = '';

@@ -768,6 +768,7 @@ if ($active_operator && ($active_operator['role'] ?? '') !== 'qc') {
   <title>Knitting | Fabric Inspection</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="js/barcode-keyboard-scanner.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <script src="js/qrcode.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -3152,6 +3153,10 @@ if ($active_operator && ($active_operator['role'] ?? '') !== 'qc') {
 
         submitRollScan(text);
       }
+
+      document.addEventListener('fabline:barcode', function(event) {
+        onScanSuccess(event.detail.text);
+      });
 
       function onScanFailure(err) {}
 

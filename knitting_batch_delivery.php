@@ -17,6 +17,7 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
     <title>Knitting | Batch Delivery</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <script src="js/barcode-keyboard-scanner.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <style>
         * { box-sizing: border-box; }
@@ -1011,6 +1012,10 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                     finishScan();
                 });
             }
+
+            document.addEventListener('fabline:barcode', function(event) {
+                handleScannedCode(event.detail.text, false);
+            });
 
             function finishScan() {
                 processingRoll = false;
