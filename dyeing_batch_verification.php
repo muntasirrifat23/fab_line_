@@ -32,7 +32,7 @@ $rows = [];
 $errorMessage = '';
 
 try {
-    ensureDyeingProcessColumns($db, 'dyeing_batch_delivery');
+    ensureDyeingProcessColumns($db, 'knitting_batch_delivery');
 } catch (Throwable $error) {
     $errorMessage = 'Could not initializeBatch Approval process fields: ' . $error->getMessage();
 }
@@ -178,7 +178,7 @@ try {
                                    ) > 0 THEN 'pass'
                                    ELSE 'verification'
                                END AS VERIFICATION_STATUS
-                        FROM dyeing_batch_delivery d
+                        FROM knitting_batch_delivery d
                         LEFT JOIN dyeing_batch_verification v
                             ON v.BCARD = d.BCARD AND v.ROLL = d.ROLL
                            AND v.DCOUNT = (
@@ -196,7 +196,7 @@ try {
                                d.NONSOFTENER, d.OTHERS, d.SHEARING, d.SINGEING, d.HEAT_SET,
                                1 AS DCOUNT, 0 AS ROLL_VERIFICATION_DONE,
                                'verification' AS VERIFICATION_STATUS
-                        FROM dyeing_batch_delivery d";
+                        FROM knitting_batch_delivery d";
         }
         if ($hasVerificationTable) {
             $conditions[] = "(v.DBVTID IS NOT NULL OR NOT EXISTS (

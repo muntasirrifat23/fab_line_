@@ -1,7 +1,7 @@
 <?php
 $reportConfig = [
     'title' => 'Dyeing Roll Verification Report',
-    'from' => 'dyeing_roll_verification t LEFT JOIN dyeing_batch_delivery p ON p.BCARD = t.BCARD AND p.ROLL = t.ROLL',
+    'from' => 'dyeing_roll_verification t LEFT JOIN knitting_batch_delivery p ON p.BCARD = t.BCARD AND p.ROLL = t.ROLL',
     'machine' => "COALESCE(t.MCNO, p.DYMCNO, '')",
     'operator' => "COALESCE(t.DOP, '')",
     'operator_id' => "COALESCE(t.DID, '')",
@@ -105,7 +105,7 @@ try {
     ensureDyeingCountColumn($db, 'dyeing_roll_verification');
     ensureDyeingCountColumn($db, 'dyeing_batch_verification');
     ensureDyeingProcessColumns($db, 'dyeing_roll_verification');
-    ensureDyeingProcessColumns($db, 'dyeing_batch_delivery');
+    ensureDyeingProcessColumns($db, 'knitting_batch_delivery');
 } catch (Throwable $error) {
     error_log('Could not initialize Dyeing Roll Verification report count field: ' . $error->getMessage());
     http_response_code(500);

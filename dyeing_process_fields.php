@@ -415,7 +415,7 @@ function positionDyeingColumnsAfter($db, $table, $fields, $after, $moveToLast = 
 function ensureDyeingProcessColumnOrder($db, $table)
 {
     $processFields = dyeingProcessFieldNames();
-    if ($table === 'dyeing_batch_delivery' || $table === 'dyeing_batch_verification') {
+    if ($table === 'knitting_batch_delivery' || $table === 'dyeing_batch_verification') {
         positionDyeingColumnsAfter($db, $table, ['SHEARING', 'SINGEING', 'HEAT_SET'], 'OTHERS');
     } elseif ($table === 'dyeing_load' || $table === 'dyeing_unload') {
         $columnsResult = $db->query('SHOW COLUMNS FROM `' . $table . '`');
@@ -448,7 +448,7 @@ function ensureDyeingProcessColumns($db, $table)
 {
     $allowedTables = [
         'dyeing_batch_card',
-        'dyeing_batch_delivery',
+        'knitting_batch_delivery',
         'dyeing_batch_verification',
         'dyeing_load',
         'dyeing_unload',
@@ -482,8 +482,8 @@ function ensureDyeingProcessColumns($db, $table)
     ensureDyeingProcessColumnOrder($db, $table);
 
     $sources = [
-        'dyeing_batch_delivery' => 'dyeing_batch_card',
-        'dyeing_batch_verification' => 'dyeing_batch_delivery',
+        'knitting_batch_delivery' => 'dyeing_batch_card',
+        'dyeing_batch_verification' => 'knitting_batch_delivery',
         'dyeing_load' => 'dyeing_batch_verification',
         'dyeing_unload' => 'dyeing_load',
         'dyeing_roll_verification' => 'dyeing_batch_verification'
@@ -559,7 +559,7 @@ function ensureDyeingProcessColumns($db, $table)
                 AND `source`.`BATCH_LINE_ID` = `destination`.`BATCH_LINE_ID`
             SET ' . implode(', ', $assignments) . '
             WHERE (' . implode(' OR ', $emptyChecks) . ')';
-    } elseif ($table === 'dyeing_batch_delivery' &&
+    } elseif ($table === 'knitting_batch_delivery' &&
         in_array('BATCH_LINE_ID', $targetColumns, true) &&
         in_array('DBCTID', $sourceColumns, true)) {
         $backfillSql = 'UPDATE `' . $table . '` AS `destination`
@@ -603,7 +603,7 @@ function ensureDyeingBatchLineSchema($db)
     }
     $batchResult->free();
 
-    $deliveryTableResult = $db->query("SHOW TABLES LIKE 'dyeing_batch_delivery'");
+    $deliveryTableResult = $db->query("SHOW TABLES LIKE 'knitting_batch_delivery'");
     if (!$deliveryTableResult) {
         throw new RuntimeException('Could not check the dyeing batch delivery table: ' . $db->error);
     }
@@ -611,9 +611,9 @@ function ensureDyeingBatchLineSchema($db)
     $deliveryTableResult->free();
 
     if ($deliveryTableExists) {
-        $deliveryResult = $db->query('SHOW COLUMNS FROM `dyeing_batch_delivery`');
+        $deliveryResult = $db->query('SHOW COLUMNS FROM `knitting_batch_delivery`');
         if (!$deliveryResult) {
-            throw new RuntimeException('Could not inspect dyeing_batch_delivery columns: ' . $db->error);
+            throw new RuntimeException('Could not inspect knitting_batch_delivery columns: ' . $db->error);
         }
         $deliveryColumns = [];
         while ($column = $deliveryResult->fetch_assoc()) {
@@ -623,27 +623,27 @@ function ensureDyeingBatchLineSchema($db)
 
         if (!in_array('BATCH_LINE_ID', $deliveryColumns, true)) {
             if (!$db->query(
-                'ALTER TABLE `dyeing_batch_delivery` ADD COLUMN `BATCH_LINE_ID` INT(11) DEFAULT NULL AFTER `BCARD`'
+                'ALTER TABLE `knitting_batch_delivery` ADD COLUMN `BATCH_LINE_ID` INT(11) DEFAULT NULL AFTER `BCARD`'
             )) {
-                throw new RuntimeException('Could not add BATCH_LINE_ID to dyeing_batch_delivery: ' . $db->error);
+                throw new RuntimeException('Could not add BATCH_LINE_ID to knitting_batch_delivery: ' . $db->error);
             }
             $deliveryColumns[] = 'BATCH_LINE_ID';
         }
         if (in_array('ROLL', $deliveryColumns, true)) {
-            $rollResult = $db->query("SHOW COLUMNS FROM `dyeing_batch_delivery` LIKE 'ROLL'");
+            $rollResult = $db->query("SHOW COLUMNS FROM `knitting_batch_delivery` LIKE 'ROLL'");
             if (!$rollResult) {
                 throw new RuntimeException('Could not inspect delivery ROLL column: ' . $db->error);
             }
             $rollColumn = $rollResult->fetch_assoc();
             $rollResult->free();
             if ($rollColumn && strtoupper($rollColumn['Null']) !== 'YES' &&
-                !$db->query('ALTER TABLE `dyeing_batch_delivery` MODIFY COLUMN `ROLL` VARCHAR(50) DEFAULT NULL')) {
+                !$db->query('ALTER TABLE `knitting_batch_delivery` MODIFY COLUMN `ROLL` VARCHAR(50) DEFAULT NULL')) {
                 throw new RuntimeException('Could not allow empty delivery ROLL values: ' . $db->error);
             }
         }
 
         $lineIndexResult = $db->query(
-            "SHOW INDEX FROM `dyeing_batch_delivery` WHERE Key_name = 'idx_dyeing_delivery_line'"
+            "SHOW INDEX FROM `knitting_batch_delivery` WHERE Key_name = 'idx_dyeing_delivery_line'"
         );
         if (!$lineIndexResult) {
             throw new RuntimeException('Could not inspect the delivery line index: ' . $db->error);
@@ -651,13 +651,13 @@ function ensureDyeingBatchLineSchema($db)
         $hasLineIndex = $lineIndexResult->num_rows > 0;
         $lineIndexResult->free();
         if (!$hasLineIndex && !$db->query(
-            'ALTER TABLE `dyeing_batch_delivery` ADD INDEX `idx_dyeing_delivery_line` (`BCARD`, `BATCH_LINE_ID`)'
+            'ALTER TABLE `knitting_batch_delivery` ADD INDEX `idx_dyeing_delivery_line` (`BCARD`, `BATCH_LINE_ID`)'
         )) {
             throw new RuntimeException('Could not add the delivery line index: ' . $db->error);
         }
 
         if (in_array('ROLL', $batchColumns, true) && in_array('ROLL', $deliveryColumns, true)) {
-            $backfillSql = 'UPDATE `dyeing_batch_delivery` AS `delivery`
+            $backfillSql = 'UPDATE `knitting_batch_delivery` AS `delivery`
                 INNER JOIN `dyeing_batch_card` AS `batch`
                     ON TRIM(`batch`.`BCARD`) = TRIM(`delivery`.`BCARD`)
                     AND TRIM(`batch`.`ROLL`) = TRIM(`delivery`.`ROLL`)
@@ -682,7 +682,7 @@ function ensureDyeingBatchLineSchema($db)
 function ensureDyeingBatchLineIdColumn($db, $table)
 {
     $sourceTables = [
-        'dyeing_batch_verification' => 'dyeing_batch_delivery',
+        'dyeing_batch_verification' => 'knitting_batch_delivery',
         'dyeing_load' => 'dyeing_batch_verification',
         'dyeing_unload' => 'dyeing_load'
     ];

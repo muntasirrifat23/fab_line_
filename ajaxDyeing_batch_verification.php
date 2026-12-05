@@ -59,7 +59,7 @@ try {
     ensureDyeingBatchLineIdColumn($db, 'dyeing_batch_verification');
     ensureDyeingBatchLineIdColumn($db, 'dyeing_unload');
     ensureDyeingProcessColumns($db, 'dyeing_batch_card');
-    ensureDyeingProcessColumns($db, 'dyeing_batch_delivery');
+    ensureDyeingProcessColumns($db, 'knitting_batch_delivery');
     ensureDyeingProcessColumns($db, 'dyeing_batch_verification');
     ensureDyeingCountColumn($db, 'dyeing_batch_verification');
     ensureDyeingCountColumn($db, 'dyeing_unload');
@@ -114,7 +114,7 @@ if ($action === 'update_decisions') {
         $inEditTransaction = true;
         $deliveryStmt = $db->prepare(
             'SELECT COUNT(DISTINCT ROLL) AS ROLL_COUNT
-             FROM dyeing_batch_delivery
+             FROM knitting_batch_delivery
              WHERE BCARD = ?'
         );
         if (!$deliveryStmt) {
@@ -185,7 +185,7 @@ if ($action === 'update_decisions') {
                    d.SILICON, d.NONSILICON, d.NWASH, d.EWASH, d.ENZYME,
                    d.NONENZYME, d.PEACH, d.BRUSH, d.AOP, d.SOFTENER,
                    d.NONSOFTENER, d.OTHERS, d.SHEARING, d.SINGEING, d.HEAT_SET
-            FROM dyeing_batch_delivery d
+            FROM knitting_batch_delivery d
             LEFT JOIN dyeing_batch_verification v
                 ON v.BCARD = d.BCARD AND v.ROLL = d.ROLL AND v.DCOUNT = ?
             WHERE d.BCARD = ? AND v.DBVTID IS NULL
@@ -406,7 +406,7 @@ try {
            d.SILICON, d.NONSILICON, d.NWASH, d.EWASH, d.ENZYME,
            d.NONENZYME, d.PEACH, d.BRUSH, d.AOP, d.SOFTENER,
            d.NONSOFTENER, d.OTHERS, d.SHEARING, d.SINGEING, d.HEAT_SET
-    FROM dyeing_batch_delivery d
+    FROM knitting_batch_delivery d
     WHERE d.BCARD = ?
       AND NOT EXISTS (
           SELECT 1

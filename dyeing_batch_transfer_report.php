@@ -1,7 +1,7 @@
 <?php
 $reportConfig = [
     'title' => 'Dyeing Batch Transfer Report',
-    'from' => 'dyeing_batch_delivery t',
+    'from' => 'knitting_batch_delivery t',
     'machine' => "COALESCE(t.DYMCNO, '')",
     'operator' => "COALESCE(t.DOP, '')",
     'operator_id' => "COALESCE(t.DID, '')",

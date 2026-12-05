@@ -33,7 +33,7 @@ function ensureDeliveryColumnAfter($db, &$columns, $name, $definition, $after)
     }
 
     if ($columnIndex === false) {
-        if (!$db->query("ALTER TABLE dyeing_batch_delivery ADD COLUMN {$name} {$definition} AFTER {$after}")) {
+        if (!$db->query("ALTER TABLE knitting_batch_delivery ADD COLUMN {$name} {$definition} AFTER {$after}")) {
             throw new RuntimeException('Could not add ' . $name . ' to delivery records: ' . $db->error);
         }
         array_splice($columns, $afterIndex + 1, 0, [$name]);
@@ -44,7 +44,7 @@ function ensureDeliveryColumnAfter($db, &$columns, $name, $definition, $after)
         return;
     }
 
-    if (!$db->query("ALTER TABLE dyeing_batch_delivery MODIFY COLUMN {$name} {$definition} AFTER {$after}")) {
+    if (!$db->query("ALTER TABLE knitting_batch_delivery MODIFY COLUMN {$name} {$definition} AFTER {$after}")) {
         throw new RuntimeException('Could not position ' . $name . ' in delivery records: ' . $db->error);
     }
     array_splice($columns, $columnIndex, 1);
@@ -70,7 +70,7 @@ if (!isset($_SESSION['username'])) {
 try {
     ensureDyeingBatchQuantityColumns($db);
     if (!$db->query(
-        "CREATE TABLE IF NOT EXISTS dyeing_batch_delivery (
+        "CREATE TABLE IF NOT EXISTS knitting_batch_delivery (
             DBDTID INT(11) NOT NULL AUTO_INCREMENT,
             BUDAT DATE DEFAULT NULL,
             KCHALLAN VARCHAR(20) DEFAULT NULL,
@@ -110,9 +110,9 @@ try {
     }
     ensureDyeingBatchLineSchema($db);
     ensureDyeingProcessColumns($db, 'dyeing_batch_card');
-    ensureDyeingProcessColumns($db, 'dyeing_batch_delivery');
+    ensureDyeingProcessColumns($db, 'knitting_batch_delivery');
 
-    $deliveryColumnsResult = $db->query("SHOW COLUMNS FROM dyeing_batch_delivery");
+    $deliveryColumnsResult = $db->query("SHOW COLUMNS FROM knitting_batch_delivery");
     if (!$deliveryColumnsResult) {
         respond(['success' => false, 'message' => 'Could not inspect delivery table: ' . $db->error], 500);
     }
@@ -121,21 +121,21 @@ try {
         $deliveryColumns[] = strtoupper($column['Field']);
     }
     if (in_array('MCNO', $deliveryColumns, true) && in_array('DYMCNO', $deliveryColumns, true)) {
-        respond(['success' => false, 'message' => 'Both MCNO and DYMCNO columns exist in dyeing_batch_delivery. Resolve the schema before continuing.'], 500);
+        respond(['success' => false, 'message' => 'Both MCNO and DYMCNO columns exist in knitting_batch_delivery. Resolve the schema before continuing.'], 500);
     }
     if (in_array('MCNO', $deliveryColumns, true)) {
-        if (!$db->query("ALTER TABLE dyeing_batch_delivery CHANGE COLUMN MCNO DYMCNO VARCHAR(100) DEFAULT NULL")) {
+        if (!$db->query("ALTER TABLE knitting_batch_delivery CHANGE COLUMN MCNO DYMCNO VARCHAR(100) DEFAULT NULL")) {
             respond(['success' => false, 'message' => 'Could not rename MCNO to DYMCNO: ' . $db->error], 500);
         }
         $deliveryColumns[array_search('MCNO', $deliveryColumns, true)] = 'DYMCNO';
     } elseif (!in_array('DYMCNO', $deliveryColumns, true)) {
-        if (!$db->query("ALTER TABLE dyeing_batch_delivery ADD COLUMN DYMCNO VARCHAR(100) DEFAULT NULL AFTER COLOR")) {
+        if (!$db->query("ALTER TABLE knitting_batch_delivery ADD COLUMN DYMCNO VARCHAR(100) DEFAULT NULL AFTER COLOR")) {
             respond(['success' => false, 'message' => 'Could not add DYMCNO: ' . $db->error], 500);
         }
         $deliveryColumns[] = 'DYMCNO';
     }
-    if (in_array('RACK', $deliveryColumns, true) && !$db->query("ALTER TABLE dyeing_batch_delivery DROP COLUMN RACK")) {
-        respond(['success' => false, 'message' => 'Could not remove RACK from dyeing_batch_delivery: ' . $db->error], 500);
+    if (in_array('RACK', $deliveryColumns, true) && !$db->query("ALTER TABLE knitting_batch_delivery DROP COLUMN RACK")) {
+        respond(['success' => false, 'message' => 'Could not remove RACK from knitting_batch_delivery: ' . $db->error], 500);
     }
     $rackIndex = array_search('RACK', $deliveryColumns, true);
     if ($rackIndex !== false) {
@@ -164,7 +164,7 @@ try {
 
     foreach (['DELIVERY_REMARKS' => 'VARCHAR(255) DEFAULT NULL'] as $columnName => $definition) {
         if (!in_array($columnName, $deliveryColumns, true)) {
-            if (!$db->query("ALTER TABLE dyeing_batch_delivery ADD COLUMN {$columnName} {$definition}")) {
+            if (!$db->query("ALTER TABLE knitting_batch_delivery ADD COLUMN {$columnName} {$definition}")) {
                 respond([
                     'success' => false,
                     'message' => 'Could not add ' . $columnName . ' to delivery details: ' . $db->error
@@ -224,7 +224,7 @@ try {
             $legacyEmptyChecks[] = "(t.{$deliveryColumn} IS NULL OR t.{$deliveryColumn} = '')";
         }
         if ($legacyAssignments) {
-            $migrateSql = "UPDATE dyeing_batch_delivery t
+            $migrateSql = "UPDATE knitting_batch_delivery t
                 INNER JOIN knitting_delivery_challan h ON h.KDCID = t.KNITTING_CHALLAN_ID
                 SET " . implode(', ', $legacyAssignments) . "
                 WHERE " . implode(' OR ', $legacyEmptyChecks);
@@ -235,19 +235,19 @@ try {
     }
 
     if (in_array('CHALLAN_NO', $deliveryColumns, true) &&
-        !$db->query("ALTER TABLE dyeing_batch_delivery DROP COLUMN CHALLAN_NO")) {
+        !$db->query("ALTER TABLE knitting_batch_delivery DROP COLUMN CHALLAN_NO")) {
         respond(['success' => false, 'message' => 'Could not remove CHALLAN_NO from delivery records: ' . $db->error], 500);
     }
-    $legacyLinkIndex = $db->query("SHOW INDEX FROM dyeing_batch_delivery WHERE Key_name = 'idx_knitting_challan'");
+    $legacyLinkIndex = $db->query("SHOW INDEX FROM knitting_batch_delivery WHERE Key_name = 'idx_knitting_challan'");
     if (!$legacyLinkIndex) {
         respond(['success' => false, 'message' => 'Could not inspect the old challan index: ' . $db->error], 500);
     }
     if ($legacyLinkIndex->num_rows > 0 &&
-        !$db->query("ALTER TABLE dyeing_batch_delivery DROP INDEX idx_knitting_challan")) {
+        !$db->query("ALTER TABLE knitting_batch_delivery DROP INDEX idx_knitting_challan")) {
         respond(['success' => false, 'message' => 'Could not remove the old challan index: ' . $db->error], 500);
     }
     if (in_array('KNITTING_CHALLAN_ID', $deliveryColumns, true) &&
-        !$db->query("ALTER TABLE dyeing_batch_delivery DROP COLUMN KNITTING_CHALLAN_ID")) {
+        !$db->query("ALTER TABLE knitting_batch_delivery DROP COLUMN KNITTING_CHALLAN_ID")) {
         respond(['success' => false, 'message' => 'Could not remove the old challan link: ' . $db->error], 500);
     }
     if ($legacyTableResult->num_rows > 0 && !$db->query("DROP TABLE knitting_delivery_challan")) {
@@ -289,7 +289,7 @@ function fetchDeliveryBatchRows($db, $cardNo)
                 SELECT UPPER(TRIM(BCARD)) AS BCARD_KEY, UPPER(TRIM(PO_NUMBER)) AS PO_KEY,
                        UPPER(TRIM(COLOR)) AS COLOR_KEY, UPPER(TRIM(FTYPE)) AS FTYPE_KEY,
                        SUM(CAST(NULLIF(TRIM(QTY), '') AS DECIMAL(12,3))) AS DELIVERED_QTY
-                FROM dyeing_batch_delivery
+                FROM knitting_batch_delivery
                 WHERE TRIM(BCARD) = ?
                 GROUP BY UPPER(TRIM(BCARD)), UPPER(TRIM(PO_NUMBER)),
                          UPPER(TRIM(COLOR)), UPPER(TRIM(FTYPE))
@@ -410,7 +410,7 @@ function fetchDeliveryStatus($db, $cardNo)
 {
     $stmt = $db->prepare(
         "SELECT BUDAT, DOP, DID
-         FROM dyeing_batch_delivery
+         FROM knitting_batch_delivery
          WHERE BCARD = ?
          ORDER BY DBDTID ASC"
     );
@@ -526,7 +526,7 @@ try {
             }
         }
         $rollStmt = $db->prepare(
-            'SELECT DBDTID FROM dyeing_batch_delivery WHERE TRIM(ROLL) = ? LIMIT 1'
+            'SELECT DBDTID FROM knitting_batch_delivery WHERE TRIM(ROLL) = ? LIMIT 1'
         );
         if (!$rollStmt) {
             throw new RuntimeException('Could not check whether roll ' . $roll . ' was already delivered: ' . $db->error);
@@ -691,7 +691,7 @@ try {
 
         $sequenceResult = $db->query(
             "SELECT MAX(CAST(SUBSTRING(KCHALLAN, 2) AS UNSIGNED)) AS last_number
-             FROM dyeing_batch_delivery
+             FROM knitting_batch_delivery
              WHERE KCHALLAN REGEXP '^C[0-9]+$'"
         );
         if (!$sequenceResult) {
@@ -733,7 +733,7 @@ try {
             }
 
             $existingDelivery = $db->prepare(
-                'SELECT DBDTID FROM dyeing_batch_delivery WHERE TRIM(ROLL) = ? LIMIT 1 FOR UPDATE'
+                'SELECT DBDTID FROM knitting_batch_delivery WHERE TRIM(ROLL) = ? LIMIT 1 FOR UPDATE'
             );
             if (!$existingDelivery) {
                 throw new RuntimeException('Could not prepare delivered-roll validation: ' . $db->error);
@@ -814,7 +814,7 @@ try {
         $did = (string)$_SESSION['username'];
         $deliveryDate = date('Y-m-d');
         $stmt = $db->prepare(
-            "INSERT INTO dyeing_batch_delivery
+            "INSERT INTO knitting_batch_delivery
              (BUDAT, KCHALLAN, TO_NAME, BCARD, BATCH_LINE_ID, ROLL, PO_NUMBER, QTY, SONO,
               BUYER, STYLE, COLOR, DYMCNO, MCDIA, CUSTOMER, O_T, SL, FTYPE, FGSM, FDIA,
               FEEDER_PLAN, LOT_NO, YTYPE, YCOUNT, YBRAND, CATEGORY, GATE_PASS_NO, VEHICLE_NO,

@@ -132,7 +132,7 @@ if (!$result) {
 
 $deliveryRows = [];
 if ($isDeliveryReport) {
-    $deliverySchema = $db->query('SHOW COLUMNS FROM `dyeing_batch_delivery`');
+    $deliverySchema = $db->query('SHOW COLUMNS FROM `knitting_batch_delivery`');
     if (!$deliverySchema) {
         error_log('Dyeing batch delivery report schema query failed: ' . $db->error);
         http_response_code(500);
@@ -161,7 +161,7 @@ if ($isDeliveryReport) {
     $deliverySql = "SELECT `DBDTID`, `BCARD`, `ROLL`, `QTY`,
                            {$categorySelect} AS `CATEGORY`,
                            {$remarksSelect} AS `DELIVERY_REMARKS`
-                    FROM `dyeing_batch_delivery`
+                    FROM `knitting_batch_delivery`
                     ORDER BY CAST(`BCARD` AS UNSIGNED) DESC, `DBDTID` ASC";
     $deliveryResult = $db->query($deliverySql);
     if (!$deliveryResult) {

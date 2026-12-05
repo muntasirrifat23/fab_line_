@@ -1,7 +1,7 @@
 <?php
 $reportConfig = [
     'title' => 'Knitting Batch Delivery Report',
-    'from' => 'dyeing_batch_delivery t',
+    'from' => 'knitting_batch_delivery t',
     'machine' => "COALESCE(t.DYMCNO, '')",
     'operator' => "COALESCE(t.DOP, '')",
     'operator_id' => "COALESCE(t.DID, '')",
@@ -63,7 +63,7 @@ $challanSelectSql = "'' AS KCHALLAN,
             '' AS GATE_PASS_NO,
             '' AS VEHICLE_NO,
             '' AS DELIVERY_REMARKS";
-$deliverySchema = $db->query("SHOW COLUMNS FROM dyeing_batch_delivery");
+$deliverySchema = $db->query("SHOW COLUMNS FROM knitting_batch_delivery");
 if (!$deliverySchema) {
     error_log('Knitting Batch Delivery report schema query failed: ' . $db->error);
     $loadError = true;

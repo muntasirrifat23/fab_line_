@@ -89,7 +89,7 @@ if ($isDyeingUser) {
         'knitting_store',
         'knitting_data_transfer',
         'knitting_roll_split',
-        'dyeing_batch_delivery',
+        'knitting_batch_delivery',
         'user_management',
         'users',
         'users_update'

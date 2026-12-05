@@ -16,7 +16,7 @@ try {
     ensureDyeingBatchLineIdColumn($db, 'dyeing_batch_verification');
     ensureDyeingBatchQuantityColumns($db);
     ensureDyeingProcessColumns($db, 'dyeing_batch_card');
-    ensureDyeingProcessColumns($db, 'dyeing_batch_delivery');
+    ensureDyeingProcessColumns($db, 'knitting_batch_delivery');
     ensureDyeingBatchCreatorColumns($db);
 } catch (Throwable $error) {
     http_response_code(500);
@@ -180,7 +180,7 @@ switch ($action) {
     case 'list_cards':
         $result = mysqli_query($db,
             "SELECT d.BCARD, COUNT(*) AS roll_count, ROUND(SUM(CAST(d.QTY AS DECIMAL(12,2))), 2) AS total_qty
-             FROM dyeing_batch_delivery d
+             FROM knitting_batch_delivery d
              WHERE d.BCARD NOT LIKE '%-%'
                AND NOT EXISTS (
                    SELECT 1
@@ -227,7 +227,7 @@ switch ($action) {
                     O_T, SL, FTYPE, FGSM, FDIA, YTYPE, YCOUNT, YBRAND, SILICON,
                     NONSILICON, NWASH, EWASH, ENZYME, NONENZYME, PEACH, BRUSH, AOP,
                     SOFTENER, NONSOFTENER, OTHERS
-             FROM dyeing_batch_delivery
+             FROM knitting_batch_delivery
              WHERE BCARD = ?
              ORDER BY DBDTID ASC"
         );
@@ -336,7 +336,7 @@ switch ($action) {
                 exit;
             }
         }
-        $deliveryCheck = $db->prepare("SELECT COUNT(*) AS c FROM dyeing_batch_delivery WHERE BCARD IN (?, ?)");
+        $deliveryCheck = $db->prepare("SELECT COUNT(*) AS c FROM knitting_batch_delivery WHERE BCARD IN (?, ?)");
         if (!$deliveryCheck) {
             echo json_encode(['success' => false, 'message' => 'Could not verify delivery cards: ' . $db->error]);
             exit;
@@ -418,7 +418,7 @@ switch ($action) {
         // Copy delivery rows to the split cards before removing the original rows.
         if ($ok) {
             $deliveryInsert = $db->prepare(
-                "INSERT INTO dyeing_batch_delivery
+                "INSERT INTO knitting_batch_delivery
                  (BUDAT, BCARD, ROLL, PO_NUMBER, QTY, SONO, BUYER, STYLE, COLOR, DYMCNO,
                   MCDIA, CUSTOMER, O_T, SL, FTYPE, FGSM, FDIA, FEEDER_PLAN, LOT_NO,
                   YTYPE, YCOUNT, YBRAND, CATEGORY, DOP, DID, SILICON, NONSILICON,
@@ -430,7 +430,7 @@ switch ($action) {
                         DID, SILICON, NONSILICON, NWASH, EWASH, ENZYME, NONENZYME,
                         PEACH, BRUSH, AOP, SOFTENER, NONSOFTENER, OTHERS,
                         SHEARING, SINGEING, HEAT_SET
-                 FROM dyeing_batch_delivery
+                 FROM knitting_batch_delivery
                  WHERE BCARD = ? AND ROLL = ?"
             );
             if (!$deliveryInsert) {
@@ -463,11 +463,11 @@ switch ($action) {
 
                 if ($ok && $insertedDeliveryRows !== $expectedDeliveryRows) {
                     $ok = false;
-                    $errorMsg = 'Not all split rolls were inserted into dyeing_batch_delivery.';
+                    $errorMsg = 'Not all split rolls were inserted into knitting_batch_delivery.';
                 }
 
                 if ($ok) {
-                    $deliveryDelete = $db->prepare("DELETE FROM dyeing_batch_delivery WHERE BCARD = ?");
+                    $deliveryDelete = $db->prepare("DELETE FROM knitting_batch_delivery WHERE BCARD = ?");
                     if (!$deliveryDelete) {
                         $ok = false;
                         $errorMsg = 'Original delivery row delete prepare error: ' . $db->error;
