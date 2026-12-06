@@ -54,7 +54,7 @@ if ($isRedyeReport) {
 $reportThemeStart = $reportConfig['theme_start'];
 $reportThemeEnd = $reportConfig['theme_end'];
 $reportTimeColumns = isset($reportConfig['time_columns']) ? $reportConfig['time_columns'] : [];
-$reportColumnCount = 25 + count($reportTimeColumns);
+$reportColumnCount = 26 + count($reportTimeColumns);
 $processFields = dyeingProcessFieldNames();
 
 $processSelect = [];
@@ -81,6 +81,7 @@ $rows = [];
 $loadError = false;
 try {
     ensureDyeingCountColumn($db, 'dyeing_unload');
+    ensureDyeingProcessColumns($db, 'dyeing_unload');
     if ($isRedyeReport) {
         ensureDyeingCountColumn($db, 'dyeing_batch_verification');
     }
@@ -92,10 +93,13 @@ try {
 $sql = "SELECT
             t.BCARD,
             t.ROLL,
+            t.FT,
             t.DCOUNT,
             t.PO_NUMBER,
             t.COLOR,
-            t.QTY,
+            t.BODY_QTY,
+            t.RIB_QTY,
+            t.NECK_QTY,
             {$reportMachine} AS MCNO,
             t.SONO,
             t.BUYER,
@@ -266,9 +270,12 @@ function dyeingReportEscape($value)
             ['ACTION', 'ACTION'],
             ['BCARD', 'Batch'],
             ['ROLL', 'Roll'],
+            ['FT', 'F/T'],
             ['PO_NUMBER', 'PO Number'],
             ['COLOR', 'Color'],
-            ['QTY', 'QTY'],
+            ['BODY_QTY', 'Body Qty'],
+            ['RIB_QTY', 'Rib Qty'],
+            ['NECK_QTY', 'Neck Qty'],
             ['MCNO', 'MCNO'],
             ['DCOUNT', 'Load Count'],
             ['SONO', 'SONO'],

@@ -24,12 +24,17 @@ try {
     exit;
 }
 
-function insertSplitRow($db, $budat, $bcmtid, $rollNo, $row) {
+function insertSplitRow($db, $budat, $batchCard, $row, $quantity) {
     $vPO_NUMBER = isset($row['PO_NUMBER']) ? $row['PO_NUMBER'] : null;
-    $vRACK = isset($row['RACK']) ? $row['RACK'] : null;
-    $vKQTY = isset($row['KQTY']) ? $row['KQTY'] : null;
-    $vAQTY = isset($row['AQTY']) ? $row['AQTY'] : null;
-    $vRQTY = isset($row['RQTY']) ? $row['RQTY'] : null;
+    try {
+        $originalQuantity = dyeingProcessQuantity($row);
+    } catch (InvalidArgumentException $error) {
+        return ['ok' => false, 'error' => $error->getMessage()];
+    }
+    $ratio = $originalQuantity > 0 ? $quantity / $originalQuantity : 0;
+    $vKQTY = isset($row['KQTY']) && is_numeric($row['KQTY']) ? round((float)$row['KQTY'] * $ratio, 3) : null;
+    $vAQTY = isset($row['AQTY']) && is_numeric($row['AQTY']) ? round((float)$row['AQTY'] * $ratio, 3) : null;
+    $vRQTY = round($quantity, 3);
     $vSONO = isset($row['SONO']) ? $row['SONO'] : null;
     $vSHIFT = isset($row['SHIFT']) ? $row['SHIFT'] : null;
     $vBUYER = isset($row['BUYER']) ? $row['BUYER'] : null;
@@ -41,7 +46,7 @@ function insertSplitRow($db, $budat, $bcmtid, $rollNo, $row) {
     $vYTYPE = isset($row['YTYPE']) ? $row['YTYPE'] : null;
     $vYCOUNT = isset($row['YCOUNT']) ? $row['YCOUNT'] : null;
     $vYBRAND = isset($row['YBRAND']) ? $row['YBRAND'] : null;
-    $vCATEGORY = isset($row['CATEGORY']) ? $row['CATEGORY'] : null;
+    $vFT = isset($row['FT']) ? $row['FT'] : null;
     $vO_T = isset($row['O_T']) ? $row['O_T'] : null;
     $vSL = isset($row['SL']) ? $row['SL'] : null;
     $vFTYPE = isset($row['FTYPE']) ? $row['FTYPE'] : null;
@@ -52,6 +57,7 @@ function insertSplitRow($db, $budat, $bcmtid, $rollNo, $row) {
     $vTPOINT = isset($row['TPOINT']) ? $row['TPOINT'] : null;
     $vDID = isset($row['DID']) ? $row['DID'] : null;
     $vDNAME = isset($row['DNAME']) ? $row['DNAME'] : null;
+    $categoryQuantities = dyeingCategoryQuantityValues($vFT, $vRQTY);
     $processValues = [];
     foreach (dyeingBatchCardProcessFieldNames() as $processField) {
         $processValues[$processField] = isset($row[$processField]) ? $row[$processField] : '';
@@ -59,12 +65,13 @@ function insertSplitRow($db, $budat, $bcmtid, $rollNo, $row) {
 
     $stmt = $db->prepare(
         "INSERT INTO dyeing_batch_card
-         (BUDAT, BCARD, ROLL, PO_NUMBER, RACK, KQTY, AQTY, RQTY, SONO, SHIFT, BUYER, STYLE, COLOR,
-          DYMCNO, MCDIA, CUSTOMER, O_T, SL, FTYPE, FGSM, FDIA, FEEDER_PLAN, LOT_NO,
-          YTYPE, YCOUNT, YBRAND, CATEGORY, TPOINT, SILICON, NONSILICON,
+         (BUDAT, BCARD, PO_NUMBER, KQTY, AQTY, RQTY, BODY_QTY, RIB_QTY, NECK_QTY,
+          SONO, SHIFT, BUYER, STYLE, COLOR, DYMCNO, MCDIA, CUSTOMER, O_T, SL, FTYPE, FGSM, FDIA,
+          FEEDER_PLAN, LOT_NO,
+          YTYPE, YCOUNT, YBRAND, FT, TPOINT, SILICON, NONSILICON,
           NWASH, EWASH, ENZYME, NONENZYME, PEACH, BRUSH, AOP, SOFTENER,
           NONSOFTENER, OTHERS, SHEARING, SINGEING, HEAT_SET, DID, DNAME)
-         VALUES (" . implode(',', array_fill(0, 45, '?')) . ")"
+         VALUES (" . implode(',', array_fill(0, 46, '?')) . ")"
     );
 
     if (!$stmt) {
@@ -72,15 +79,16 @@ function insertSplitRow($db, $budat, $bcmtid, $rollNo, $row) {
     }
 
     $stmt->bind_param(
-        str_repeat('s', 45),
+        str_repeat('s', 46),
         $budat,
-        $bcmtid,
-        $rollNo,
+        $batchCard,
         $vPO_NUMBER,
-        $vRACK,
         $vKQTY,
         $vAQTY,
         $vRQTY,
+        $categoryQuantities['BODY_QTY'],
+        $categoryQuantities['RIB_QTY'],
+        $categoryQuantities['NECK_QTY'],
         $vSONO,
         $vSHIFT,
         $vBUYER,
@@ -99,7 +107,7 @@ function insertSplitRow($db, $budat, $bcmtid, $rollNo, $row) {
         $vYTYPE,
         $vYCOUNT,
         $vYBRAND,
-        $vCATEGORY,
+        $vFT,
         $vTPOINT,
         $processValues['SILICON'],
         $processValues['NONSILICON'],
@@ -123,10 +131,11 @@ function insertSplitRow($db, $budat, $bcmtid, $rollNo, $row) {
     if (!$stmt->execute()) {
         $err = $stmt->error;
         $stmt->close();
-        return ['ok' => false, 'error' => 'Insert error for roll ' . $rollNo . ': ' . $err];
+        return ['ok' => false, 'error' => 'Insert error for batch line ' . $row['DBCTID'] . ': ' . $err];
     }
+    $lineId = (int)$stmt->insert_id;
     $stmt->close();
-    return ['ok' => true];
+    return ['ok' => true, 'line_id' => $lineId];
 }
 
 function splitFinalVerificationCondition($alias) {
@@ -173,13 +182,15 @@ function splitHasFinalVerification($db, $card, $lock = false) {
 }
 
 $action = isset($_GET['action']) ? trim($_GET['action']) : '';
+$deliveryQuantitySql = dyeingProcessQuantitySql('d');
 
 switch ($action) {
 
     // List all non-split batch cards
     case 'list_cards':
         $result = mysqli_query($db,
-            "SELECT d.BCARD, COUNT(*) AS roll_count, ROUND(SUM(CAST(d.QTY AS DECIMAL(12,2))), 2) AS total_qty
+            "SELECT d.BCARD, COUNT(DISTINCT d.ROLL) AS roll_count,
+                    ROUND(SUM(CAST(" . $deliveryQuantitySql . " AS DECIMAL(12,2))), 2) AS total_qty
              FROM knitting_batch_delivery d
              WHERE d.BCARD NOT LIKE '%-%'
                AND NOT EXISTS (
@@ -223,13 +234,23 @@ switch ($action) {
             exit;
         }
         $stmt = $db->prepare(
-            "SELECT ROLL, PO_NUMBER, QTY, COLOR, SONO, BUYER, STYLE, MCDIA, CUSTOMER,
-                    O_T, SL, FTYPE, FGSM, FDIA, YTYPE, YCOUNT, YBRAND, SILICON,
-                    NONSILICON, NWASH, EWASH, ENZYME, NONENZYME, PEACH, BRUSH, AOP,
-                    SOFTENER, NONSOFTENER, OTHERS
+            "SELECT ROLL, MAX(PO_NUMBER) AS PO_NUMBER,
+                    SUM(BODY_QTY) AS BODY_QTY, SUM(RIB_QTY) AS RIB_QTY, SUM(NECK_QTY) AS NECK_QTY,
+                    SUM(" . dyeingProcessQuantitySql() . ") AS EFFECTIVE_QTY, MAX(COLOR) AS COLOR,
+                    MAX(SONO) AS SONO, MAX(BUYER) AS BUYER, MAX(STYLE) AS STYLE,
+                    MAX(MCDIA) AS MCDIA, MAX(CUSTOMER) AS CUSTOMER, MAX(O_T) AS O_T,
+                    MAX(SL) AS SL, MAX(FTYPE) AS FTYPE,
+                    GROUP_CONCAT(DISTINCT FT ORDER BY FT SEPARATOR ', ') AS FT,
+                    MAX(FGSM) AS FGSM, MAX(FDIA) AS FDIA, MAX(YTYPE) AS YTYPE,
+                    MAX(YCOUNT) AS YCOUNT, MAX(YBRAND) AS YBRAND, MAX(SILICON) AS SILICON,
+                    MAX(NONSILICON) AS NONSILICON, MAX(NWASH) AS NWASH, MAX(EWASH) AS EWASH,
+                    MAX(ENZYME) AS ENZYME, MAX(NONENZYME) AS NONENZYME, MAX(PEACH) AS PEACH,
+                    MAX(BRUSH) AS BRUSH, MAX(AOP) AS AOP, MAX(SOFTENER) AS SOFTENER,
+                    MAX(NONSOFTENER) AS NONSOFTENER, MAX(OTHERS) AS OTHERS
              FROM knitting_batch_delivery
              WHERE BCARD = ?
-             ORDER BY DBDTID ASC"
+             GROUP BY ROLL
+             ORDER BY ROLL ASC"
         );
         if (!$stmt) {
             echo json_encode(['success' => false, 'message' => 'Database error: ' . $db->error]);
@@ -242,7 +263,7 @@ switch ($action) {
         $total = 0;
         while ($row = $result->fetch_assoc()) {
             $rolls[] = $row;
-            $total += floatval($row['QTY']);
+            $total += floatval($row['EFFECTIVE_QTY']);
         }
         echo json_encode([
             'success' => true,
@@ -280,47 +301,116 @@ switch ($action) {
             exit;
         }
 
-        // Load all rows of this card
-        $stmt = $db->prepare("SELECT *, RQTY AS QTY FROM dyeing_batch_card WHERE BCARD = ? ORDER BY DBCTID ASC");
-        $stmt->bind_param('s', $card);
-        $stmt->execute();
-        $result = $stmt->get_result();
-        $rolls = [];
-        while ($row = $result->fetch_assoc()) {
-            $rolls[] = $row;
+        $lineStmt = $db->prepare('SELECT * FROM dyeing_batch_card WHERE BCARD = ? ORDER BY DBCTID ASC');
+        if (!$lineStmt) {
+            echo json_encode(['success' => false, 'message' => 'Could not load batch fabric lines: ' . $db->error]);
+            exit;
         }
-        $stmt->close();
+        $lineStmt->bind_param('s', $card);
+        if (!$lineStmt->execute()) {
+            $error = $lineStmt->error;
+            $lineStmt->close();
+            echo json_encode(['success' => false, 'message' => 'Could not load batch fabric lines: ' . $error]);
+            exit;
+        }
+        $lineResult = $lineStmt->get_result();
+        $lineRows = [];
+        $linesById = [];
+        while ($row = $lineResult->fetch_assoc()) {
+            $lineId = (int)$row['DBCTID'];
+            $lineRows[] = $row;
+            $linesById[$lineId] = $row;
+        }
+        $lineStmt->close();
 
-        if (count($rolls) === 0) {
+        if (!$lineRows) {
             echo json_encode(['success' => false, 'message' => 'Batch card not found']);
             exit;
         }
 
-        // Split into selected and remaining
-        $selSet = array_fill_keys(array_map('strval', $sel), true);
-        $selRolls = [];
-        $remRolls = [];
-        foreach ($rolls as $row) {
-            if (isset($selSet[strval($row['ROLL'])])) {
-                $selRolls[] = $row;
-            } else {
-                $remRolls[] = $row;
+        $selSet = [];
+        foreach ($sel as $selectedRoll) {
+            if (!is_string($selectedRoll) && !is_numeric($selectedRoll)) {
+                echo json_encode(['success' => false, 'message' => 'Invalid roll number in split request.']);
+                exit;
             }
+            $selectedRoll = trim((string)$selectedRoll);
+            if ($selectedRoll !== '') $selSet[$selectedRoll] = true;
         }
 
-        if (count($selRolls) === 0) {
+        $deliveryStmt = $db->prepare(
+            'SELECT DBDTID, ROLL, BATCH_LINE_ID, FT, BODY_QTY, RIB_QTY, NECK_QTY
+             FROM knitting_batch_delivery
+             WHERE BCARD = ?
+             ORDER BY DBDTID ASC'
+        );
+        if (!$deliveryStmt) {
+            echo json_encode(['success' => false, 'message' => 'Could not load delivery roll lines: ' . $db->error]);
+            exit;
+        }
+        $deliveryStmt->bind_param('s', $card);
+        if (!$deliveryStmt->execute()) {
+            $error = $deliveryStmt->error;
+            $deliveryStmt->close();
+            echo json_encode(['success' => false, 'message' => 'Could not load delivery roll lines: ' . $error]);
+            exit;
+        }
+        $deliveryResult = $deliveryStmt->get_result();
+        $deliveryRows = [];
+        $allRolls = [];
+        $selectedRolls = [];
+        $remainingRolls = [];
+        $selectedQtyByLine = [];
+        $selSum = 0;
+        $remSum = 0;
+        $deliveryError = '';
+        while ($row = $deliveryResult->fetch_assoc()) {
+            $roll = trim((string)$row['ROLL']);
+            $lineId = (int)$row['BATCH_LINE_ID'];
+            if ($roll === '' || $lineId <= 0 || !isset($linesById[$lineId])) {
+                $deliveryError = 'A delivery roll is missing its matching F/T batch line.';
+                break;
+            }
+            try {
+                $row['EFFECTIVE_QTY'] = dyeingProcessQuantity($row);
+            } catch (InvalidArgumentException $error) {
+                $deliveryError = $error->getMessage();
+                break;
+            }
+            $row['ROLL'] = $roll;
+            $row['BATCH_LINE_ID'] = $lineId;
+            $deliveryRows[] = $row;
+            $allRolls[$roll] = true;
+            if (isset($selSet[$roll])) {
+                $selectedRolls[$roll] = true;
+                $selectedQtyByLine[$lineId] = ($selectedQtyByLine[$lineId] ?? 0) + $row['EFFECTIVE_QTY'];
+                $selSum += $row['EFFECTIVE_QTY'];
+            } else {
+                $remainingRolls[$roll] = true;
+                $remSum += $row['EFFECTIVE_QTY'];
+            }
+        }
+        $deliveryStmt->close();
+        if ($deliveryError !== '') {
+            echo json_encode(['success' => false, 'message' => $deliveryError]);
+            exit;
+        }
+        if (!$deliveryRows) {
+            echo json_encode(['success' => false, 'message' => 'No delivery rolls were found for this batch card.']);
+            exit;
+        }
+        if (count(array_diff_key($selSet, $allRolls)) > 0) {
+            echo json_encode(['success' => false, 'message' => 'One or more selected rolls do not belong to this card.']);
+            exit;
+        }
+        if (!$selectedRolls) {
             echo json_encode(['success' => false, 'message' => 'No selected roll matched this card']);
             exit;
         }
-        if (count($remRolls) === 0) {
+        if (!$remainingRolls) {
             echo json_encode(['success' => false, 'message' => 'Cannot split: all rolls of the card are selected. Keep at least one roll for part B.']);
             exit;
         }
-
-        $selSum = 0;
-        $remSum = 0;
-        foreach ($selRolls as $r) { $selSum += floatval($r['RQTY']); }
-        foreach ($remRolls as $r) { $remSum += floatval($r['RQTY']); }
         $selSum = round($selSum, 2);
         $remSum = round($remSum, 2);
 
@@ -382,26 +472,48 @@ switch ($action) {
             exit;
         }
 
-        // Part A: keep each selected roll with its own ROLL number
-        foreach ($selRolls as $row) {
-            $res = insertSplitRow($db, $budat, $cardA, strval($row['ROLL']), $row);
-            if (!$res['ok']) {
+        $lineIdsA = [];
+        $lineIdsB = [];
+        foreach ($lineRows as $lineRow) {
+            $originalLineId = (int)$lineRow['DBCTID'];
+            try {
+                $originalQty = dyeingProcessQuantity($lineRow);
+            } catch (InvalidArgumentException $error) {
                 $ok = false;
-                $errorMsg = $res['error'];
+                $errorMsg = $error->getMessage();
                 break;
+            }
+            $partAQty = round((float)($selectedQtyByLine[$originalLineId] ?? 0), 3);
+            if ($partAQty > $originalQty + 0.001) {
+                $ok = false;
+                $errorMsg = 'Delivered quantity exceeds the batch target for an F/T line.';
+                break;
+            }
+            $partBQty = round(max(0, $originalQty - $partAQty), 3);
+
+            if ($partAQty > 0) {
+                $insertedLine = insertSplitRow($db, $budat, $cardA, $lineRow, $partAQty);
+                if (!$insertedLine['ok']) {
+                    $ok = false;
+                    $errorMsg = $insertedLine['error'];
+                    break;
+                }
+                $lineIdsA[$originalLineId] = $insertedLine['line_id'];
+            }
+            if ($partBQty > 0) {
+                $insertedLine = insertSplitRow($db, $budat, $cardB, $lineRow, $partBQty);
+                if (!$insertedLine['ok']) {
+                    $ok = false;
+                    $errorMsg = $insertedLine['error'];
+                    break;
+                }
+                $lineIdsB[$originalLineId] = $insertedLine['line_id'];
             }
         }
 
-        // Part B: keep each remaining roll as its own row under card-B (same data, only BCARD changes)
-        if ($ok) {
-            foreach ($remRolls as $row) {
-                $res = insertSplitRow($db, $budat, $cardB, strval($row['ROLL']), $row);
-                if (!$res['ok']) {
-                    $ok = false;
-                    $errorMsg = $res['error'];
-                    break;
-                }
-            }
+        if ($ok && (!$lineIdsA || !$lineIdsB)) {
+            $ok = false;
+            $errorMsg = 'The selected rolls do not leave valid F/T lines in both split batches.';
         }
 
         // Remove the original card
@@ -417,53 +529,68 @@ switch ($action) {
 
         // Copy delivery rows to the split cards before removing the original rows.
         if ($ok) {
+            $deliveryCopyQuantitySql = dyeingProcessQuantitySql('delivery');
             $deliveryInsert = $db->prepare(
                 "INSERT INTO knitting_batch_delivery
-                 (BUDAT, BCARD, ROLL, PO_NUMBER, QTY, SONO, BUYER, STYLE, COLOR, DYMCNO,
+                 (BUDAT, BCARD, BATCH_LINE_ID, ROLL, PO_NUMBER, QTY, BODY_QTY, RIB_QTY, NECK_QTY,
+                  SONO, BUYER, STYLE, COLOR, DYMCNO,
                   MCDIA, CUSTOMER, O_T, SL, FTYPE, FGSM, FDIA, FEEDER_PLAN, LOT_NO,
-                  YTYPE, YCOUNT, YBRAND, CATEGORY, DOP, DID, SILICON, NONSILICON,
+                  YTYPE, YCOUNT, YBRAND, CATEGORY, FT, DOP, DID, SILICON, NONSILICON,
                   NWASH, EWASH, ENZYME, NONENZYME, PEACH, BRUSH, AOP, SOFTENER,
                   NONSOFTENER, OTHERS, SHEARING, SINGEING, HEAT_SET)
-                 SELECT BUDAT, ?, ROLL, PO_NUMBER, QTY, SONO, BUYER, STYLE, COLOR,
+                 SELECT delivery.BUDAT, ?, ?, delivery.ROLL, delivery.PO_NUMBER, " . $deliveryCopyQuantitySql . ",
+                        delivery.BODY_QTY, delivery.RIB_QTY, delivery.NECK_QTY,
+                        SONO, BUYER, STYLE, COLOR,
                         DYMCNO, MCDIA, CUSTOMER, O_T, SL, FTYPE, FGSM, FDIA,
-                        FEEDER_PLAN, LOT_NO, YTYPE, YCOUNT, YBRAND, CATEGORY, DOP,
+                        FEEDER_PLAN, LOT_NO, YTYPE, YCOUNT, YBRAND, CATEGORY, FT, DOP,
                         DID, SILICON, NONSILICON, NWASH, EWASH, ENZYME, NONENZYME,
                         PEACH, BRUSH, AOP, SOFTENER, NONSOFTENER, OTHERS,
                         SHEARING, SINGEING, HEAT_SET
-                 FROM knitting_batch_delivery
-                 WHERE BCARD = ? AND ROLL = ?"
+                 FROM knitting_batch_delivery AS delivery
+                 WHERE delivery.DBDTID = ?"
             );
             if (!$deliveryInsert) {
                 $ok = false;
                 $errorMsg = 'Delivery row insert prepare error: ' . $db->error;
             } else {
                 $deliveryCard = '';
-                $deliveryRoll = '';
-                $deliveryInsert->bind_param('sss', $deliveryCard, $card, $deliveryRoll);
-                $expectedDeliveryRows = count($selRolls) + count($remRolls);
+                $deliveryLineId = 0;
+                $deliveryId = 0;
+                $deliveryInsert->bind_param('sii', $deliveryCard, $deliveryLineId, $deliveryId);
+                $expectedDeliveryRows = count($deliveryRows);
                 $insertedDeliveryRows = 0;
-                foreach ([[$selRolls, $cardA], [$remRolls, $cardB]] as $group) {
-                    foreach ($group[0] as $row) {
-                        $deliveryCard = $group[1];
-                        $deliveryRoll = strval($row['ROLL']);
-                        if (!$deliveryInsert->execute()) {
-                            $ok = false;
-                            $errorMsg = 'Delivery row insert error for roll ' . $deliveryRoll . ': ' . $deliveryInsert->error;
-                            break 2;
-                        }
-                        if ($deliveryInsert->affected_rows !== 1) {
-                            $ok = false;
-                            $errorMsg = 'Delivery row was not found for original batch ' . $card . ', roll ' . $deliveryRoll . '.';
-                            break 2;
-                        }
-                        $insertedDeliveryRows += $deliveryInsert->affected_rows;
+                foreach ($deliveryRows as $deliveryRow) {
+                    $originalLineId = (int)$deliveryRow['BATCH_LINE_ID'];
+                    if (isset($selectedRolls[$deliveryRow['ROLL']])) {
+                        $deliveryCard = $cardA;
+                        $deliveryLineId = isset($lineIdsA[$originalLineId]) ? $lineIdsA[$originalLineId] : 0;
+                    } else {
+                        $deliveryCard = $cardB;
+                        $deliveryLineId = isset($lineIdsB[$originalLineId]) ? $lineIdsB[$originalLineId] : 0;
                     }
+                    $deliveryId = (int)$deliveryRow['DBDTID'];
+                    if ($deliveryLineId <= 0) {
+                        $ok = false;
+                        $errorMsg = 'Could not map delivery roll ' . $deliveryRow['ROLL'] . ' to its split F/T line.';
+                        break;
+                    }
+                    if (!$deliveryInsert->execute()) {
+                        $ok = false;
+                        $errorMsg = 'Delivery row insert error for roll ' . $deliveryRow['ROLL'] . ': ' . $deliveryInsert->error;
+                        break;
+                    }
+                    if ($deliveryInsert->affected_rows !== 1) {
+                        $ok = false;
+                        $errorMsg = 'Delivery row was not found for original batch ' . $card . ', roll ' . $deliveryRow['ROLL'] . '.';
+                        break;
+                    }
+                    $insertedDeliveryRows += $deliveryInsert->affected_rows;
                 }
                 $deliveryInsert->close();
 
                 if ($ok && $insertedDeliveryRows !== $expectedDeliveryRows) {
                     $ok = false;
-                    $errorMsg = 'Not all split rolls were inserted into knitting_batch_delivery.';
+                    $errorMsg = 'Not all split delivery rows were inserted.';
                 }
 
                 if ($ok) {
@@ -493,7 +620,7 @@ switch ($action) {
             } else {
                 echo json_encode([
                     'success' => true,
-                    'message' => 'Batch card ' . $card . ' split into ' . $cardA . ' (' . count($selRolls) . ' roll(s), qty ' . number_format($selSum, 2) . ') and ' . $cardB . ' (' . count($remRolls) . ' roll(s), qty ' . number_format($remSum, 2) . ').'
+                    'message' => 'Batch card ' . $card . ' split into ' . $cardA . ' (' . count($selectedRolls) . ' roll(s), F/T quantity ' . number_format($selSum, 2) . ') and ' . $cardB . ' (' . count($remainingRolls) . ' roll(s), F/T quantity ' . number_format($remSum, 2) . ').'
                 ]);
             }
         }

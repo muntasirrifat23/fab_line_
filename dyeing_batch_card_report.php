@@ -22,7 +22,7 @@ if (!isset($_SESSION['username'])) {
 try {
     ensureDyeingBatchLineSchema($db);
     ensureDyeingBatchQuantityColumns($db);
-    ensureDyeingBatchCategoryColumn($db);
+    ensureDyeingFTColumn($db, 'dyeing_batch_card');
     ensureDyeingProcessColumns($db, 'dyeing_batch_card');
     ensureDyeingBatchCreatorColumns($db);
 } catch (Throwable $error) {
@@ -43,7 +43,7 @@ $reportWhere = isset($reportConfig['where']) ? $reportConfig['where'] : '';
 $reportThemeStart = $reportConfig['theme_start'];
 $reportThemeEnd = $reportConfig['theme_end'];
 $reportTimeColumns = isset($reportConfig['time_columns']) ? $reportConfig['time_columns'] : [];
-$reportColumnCount = 19 + count($reportTimeColumns);
+$reportColumnCount = 19 + count($reportTimeColumns) + ($isDeliveryReport ? 1 : 0);
 $processFields = dyeingBatchCardProcessFieldNames();
 
 $processSelect = [];
@@ -70,12 +70,12 @@ $timeSelectSql = $timeSelect
     : '';
 
 $sql = "SELECT
+            t.DBCTID,
             t.BCARD,
             t.BUDAT,
-            t.CATEGORY,
+            t.FT,
             t.PO_NUMBER,
             t.COLOR,
-            t.RQTY AS BATCH_QTY,
             t.BODY_QTY,
             t.RIB_QTY,
             t.NECK_QTY,
@@ -131,6 +131,7 @@ if (!$result) {
 }
 
 $deliveryRows = [];
+$deliveryReportRows = [];
 if ($isDeliveryReport) {
     $deliverySchema = $db->query('SHOW COLUMNS FROM `knitting_batch_delivery`');
     if (!$deliverySchema) {
@@ -144,7 +145,7 @@ if ($isDeliveryReport) {
         $deliveryColumnNames[] = strtoupper($column['Field']);
     }
     $deliverySchema->free();
-    foreach (['DBDTID', 'BCARD', 'ROLL', 'QTY'] as $requiredColumn) {
+    foreach (['DBDTID', 'BCARD', 'BATCH_LINE_ID', 'ROLL', 'BODY_QTY', 'RIB_QTY', 'NECK_QTY'] as $requiredColumn) {
         if (!in_array($requiredColumn, $deliveryColumnNames, true)) {
             error_log('Dyeing batch delivery report is missing required column: ' . $requiredColumn);
             http_response_code(500);
@@ -152,14 +153,15 @@ if ($isDeliveryReport) {
         }
     }
 
-    $categorySelect = in_array('CATEGORY', $deliveryColumnNames, true)
-        ? "COALESCE(`CATEGORY`, '')"
+    $ftSelect = in_array('FT', $deliveryColumnNames, true)
+        ? "COALESCE(`FT`, '')"
         : "''";
     $remarksSelect = in_array('DELIVERY_REMARKS', $deliveryColumnNames, true)
         ? "COALESCE(`DELIVERY_REMARKS`, '')"
         : "''";
-    $deliverySql = "SELECT `DBDTID`, `BCARD`, `ROLL`, `QTY`,
-                           {$categorySelect} AS `CATEGORY`,
+    $deliverySql = "SELECT `DBDTID`, `BCARD`, `BATCH_LINE_ID`, `ROLL`,
+                           `BODY_QTY`, `RIB_QTY`, `NECK_QTY`,
+                           {$ftSelect} AS `FT`,
                            {$remarksSelect} AS `DELIVERY_REMARKS`
                     FROM `knitting_batch_delivery`
                     ORDER BY CAST(`BCARD` AS UNSIGNED) DESC, `DBDTID` ASC";
@@ -169,8 +171,32 @@ if ($isDeliveryReport) {
         http_response_code(500);
         exit('Could not load dyeing batch delivery data. Please contact the administrator.');
     }
+    $reportRowsByLineId = [];
+    foreach ($rows as $reportRow) {
+        $lineId = trim((string)($reportRow['DBCTID'] ?? ''));
+        if ($lineId !== '') {
+            $reportRowsByLineId[$lineId] = $reportRow;
+        }
+    }
+
     while ($deliveryRow = $deliveryResult->fetch_assoc()) {
         $deliveryRows[] = $deliveryRow;
+        $lineId = trim((string)($deliveryRow['BATCH_LINE_ID'] ?? ''));
+        if ($lineId === '' || !isset($reportRowsByLineId[$lineId])) {
+            error_log(
+                'Dyeing delivery report could not map a delivery row to its fabric line: ' .
+                (string)$deliveryRow['DBDTID']
+            );
+            http_response_code(500);
+            exit('Could not match a delivery roll to its fabric line. Please contact the administrator.');
+        }
+        $deliveryReportRows[] = array_merge($reportRowsByLineId[$lineId], [
+            'ROLL' => $deliveryRow['ROLL'],
+            'FT' => $deliveryRow['FT'],
+            'BODY_QTY' => $deliveryRow['BODY_QTY'],
+            'RIB_QTY' => $deliveryRow['RIB_QTY'],
+            'NECK_QTY' => $deliveryRow['NECK_QTY']
+        ]);
     }
     $deliveryResult->free();
 }
@@ -341,7 +367,7 @@ function dyeingReportEscape($value)
         </header>
         <div class="search-panel no-print">
             <div class="search-row">
-                <input type="search" id="reportSearch" placeholder="Search Batch / F/T / Fabric Type / PO Number / SONO / Buyer / Style">
+                <input type="search" id="reportSearch" placeholder="<?php echo $isDeliveryReport ? 'Search Batch / Roll / F/T / Fabric Type / PO Number / SONO / Buyer / Style' : 'Search Batch / F/T / Fabric Type / PO Number / SONO / Buyer / Style'; ?>">
                 <button class="btn btn-search" id="searchBtn" type="button"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
                 <button class="btn btn-clear" id="clearBtn" type="button"><i class="fa-solid fa-rotate-left"></i> Clear</button>
             </div>
@@ -361,16 +387,21 @@ function dyeingReportEscape($value)
         <section class="batch-print-report" id="batchPrintReport" aria-hidden="true"></section>
     </main>
     <script>
-        var reportRows = <?php echo json_encode($rows, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE); ?>;
+        var reportRows = <?php echo json_encode($isDeliveryReport ? $deliveryReportRows : $rows, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE); ?>;
         var isDeliveryReport = <?php echo json_encode($isDeliveryReport); ?>;
         var deliveryRows = <?php echo json_encode($deliveryRows, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE); ?>;
         var reportColumns = [
             ['ACTION', 'ACTION'],
             ['BCARD', 'Batch'],
-            ['CATEGORY', 'F/T'],
+            <?php if ($isDeliveryReport): ?>
+            ['ROLL', 'Roll'],
+            <?php endif; ?>
+            ['FT', 'F/T'],
             ['PO_NUMBER', 'PO Number'],
             ['COLOR', 'Color'],
-            ['BATCH_QTY', 'Batch QTY'],
+            ['BODY_QTY', 'Body Qty'],
+            ['RIB_QTY', 'Rib Qty'],
+            ['NECK_QTY', 'Neck Qty'],
             ['MCNO', 'MCNO'],
             ['SONO', 'SONO'],
             ['BUYER', 'Buyer'],
@@ -389,7 +420,7 @@ function dyeingReportEscape($value)
             ['DID', 'Op ID']
         ];
         var processFields = <?php echo json_encode($processFields); ?>;
-        var quantityFields = ['BATCH_QTY'];
+        var quantityFields = ['BODY_QTY', 'RIB_QTY', 'NECK_QTY'];
 
         function formatQty(value) {
             if (value === null || value === undefined || String(value).trim() === '') return '';
@@ -439,7 +470,7 @@ function dyeingReportEscape($value)
         }
 
         function categoryForRow(row) {
-            var category = String(row.CATEGORY || '').trim().toUpperCase();
+            var category = String(row.FT || '').trim().toUpperCase();
             if (['BODY', 'RIB', 'NECK'].indexOf(category) !== -1) return category;
             if (Number(row.BODY_QTY) > 0) return 'BODY';
             if (Number(row.RIB_QTY) > 0) return 'RIB';
@@ -457,18 +488,21 @@ function dyeingReportEscape($value)
                 return String(row.BCARD || '').trim() === String(batch).trim();
             });
             var rowsPerPage = 34;
-            var recordsPerPage = rowsPerPage * 4;
+            var recordsPerPage = rowsPerPage;
             var pageCount = Math.max(1, Math.ceil(batchDeliveries.length / recordsPerPage));
             var bodyMarkup = '';
             var finishBodyTotal = 0;
             var finishRibTotal = 0;
+            var finishNeckTotal = 0;
 
             batchDeliveries.forEach(function(row) {
-                var quantity = Number(row.QTY);
-                var category = String(row.CATEGORY || '').trim().toUpperCase();
+                var category = String(row.FT || '').trim().toUpperCase();
+                var quantityField = {BODY: 'BODY_QTY', RIB: 'RIB_QTY', NECK: 'NECK_QTY'}[category];
+                var quantity = quantityField ? Number(row[quantityField]) : NaN;
                 if (!Number.isFinite(quantity)) return;
                 if (category === 'BODY') finishBodyTotal += quantity;
                 if (category === 'RIB') finishRibTotal += quantity;
+                if (category === 'NECK') finishNeckTotal += quantity;
             });
 
             for (var pageIndex = 0; pageIndex < pageCount; pageIndex++) {
@@ -478,17 +512,13 @@ function dyeingReportEscape($value)
                 );
                 var tableRows = '';
                 for (var rowIndex = 0; rowIndex < rowsPerPage; rowIndex++) {
-                    var remarks = [];
-                    var cells = '';
-                    for (var pairIndex = 0; pairIndex < 4; pairIndex++) {
-                        var delivery = pageRows[pairIndex * rowsPerPage + rowIndex];
-                        var remark = String(delivery && delivery.DELIVERY_REMARKS || '').trim();
-                        if (remark && remarks.indexOf(remark) === -1) remarks.push(remark);
-                        cells += '<td>' + (delivery ? escapeHtml(delivery.ROLL) : '') + '</td>' +
-                            '<td>' + (delivery ? escapeHtml(formatQty(delivery.QTY)) : '') + '</td>';
-                    }
-                    tableRows += '<tr>' + cells + '<td>' +
-                        escapeHtml(remarks.join(' / ')) + '</td></tr>';
+                    var delivery = pageRows[rowIndex];
+                    tableRows += '<tr><td>' + (delivery ? escapeHtml(delivery.ROLL) : '') + '</td>' +
+                        '<td>' + (delivery ? escapeHtml(delivery.FT) : '') + '</td>' +
+                        '<td>' + (delivery ? escapeHtml(formatQty(delivery.BODY_QTY)) : '') + '</td>' +
+                        '<td>' + (delivery ? escapeHtml(formatQty(delivery.RIB_QTY)) : '') + '</td>' +
+                        '<td>' + (delivery ? escapeHtml(formatQty(delivery.NECK_QTY)) : '') + '</td>' +
+                        '<td>' + (delivery ? escapeHtml(delivery.DELIVERY_REMARKS) : '') + '</td></tr>';
                 }
 
                 var metricsFooter = '<table class="delivery-print-footer"><colgroup>' +
@@ -502,20 +532,23 @@ function dyeingReportEscape($value)
                     '<col span="10" style="width:10%"></colgroup><tbody>' +
                     '<tr><td colspan="4">Total Grey Weight (Body) Kg</td><td colspan="2"></td>' +
                     '<td rowspan="2">Process Lose%</td><td colspan="2" rowspan="2"></td>' +
-                    '<td class="delivery-sign" rowspan="4">Sign</td></tr>' +
+                    '<td class="delivery-sign" rowspan="6">Sign</td></tr>' +
                     '<tr><td colspan="4">Total Finish Weight (Body) Kg</td><td colspan="2" class="delivery-footer-value">' +
                     escapeHtml(formatQty(finishBodyTotal)) + '</td></tr>' +
                     '<tr><td colspan="4">Total Grey Weight (RIB) Kg</td><td colspan="2"></td>' +
                     '<td rowspan="2">Process Lose%</td><td colspan="2" rowspan="2"></td></tr>' +
                     '<tr><td colspan="4">Total Finish Weight (RIB) Kg</td><td colspan="2" class="delivery-footer-value">' +
-                    escapeHtml(formatQty(finishRibTotal)) + '</td></tr></tbody></table>';
+                    escapeHtml(formatQty(finishRibTotal)) + '</td></tr>' +
+                    '<tr><td colspan="4">Total Grey Weight (Neck) Kg</td><td colspan="2"></td>' +
+                    '<td rowspan="2">Process Lose%</td><td colspan="2" rowspan="2"></td></tr>' +
+                    '<tr><td colspan="4">Total Finish Weight (Neck) Kg</td><td colspan="2" class="delivery-footer-value">' +
+                    escapeHtml(formatQty(finishNeckTotal)) + '</td></tr></tbody></table>';
 
                 bodyMarkup += '<article class="print-page delivery-print-page">' +
                     '<table class="delivery-measure-table"><colgroup>' +
-                    '<col span="9" style="width:11.111%"></colgroup><thead>' +
-                    '<tr><th>Roll</th><th>Qty (KG)</th><th>Roll</th><th>Qty (KG)</th>' +
-                    '<th>Roll</th><th>Qty (KG)</th><th>Roll</th><th>Qty (KG)</th>' +
-                    '<th>Remarks</th></tr>' +
+                    '<col span="6" style="width:16.667%"></colgroup><thead>' +
+                    '<tr><th>Roll</th><th>F/T</th><th>Body Qty (KG)</th><th>Rib Qty (KG)</th>' +
+                    '<th>Neck Qty (KG)</th><th>Remarks</th></tr>' +
                     '</thead><tbody>' + tableRows + '</tbody></table>' +
                     (pageIndex === pageCount - 1 ? metricsFooter : '') +
                     '</article>';
@@ -528,7 +561,9 @@ function dyeingReportEscape($value)
 
             var first = rows[0];
             var totalQty = rows.reduce(function(total, row) {
-                var qty = Number(row.BATCH_QTY);
+                var category = categoryForRow(row);
+                var quantityField = {BODY: 'BODY_QTY', RIB: 'RIB_QTY', NECK: 'NECK_QTY'}[category];
+                var qty = quantityField ? Number(row[quantityField]) : NaN;
                 return total + (Number.isFinite(qty) ? qty : 0);
             }, 0);
             var categoryLabels = {BODY: 'Body', RIB: 'RIB', NECK: 'Neck'};
@@ -553,7 +588,8 @@ function dyeingReportEscape($value)
                     };
                 }
                 var group = fabricationGroups[fabricationKey];
-                var qty = Number(row.BATCH_QTY);
+                var quantityField = {BODY: 'BODY_QTY', RIB: 'RIB_QTY', NECK: 'NECK_QTY'}[category];
+                var qty = quantityField ? Number(row[quantityField]) : NaN;
                 if (categoryLabels[category]) {
                     group.categories[category].qty += Number.isFinite(qty) ? qty : 0;
                 }
@@ -671,7 +707,7 @@ function dyeingReportEscape($value)
                 '<tr><td class="print-section-title" rowspan="2">Batch</td><td>' +
                 '<table class="print-batch-top"><colgroup><col><col></colgroup><tr><td>' +
                 '<table class="print-batch-inner print-fabric-table"><thead><tr><th>F/T</th><th>Fabrication</th>' +
-                '<th>M/C DIA X Gauge</th><th>F/DIA</th><th>GSM</th><th>Qty (kg)</th><th>Roll</th>' +
+                '<th>M/C DIA X Gauge</th><th>F/DIA</th><th>GSM</th><th>F/T Qty (kg)</th><th>Roll</th>' +
                 '<th>Remark</th></tr></thead><tbody>' + fabricRows +
                 '<tr><td colspan="5" class="print-grand-total">Total Wt (kg) / Total Roll</td><td>' +
                 formatQty(totalQty) + '</td><td></td><td></td></tr></tbody></table></td>' +
@@ -777,7 +813,8 @@ function dyeingReportEscape($value)
         function renderReport(rows) {
             var body = document.getElementById('reportBody');
             body.replaceChildren();
-            document.getElementById('recordCount').textContent = rows.length + ' fabric line(s)';
+            document.getElementById('recordCount').textContent = rows.length +
+                (isDeliveryReport ? ' roll(s)' : ' fabric line(s)');
             if (!rows.length) {
                 var empty = body.insertRow();
                 empty.className = 'empty-row';
@@ -825,7 +862,7 @@ function dyeingReportEscape($value)
                             }
                             return;
                         }
-                        var value = column[0] === 'CATEGORY'
+                        var value = column[0] === 'FT'
                             ? categoryLabel(row)
                             : row[column[0]];
                         cell.textContent = quantityFields.indexOf(column[0]) >= 0

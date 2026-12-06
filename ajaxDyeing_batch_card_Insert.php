@@ -70,7 +70,7 @@ if (!isset($columns['DYMCNO']) && isset($columns['MCNO'])) {
     }
 }
 
-foreach (['CATEGORY' => 'VARCHAR(100) DEFAULT NULL', 'YBRAND' => 'VARCHAR(100) DEFAULT NULL'] as $name => $definition) {
+foreach (['FT' => 'VARCHAR(100) DEFAULT NULL', 'YBRAND' => 'VARCHAR(100) DEFAULT NULL'] as $name => $definition) {
     if (isset($columns[$name])) {
         continue;
     }
@@ -109,7 +109,7 @@ foreach ($processFields as $processField) {
 $insertSql = "INSERT INTO `dyeing_batch_card`
     (BUDAT, BCARD, PO_NUMBER, KQTY, AQTY, RQTY, BODY_QTY, RIB_QTY, NECK_QTY,
      SONO, SHIFT, BUYER, STYLE, COLOR, DYMCNO, MCDIA, CUSTOMER, O_T, SL, FTYPE, FGSM, FDIA,
-     FEEDER_PLAN, LOT_NO, YTYPE, YCOUNT, YBRAND, CATEGORY, TPOINT, SILICON, NONSILICON,
+     FEEDER_PLAN, LOT_NO, YTYPE, YCOUNT, YBRAND, FT, TPOINT, SILICON, NONSILICON,
      NWASH, EWASH, ENZYME, NONENZYME, PEACH, BRUSH, AOP, SOFTENER, NONSOFTENER, OTHERS,
      SHEARING, SINGEING, HEAT_SET, DID, DNAME)
     VALUES (" . implode(',', array_fill(0, 46, '?')) . ')';
@@ -126,7 +126,7 @@ $allocatedByFabric = [];
 $usedCategories = [];
 try {
     foreach ($items as $item) {
-        $category = isset($item['CATEGORY']) ? strtoupper(trim((string)$item['CATEGORY'])) : '';
+        $category = isset($item['FT']) ? strtoupper(trim((string)$item['FT'])) : '';
         $fabricType = isset($item['FTYPE']) ? trim((string)$item['FTYPE']) : '';
         $fabricKey = strtoupper($fabricType);
         $categoryKey = $fabricKey . '|' . $category;
@@ -139,7 +139,7 @@ try {
         if (!in_array($category, ['BODY', 'RIB', 'NECK'], true) || $fabricType === '' ||
             $batchQty <= 0 || $sourceQty <= 0 || $batchQty - $remainingQty > 0.000001 ||
             isset($usedCategories[$categoryKey])) {
-            throw new RuntimeException('Invalid F/T, Fabric Type or Batch QTY in the selected fabric data.');
+            throw new RuntimeException('Invalid F/T, Fabric Type or F/T quantity in the selected fabric data.');
         }
 
         $vPO = $poNumber;
@@ -166,7 +166,7 @@ try {
         $vYtype = isset($item['YTYPE']) ? (string)$item['YTYPE'] : '';
         $vYcount = isset($item['YCOUNT']) ? (string)$item['YCOUNT'] : '';
         $vYbrand = isset($item['YBRAND']) ? (string)$item['YBRAND'] : '';
-        $vCategory = $category;
+        $vFt = $category;
         $vTpoint = isset($item['TPOINT']) ? (string)$item['TPOINT'] : '';
 
         $stmt->bind_param(
@@ -198,7 +198,7 @@ try {
             $vYtype,
             $vYcount,
             $vYbrand,
-            $vCategory,
+            $vFt,
             $vTpoint,
             $processValues['SILICON'],
             $processValues['NONSILICON'],

@@ -1,7 +1,7 @@
 <?php
 $reportConfig = [
     'title' => 'Dyeing Roll Verification Report',
-    'from' => 'dyeing_roll_verification t LEFT JOIN knitting_batch_delivery p ON p.BCARD = t.BCARD AND p.ROLL = t.ROLL',
+    'from' => 'dyeing_roll_verification t LEFT JOIN knitting_batch_delivery p ON p.BCARD = t.BCARD AND p.ROLL = t.ROLL AND p.BATCH_LINE_ID = t.BATCH_LINE_ID',
     'machine' => "COALESCE(t.MCNO, p.DYMCNO, '')",
     'operator' => "COALESCE(t.DOP, '')",
     'operator_id' => "COALESCE(t.DID, '')",
@@ -38,7 +38,7 @@ $reportWhere = 't.DCOUNT = (
 $reportThemeStart = $reportConfig['theme_start'];
 $reportThemeEnd = $reportConfig['theme_end'];
 $reportTimeColumns = isset($reportConfig['time_columns']) ? $reportConfig['time_columns'] : [];
-$reportColumnCount = 24 + count($reportTimeColumns);
+$reportColumnCount = 25 + count($reportTimeColumns);
 $processFields = dyeingProcessFieldNames();
 
 $processSelect = [];
@@ -72,9 +72,12 @@ $timeSelectSql = $timeSelect
 $sql = "SELECT
             t.BCARD,
             t.ROLL,
+            t.FT,
             t.PO_NUMBER,
             t.COLOR,
-            t.QTY,
+            t.BODY_QTY,
+            t.RIB_QTY,
+            t.NECK_QTY,
             t.DCOUNT,
             {$reportMachine} AS MCNO,
             t.SONO,
@@ -230,9 +233,12 @@ function dyeingReportEscape($value)
             ['ACTION', 'ACTION'],
             ['BCARD', 'Batch'],
             ['ROLL', 'Roll'],
+            ['FT', 'F/T'],
             ['PO_NUMBER', 'PO Number'],
             ['COLOR', 'Color'],
-            ['QTY', 'QTY'],
+            ['BODY_QTY', 'Body Qty'],
+            ['RIB_QTY', 'Rib Qty'],
+            ['NECK_QTY', 'Neck Qty'],
             ['MCNO', 'MCNO'],
             ['SONO', 'SONO'],
             ['BUYER', 'Buyer'],

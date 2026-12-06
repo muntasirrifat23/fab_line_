@@ -186,40 +186,47 @@ if ($action === 'save_verified_rolls') {
     requirePassedBatchVerification($db, $card, $dcount);
 
     $sourceStmt = $db->prepare(
-        'SELECT BCARD, ROLL, DCOUNT, PO_NUMBER, QTY, SONO, BUYER, STYLE, COLOR, DYMCNO, MCDIA,
-                CUSTOMER, O_T, SL, FTYPE, FGSM, FDIA, FEEDER_PLAN, LOT_NO, YTYPE,
-                YCOUNT, YBRAND, CATEGORY, ' . implode(', ', dyeingProcessFieldNames()) . ', DOP, DID
+        'SELECT COUNT(*) AS ROW_COUNT
          FROM dyeing_batch_verification
-         WHERE BCARD = ? AND TRIM(ROLL) = ? AND DCOUNT = ?
-         LIMIT 1'
+         WHERE BCARD = ? AND TRIM(ROLL) = ? AND DCOUNT = ?'
     );
     if (!$sourceStmt) {
         respond(['success' => false, 'message' => 'Could not prepare verified roll lookup: ' . $db->error], 500);
     }
-    $existingStmt = $db->prepare(
-        'SELECT DRVTID FROM dyeing_roll_verification
-         WHERE BCARD = ? AND ROLL = ? AND DCOUNT = ? LIMIT 1'
-    );
-    if (!$existingStmt) {
-        $sourceStmt->close();
-        respond(['success' => false, 'message' => 'Could not prepare saved roll check: ' . $db->error], 500);
-    }
     $insertStmt = $db->prepare(
         'INSERT INTO dyeing_roll_verification
-         (BUDAT, BCARD, ROLL, DCOUNT, PO_NUMBER, QTY, SONO, BUYER, STYLE, COLOR, MCNO,
+         (BUDAT, BCARD, ROLL, DCOUNT, BATCH_LINE_ID, PO_NUMBER, QTY, BODY_QTY, RIB_QTY, NECK_QTY,
+          SONO, BUYER, STYLE, COLOR, MCNO,
           MCDIA, CUSTOMER, O_T, SL, FTYPE, FGSM, FDIA, FEEDER_PLAN, LOT_NO, YTYPE,
-          YCOUNT, YBRAND, CATEGORY, ' . implode(', ', dyeingProcessFieldNames()) . ', DOP, DID)
-         VALUES (' . implode(', ', array_fill(0, 41, '?')) . ')'
+          YCOUNT, YBRAND, CATEGORY, FT, ' . implode(', ', dyeingProcessFieldNames()) . ', DOP, DID)
+         SELECT ?, verified.BCARD, verified.ROLL, verified.DCOUNT, verified.BATCH_LINE_ID,
+                verified.PO_NUMBER, ' . dyeingProcessQuantitySql('verified') . ', verified.BODY_QTY, verified.RIB_QTY,
+                verified.NECK_QTY, verified.SONO, verified.BUYER, verified.STYLE, verified.COLOR,
+                verified.DYMCNO, verified.MCDIA, verified.CUSTOMER, verified.O_T, verified.SL,
+                verified.FTYPE, verified.FGSM, verified.FDIA, verified.FEEDER_PLAN, verified.LOT_NO,
+                verified.YTYPE, verified.YCOUNT, verified.YBRAND, verified.CATEGORY, verified.FT,
+                ' . implode(', ', array_map(function ($field) {
+                    return 'verified.`' . $field . '`';
+                }, dyeingProcessFieldNames())) . ', verified.DOP, verified.DID
+         FROM dyeing_batch_verification verified
+         WHERE verified.BCARD = ? AND TRIM(verified.ROLL) = ? AND verified.DCOUNT = ?
+           AND NOT EXISTS (
+               SELECT 1
+               FROM dyeing_roll_verification saved
+               WHERE saved.BCARD = verified.BCARD
+                 AND saved.ROLL = verified.ROLL
+                 AND saved.DCOUNT = verified.DCOUNT
+                 AND saved.BATCH_LINE_ID <=> verified.BATCH_LINE_ID
+           )
+         ORDER BY verified.BATCH_LINE_ID ASC'
     );
     if (!$insertStmt) {
         $sourceStmt->close();
-        $existingStmt->close();
         respond(['success' => false, 'message' => 'Could not prepare verified roll save: ' . $db->error], 500);
     }
 
     if (!$db->begin_transaction()) {
         $sourceStmt->close();
-        $existingStmt->close();
         $insertStmt->close();
         respond(['success' => false, 'message' => 'Could not start save transaction: ' . $db->error], 500);
     }
@@ -240,80 +247,23 @@ if ($action === 'save_verified_rolls') {
         if ($sourceResult) {
             $sourceResult->free();
         }
-        if (!$source) {
+        if (!$source || (int)$source['ROW_COUNT'] < 1) {
             $saveError = 'Roll ' . $roll . ' is not part of Batch ' . $card . '.';
             break;
         }
 
-        $existingStmt->bind_param('ssi', $card, $roll, $dcount);
-        if (!$existingStmt->execute()) {
-            $saveError = 'Could not check whether roll ' . $roll . ' was already saved: ' . $existingStmt->error;
-            break;
-        }
-        $existingResult = $existingStmt->get_result();
-        $alreadySaved = $existingResult && $existingResult->num_rows > 0;
-        if ($existingResult) {
-            $existingResult->free();
-        }
-        if ($alreadySaved) {
-            $alreadySavedRolls[] = $roll;
-            continue;
-        }
-
-        $value = function ($column) use ($source) {
-            return array_key_exists($column, $source) ? $source[$column] : null;
-        };
-        $sourceCard = $value('BCARD');
-        $sourceRoll = $value('ROLL');
-        $sourceDcount = (int) $value('DCOUNT');
-        $poNumber = $value('PO_NUMBER');
-        $qty = $value('QTY');
-        $sono = $value('SONO');
-        $buyer = $value('BUYER');
-        $style = $value('STYLE');
-        $color = $value('COLOR');
-        $mcno = $value('DYMCNO');
-        $mcDia = $value('MCDIA');
-        $customer = $value('CUSTOMER');
-        $openTube = $value('O_T');
-        $sl = $value('SL');
-        $fabricType = $value('FTYPE');
-        $finishGsm = $value('FGSM');
-        $finishDia = $value('FDIA');
-        $feederPlan = $value('FEEDER_PLAN');
-        $lotNo = $value('LOT_NO');
-        $yarnType = $value('YTYPE');
-        $yarnCount = $value('YCOUNT');
-        $yarnBrand = $value('YBRAND');
-        $category = $value('CATEGORY');
-        $processValues = [];
-        foreach (dyeingProcessFieldNames() as $processField) {
-            $processValues[$processField] = $value($processField);
-        }
-        $dop = $value('DOP');
-        $did = $value('DID');
-        $insertStmt->bind_param(
-            'sssissssssssssssssssssssss' . str_repeat('s', count($processValues)),
-            $budat, $sourceCard, $sourceRoll, $sourceDcount, $poNumber, $qty, $sono, $buyer,
-            $style, $color, $mcno, $mcDia, $customer, $openTube, $sl, $fabricType,
-            $finishGsm, $finishDia, $feederPlan, $lotNo, $yarnType, $yarnCount,
-            $yarnBrand, $category,
-            $processValues['SILICON'], $processValues['NONSILICON'], $processValues['NWASH'],
-            $processValues['EWASH'], $processValues['ENZYME'], $processValues['NONENZYME'],
-            $processValues['PEACH'], $processValues['BRUSH'], $processValues['AOP'],
-            $processValues['SOFTENER'], $processValues['NONSOFTENER'], $processValues['OTHERS'],
-            $processValues['SHEARING'], $processValues['SINGEING'], $processValues['HEAT_SET'],
-            $dop, $did
-        );
-        if (!$insertStmt->execute()) {
+        if (!$insertStmt->bind_param('sssi', $budat, $card, $roll, $dcount) || !$insertStmt->execute()) {
             $saveError = 'Could not save roll ' . $roll . ': ' . $insertStmt->error;
             break;
         }
-        $insertedRolls[] = $roll;
+        if ($insertStmt->affected_rows > 0) {
+            $insertedRolls[] = $roll;
+        } else {
+            $alreadySavedRolls[] = $roll;
+        }
     }
 
     $sourceStmt->close();
-    $existingStmt->close();
     $insertStmt->close();
     if ($saveError !== '') {
         $db->rollback();
@@ -427,8 +377,8 @@ if ($action === 'load_batch_by_card') {
 requirePassedBatchVerification($db, $card, $dcount);
 
 $rowsStmt = $db->prepare(
-    'SELECT DBVTID, BCARD, ROLL, DCOUNT, PO_NUMBER, COLOR, QTY, DYMCNO, SONO, BUYER, STYLE,
-            MCDIA, CUSTOMER, O_T, SL, FTYPE, FGSM, FDIA, YTYPE, YCOUNT, YBRAND,
+    'SELECT DBVTID, BCARD, ROLL, DCOUNT, PO_NUMBER, COLOR, BODY_QTY, RIB_QTY, NECK_QTY, DYMCNO, SONO, BUYER, STYLE,
+            BATCH_LINE_ID, FT, MCDIA, CUSTOMER, O_T, SL, FTYPE, FGSM, FDIA, YTYPE, YCOUNT, YBRAND,
             SILICON, NONSILICON, NWASH, EWASH, ENZYME, NONENZYME, PEACH, BRUSH,
             AOP, SOFTENER, NONSOFTENER, OTHERS, SHEARING, SINGEING, HEAT_SET, DOP, DID
      FROM dyeing_batch_verification
@@ -454,10 +404,6 @@ while ($row = $result->fetch_assoc()) {
         $rowsStmt->close();
         respond(['success' => false, 'message' => 'Batch ' . $card . ' contains a blank roll number.'], 500);
     }
-    if (isset($seenRolls[$rowRoll])) {
-        $rowsStmt->close();
-        respond(['success' => false, 'message' => 'Batch ' . $card . ' contains duplicate roll ' . $rowRoll . '.'], 500);
-    }
     $seenRolls[$rowRoll] = true;
     $row['ROLL'] = $rowRoll;
     $rows[] = $row;
@@ -472,6 +418,6 @@ respond([
     'success' => true,
     'card_no' => $card,
     'dcount' => (int) ($rows[0]['DCOUNT'] ?? 1),
-    'roll_count' => count($rows),
+    'roll_count' => count($seenRolls),
     'rows' => $rows
 ]);

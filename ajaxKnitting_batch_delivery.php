@@ -98,6 +98,7 @@ try {
             YCOUNT VARCHAR(100) DEFAULT NULL,
             YBRAND VARCHAR(100) DEFAULT NULL,
             CATEGORY VARCHAR(100) DEFAULT NULL,
+            FT VARCHAR(100) DEFAULT NULL,
             GATE_PASS_NO VARCHAR(100) DEFAULT NULL,
             VEHICLE_NO VARCHAR(100) DEFAULT NULL,
             DOP VARCHAR(100) DEFAULT NULL,
@@ -149,10 +150,11 @@ try {
     ensureDeliveryColumnAfter($db, $deliveryColumns, 'VEHICLE_NO', 'VARCHAR(100) DEFAULT NULL', 'GATE_PASS_NO');
 
     $requiredDeliveryColumns = [
-        'DBDTID', 'BUDAT', 'KCHALLAN', 'TO_NAME', 'BCARD', 'ROLL', 'BATCH_LINE_ID', 'PO_NUMBER', 'QTY', 'SONO',
+        'DBDTID', 'BUDAT', 'KCHALLAN', 'TO_NAME', 'BCARD', 'ROLL', 'BATCH_LINE_ID', 'PO_NUMBER', 'QTY',
+        'BODY_QTY', 'RIB_QTY', 'NECK_QTY', 'SONO',
         'BUYER', 'STYLE', 'COLOR', 'DYMCNO', 'MCDIA', 'CUSTOMER', 'O_T', 'SL',
         'FTYPE', 'FGSM', 'FDIA', 'FEEDER_PLAN', 'LOT_NO', 'YTYPE', 'YCOUNT',
-        'YBRAND', 'CATEGORY', 'GATE_PASS_NO', 'VEHICLE_NO', 'DOP', 'DID'
+        'YBRAND', 'CATEGORY', 'FT', 'GATE_PASS_NO', 'VEHICLE_NO', 'DOP', 'DID'
     ];
     $missingDeliveryColumns = array_diff($requiredDeliveryColumns, $deliveryColumns);
     if ($missingDeliveryColumns) {
@@ -259,14 +261,17 @@ try {
 
 function fetchDeliveryBatchRows($db, $cardNo)
 {
-    $sql = "SELECT MIN(dbc.DBCTID) AS BATCH_LINE_ID,
+    $targetQuantitySql = dyeingProcessQuantitySql('dbc');
+    $deliveredQuantitySql = dyeingProcessQuantitySql('delivery');
+    $sql = "SELECT dbc.DBCTID AS BATCH_LINE_ID,
                    MAX(TRIM(dbc.PO_NUMBER)) AS PO_NUMBER,
                    MAX(TRIM(dbc.COLOR)) AS COLOR,
                    MAX(TRIM(dbc.FTYPE)) AS FTYPE,
-                   SUM(CAST(dbc.RQTY AS DECIMAL(12,3))) AS TARGET_QTY,
+                   MAX(TRIM(dbc.FT)) AS FT,
+                   MAX(CAST(" . $targetQuantitySql . " AS DECIMAL(12,3))) AS TARGET_QTY,
                    COALESCE(MAX(delivered.DELIVERED_QTY), 0) AS FULFILLED_QTY,
                    GREATEST(
-                       SUM(CAST(dbc.RQTY AS DECIMAL(12,3))) -
+                       MAX(CAST(" . $targetQuantitySql . " AS DECIMAL(12,3))) -
                        COALESCE(MAX(delivered.DELIVERED_QTY), 0),
                        0
                    ) AS REMAINING_QTY,
@@ -277,7 +282,7 @@ function fetchDeliveryBatchRows($db, $cardNo)
                    MAX(dbc.FGSM) AS FGSM, MAX(dbc.FDIA) AS FDIA,
                    MAX(dbc.FEEDER_PLAN) AS FEEDER_PLAN, MAX(dbc.LOT_NO) AS LOT_NO,
                    MAX(dbc.YTYPE) AS YTYPE, MAX(dbc.YCOUNT) AS YCOUNT,
-                   MAX(dbc.YBRAND) AS YBRAND, MAX(dbc.CATEGORY) AS CATEGORY,
+                   MAX(dbc.YBRAND) AS YBRAND,
                    MAX(dbc.SILICON) AS SILICON, MAX(dbc.NONSILICON) AS NONSILICON,
                    MAX(dbc.NWASH) AS NWASH, MAX(dbc.EWASH) AS EWASH,
                    MAX(dbc.ENZYME) AS ENZYME, MAX(dbc.NONENZYME) AS NONENZYME,
@@ -286,22 +291,16 @@ function fetchDeliveryBatchRows($db, $cardNo)
                    MAX(dbc.NONSOFTENER) AS NONSOFTENER, MAX(dbc.OTHERS) AS OTHERS
             FROM dyeing_batch_card dbc
             LEFT JOIN (
-                SELECT UPPER(TRIM(BCARD)) AS BCARD_KEY, UPPER(TRIM(PO_NUMBER)) AS PO_KEY,
-                       UPPER(TRIM(COLOR)) AS COLOR_KEY, UPPER(TRIM(FTYPE)) AS FTYPE_KEY,
-                       SUM(CAST(NULLIF(TRIM(QTY), '') AS DECIMAL(12,3))) AS DELIVERED_QTY
-                FROM knitting_batch_delivery
-                WHERE TRIM(BCARD) = ?
-                GROUP BY UPPER(TRIM(BCARD)), UPPER(TRIM(PO_NUMBER)),
-                         UPPER(TRIM(COLOR)), UPPER(TRIM(FTYPE))
+                SELECT BATCH_LINE_ID,
+                       SUM(CAST(" . $deliveredQuantitySql . " AS DECIMAL(12,3))) AS DELIVERED_QTY
+                FROM knitting_batch_delivery AS delivery
+                WHERE TRIM(delivery.BCARD) = ?
+                GROUP BY BATCH_LINE_ID
             ) delivered
-                ON delivered.BCARD_KEY = UPPER(TRIM(dbc.BCARD))
-               AND delivered.PO_KEY = UPPER(TRIM(dbc.PO_NUMBER))
-               AND delivered.COLOR_KEY = UPPER(TRIM(dbc.COLOR))
-               AND delivered.FTYPE_KEY = UPPER(TRIM(dbc.FTYPE))
+                ON delivered.BATCH_LINE_ID = dbc.DBCTID
             WHERE TRIM(dbc.BCARD) = ?
-            GROUP BY UPPER(TRIM(dbc.PO_NUMBER)), UPPER(TRIM(dbc.COLOR)),
-                     UPPER(TRIM(dbc.FTYPE))
-            ORDER BY PO_NUMBER, FTYPE, COLOR";
+            GROUP BY dbc.DBCTID
+            ORDER BY PO_NUMBER, FTYPE, COLOR, BATCH_LINE_ID";
 
     $stmt = $db->prepare($sql);
     if (!$stmt) {
@@ -329,7 +328,12 @@ function fetchDeliveryBatchRows($db, $cardNo)
         $row['TARGET_QTY'] = round((float)$row['TARGET_QTY'], 3);
         $row['FULFILLED_QTY'] = round((float)$row['FULFILLED_QTY'], 3);
         $row['REMAINING_QTY'] = round((float)$row['REMAINING_QTY'], 3);
-        $row['GROUP_ID'] = deliveryGroupId($row['PO_NUMBER'], $row['FTYPE'], $row['COLOR']);
+        $row['GROUP_ID'] = deliveryGroupId(
+            $row['PO_NUMBER'],
+            $row['FTYPE'],
+            $row['COLOR'],
+            $row['BATCH_LINE_ID']
+        );
         $totalQty += $row['TARGET_QTY'];
         $totalFulfilledQty += $row['FULFILLED_QTY'];
         $totalRemainingQty += $row['REMAINING_QTY'];
@@ -346,22 +350,56 @@ function fetchDeliveryBatchRows($db, $cardNo)
     ];
 }
 
-function deliveryGroupId($poNumber, $fabricType, $color)
+function deliveryGroupId($poNumber, $fabricType, $color, $batchLineId)
 {
     $parts = array_map(function ($value) {
         return strtoupper(trim((string)$value));
-    }, [$poNumber, $fabricType, $color]);
+    }, [$poNumber, $fabricType, $color, $batchLineId]);
     return hash('sha256', implode("\0", $parts));
 }
 
-function findDeliveryGroup($groups, $poNumber, $fabricType, $color)
+function findDeliveryGroups($groups, $poNumber, $fabricType, $color)
 {
-    $groupId = deliveryGroupId($poNumber, $fabricType, $color);
+    $matches = [];
     foreach ($groups as $group) {
-        if ($group['GROUP_ID'] === $groupId) {
-            return $group;
+        if (strcasecmp(trim((string)$group['PO_NUMBER']), trim((string)$poNumber)) === 0 &&
+            strcasecmp(trim((string)$group['FTYPE']), trim((string)$fabricType)) === 0 &&
+            strcasecmp(trim((string)$group['COLOR']), trim((string)$color)) === 0) {
+            $matches[] = $group;
         }
     }
+    return $matches;
+}
+
+function allocateDeliveryRoll($groups, $poNumber, $fabricType, $color, $rollQty, &$pendingQtyByGroup)
+{
+    $remainingQty = round((float)$rollQty, 3);
+    $allocations = [];
+    $updatedPendingQtyByGroup = $pendingQtyByGroup;
+
+    foreach (findDeliveryGroups($groups, $poNumber, $fabricType, $color) as $group) {
+        $groupId = (string)$group['GROUP_ID'];
+        $pendingQty = isset($updatedPendingQtyByGroup[$groupId])
+            ? (float)$updatedPendingQtyByGroup[$groupId]
+            : 0;
+        $availableQty = max(0, round((float)$group['REMAINING_QTY'] - $pendingQty, 3));
+        if ($availableQty <= 0.0005) {
+            continue;
+        }
+
+        $allocatedQty = min($remainingQty, $availableQty);
+        $allocations[] = [
+            'group' => $group,
+            'qty' => round($allocatedQty, 3)
+        ];
+        $updatedPendingQtyByGroup[$groupId] = round($pendingQty + $allocatedQty, 3);
+        $remainingQty = round($remainingQty - $allocatedQty, 3);
+        if ($remainingQty <= 0.0005) {
+            $pendingQtyByGroup = $updatedPendingQtyByGroup;
+            return $allocations;
+        }
+    }
+
     return null;
 }
 
@@ -552,17 +590,19 @@ try {
             if (!$candidateBatch['groups']) {
                 continue;
             }
-            $group = findDeliveryGroup(
+            $matchingGroups = findDeliveryGroups(
                 $candidateBatch['groups'],
                 $knittingRoll['PO_NUMBER'],
                 $knittingRoll['FTYPE'],
                 $knittingRoll['COLOR']
             );
-            if (!$group) {
+            if (!$matchingGroups) {
                 continue;
             }
 
-            $remainingQty = (float)$group['REMAINING_QTY'];
+            $remainingQty = array_sum(array_map(function ($group) {
+                return (float)$group['REMAINING_QTY'];
+            }, $matchingGroups));
             $overQty = $rollQty - $remainingQty;
             if ($overQty > 0.0005) {
                 $overQuantityCandidates[] = [
@@ -573,15 +613,13 @@ try {
                 continue;
             }
 
-            $rollRow = array_merge($group, $knittingRoll);
-            $rollRow['GROUP_ID'] = $group['GROUP_ID'];
-            $rollRow['BATCH_LINE_ID'] = $group['BATCH_LINE_ID'];
+            $rollRow = array_merge($matchingGroups[0], $knittingRoll);
             $rollRow['QTY'] = formatDeliveryQuantity($rollQty);
             $rollRow['card_no'] = $candidateCardNo;
             $candidates[] = [
                 'card_no' => $candidateCardNo,
                 'roll' => $rollRow,
-                'group_id' => $group['GROUP_ID']
+                'group_ids' => array_column($matchingGroups, 'GROUP_ID')
             ];
         }
 
@@ -594,7 +632,7 @@ try {
                 'success' => false,
                 'message' => 'OVER QUANTITY: Roll ' . $roll . ' has ' . formatDeliveryQuantity($rollQty) .
                     ' KG, exceeding the remaining ' . formatDeliveryQuantity($overQuantity['remaining_qty']) .
-                    ' KG in Batch Card ' . $overQuantity['card_no'] . ' by ' .
+                    ' KG across its F/T lines in Batch Card ' . $overQuantity['card_no'] . ' by ' .
                     formatDeliveryQuantity($overQuantity['over_qty']) .
                     ' KG for this PO / Fabrics Type / Color. The roll was not added.'
             ], 409);
@@ -611,7 +649,7 @@ try {
             'success' => true,
             'card_no' => $candidates[0]['card_no'],
             'roll' => $candidates[0]['roll'],
-            'group_id' => $candidates[0]['group_id'],
+            'group_ids' => $candidates[0]['group_ids'],
             'candidates' => $candidates
         ]);
     }
@@ -756,13 +794,13 @@ try {
                 }
 
                 $knittingRoll = fetchKnittingRoll($db, $roll, true);
-                $group = findDeliveryGroup(
+                $matchingGroups = findDeliveryGroups(
                     $batch['groups'],
                     $knittingRoll['PO_NUMBER'],
                     $knittingRoll['FTYPE'],
                     $knittingRoll['COLOR']
                 );
-                if (!$group) {
+                if (!$matchingGroups) {
                     $existingDelivery->close();
                     throw new DeliveryRequestException(
                         'Roll ' . $roll . ' does not match Batch Card ' . $cardNo .
@@ -771,21 +809,42 @@ try {
                     );
                 }
                 $rollQty = (float)formatDeliveryQuantity($knittingRoll['QTY']);
-                $groupId = $group['GROUP_ID'];
-                $pendingQtyByGroup[$groupId] = ($pendingQtyByGroup[$groupId] ?? 0) + $rollQty;
-                if ($pendingQtyByGroup[$groupId] - (float)$group['REMAINING_QTY'] > 0.0005) {
+                $allocations = allocateDeliveryRoll(
+                    $batch['groups'],
+                    $knittingRoll['PO_NUMBER'],
+                    $knittingRoll['FTYPE'],
+                    $knittingRoll['COLOR'],
+                    $rollQty,
+                    $pendingQtyByGroup
+                );
+                if ($allocations === null) {
                     $existingDelivery->close();
+                    $availableQty = 0;
+                    foreach ($matchingGroups as $matchingGroup) {
+                        $matchingGroupId = (string)$matchingGroup['GROUP_ID'];
+                        $availableQty += max(
+                            0,
+                            (float)$matchingGroup['REMAINING_QTY'] -
+                                (float)($pendingQtyByGroup[$matchingGroupId] ?? 0)
+                        );
+                    }
                     throw new DeliveryRequestException(
-                        'Roll ' . $roll . ' exceeds the remaining quantity for its PO / Fabrics Type / Color.',
+                        'Roll ' . $roll . ' has ' . formatDeliveryQuantity($rollQty) .
+                            ' KG, exceeding the remaining ' . formatDeliveryQuantity($availableQty) .
+                            ' KG across its F/T lines for this PO / Fabrics Type / Color.',
                         409
                     );
                 }
 
-                $row = array_merge($group, $knittingRoll);
-                $row['GROUP_ID'] = $groupId;
-                $row['BATCH_LINE_ID'] = $group['BATCH_LINE_ID'];
-                $row['QTY'] = formatDeliveryQuantity($rollQty);
-                $rowsByRoll[$roll] = $row;
+                $rowsByRoll[$roll] = [];
+                foreach ($allocations as $allocation) {
+                    $row = array_merge($allocation['group'], $knittingRoll);
+                    $row['GROUP_ID'] = $allocation['group']['GROUP_ID'];
+                    $row['BATCH_LINE_ID'] = $allocation['group']['BATCH_LINE_ID'];
+                    $row['FT'] = $allocation['group']['FT'];
+                    $row['QTY'] = formatDeliveryQuantity($allocation['qty']);
+                    $rowsByRoll[$roll][] = $row;
+                }
                 $batchQty += $rollQty;
             }
             $existingDelivery->close();
@@ -815,26 +874,32 @@ try {
         $deliveryDate = date('Y-m-d');
         $stmt = $db->prepare(
             "INSERT INTO knitting_batch_delivery
-             (BUDAT, KCHALLAN, TO_NAME, BCARD, BATCH_LINE_ID, ROLL, PO_NUMBER, QTY, SONO,
+             (BUDAT, KCHALLAN, TO_NAME, BCARD, BATCH_LINE_ID, ROLL, PO_NUMBER, QTY,
+              BODY_QTY, RIB_QTY, NECK_QTY, SONO,
               BUYER, STYLE, COLOR, DYMCNO, MCDIA, CUSTOMER, O_T, SL, FTYPE, FGSM, FDIA,
-              FEEDER_PLAN, LOT_NO, YTYPE, YCOUNT, YBRAND, CATEGORY, GATE_PASS_NO, VEHICLE_NO,
+              FEEDER_PLAN, LOT_NO, YTYPE, YCOUNT, YBRAND, CATEGORY, FT, GATE_PASS_NO, VEHICLE_NO,
               SILICON, NONSILICON, NWASH, EWASH, ENZYME, NONENZYME, PEACH, BRUSH, AOP,
               SOFTENER, NONSOFTENER, OTHERS, SHEARING, SINGEING, HEAT_SET,
               DELIVERY_REMARKS, DOP, DID)
-             VALUES (" . implode(', ', array_fill(0, 46, '?')) . ")"
+             VALUES (" . implode(', ', array_fill(0, 50, '?')) . ")"
         );
         if (!$stmt) {
             throw new RuntimeException('Database error: ' . $db->error);
         }
         foreach ($validatedBatches as $validatedBatch) {
             foreach ($validatedBatch['rolls'] as $roll) {
-                $row = $validatedBatch['rows_by_roll'][$roll];
-                $processValues = [];
-                foreach (dyeingProcessFieldNames() as $processField) {
-                    $processValues[$processField] = isset($row[$processField]) ? $row[$processField] : '';
-                }
-                $quantity = formatDeliveryQuantity($row['QTY']);
-                $deliveryValues = [
+                foreach ($validatedBatch['rows_by_roll'][$roll] as $row) {
+                    $processValues = [];
+                    foreach (dyeingProcessFieldNames() as $processField) {
+                        $processValues[$processField] = isset($row[$processField]) ? $row[$processField] : '';
+                    }
+                    $allocationQuantity = formatDeliveryQuantity($row['QTY']);
+                    $categoryQuantities = dyeingCategoryQuantityValues($row['FT'], $allocationQuantity);
+                    $quantity = formatDeliveryQuantity(dyeingProcessQuantity(array_merge(
+                        ['FT' => $row['FT']],
+                        $categoryQuantities
+                    )));
+                    $deliveryValues = [
                     $deliveryDate,
                     $kChallan,
                     $toName,
@@ -843,6 +908,9 @@ try {
                     $row['ROLL'],
                     $row['PO_NUMBER'],
                     $quantity,
+                    $categoryQuantities['BODY_QTY'],
+                    $categoryQuantities['RIB_QTY'],
+                    $categoryQuantities['NECK_QTY'],
                     $row['SONO'],
                     $row['BUYER'],
                     $row['STYLE'],
@@ -861,6 +929,7 @@ try {
                     $row['YCOUNT'],
                     $row['YBRAND'],
                     $row['CATEGORY'],
+                    $row['FT'],
                     $gatePassNo,
                     $vehicleNo,
                     $processValues['SILICON'],
@@ -881,20 +950,21 @@ try {
                     $validatedBatch['remarks'],
                     $dop,
                     $did
-                ];
-                $bindValues = [str_repeat('s', count($deliveryValues))];
-                foreach ($deliveryValues as &$deliveryValue) {
-                    $bindValues[] = &$deliveryValue;
-                }
-                $bound = call_user_func_array([$stmt, 'bind_param'], $bindValues);
-                unset($deliveryValue, $bindValues);
-                if (!$bound) {
-                    throw new RuntimeException('Could not bind delivery values: ' . $stmt->error);
-                }
-                if (!$stmt->execute()) {
-                    $error = $stmt->error;
-                    $stmt->close();
-                    throw new RuntimeException('Could not save delivery for roll ' . $roll . ': ' . $error);
+                    ];
+                    $bindValues = [str_repeat('s', count($deliveryValues))];
+                    foreach ($deliveryValues as &$deliveryValue) {
+                        $bindValues[] = &$deliveryValue;
+                    }
+                    $bound = call_user_func_array([$stmt, 'bind_param'], $bindValues);
+                    unset($deliveryValue, $bindValues);
+                    if (!$bound) {
+                        throw new RuntimeException('Could not bind delivery values: ' . $stmt->error);
+                    }
+                    if (!$stmt->execute()) {
+                        $error = $stmt->error;
+                        $stmt->close();
+                        throw new RuntimeException('Could not save delivery for roll ' . $roll . ': ' . $error);
+                    }
                 }
             }
         }

@@ -57,6 +57,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 try {
     ensureDyeingBatchLineSchema($db);
     ensureDyeingBatchLineIdColumn($db, 'dyeing_batch_verification');
+    ensureDyeingBatchLineIdColumn($db, 'dyeing_load');
     ensureDyeingBatchLineIdColumn($db, 'dyeing_unload');
     ensureDyeingProcessColumns($db, 'dyeing_batch_card');
     ensureDyeingProcessColumns($db, 'knitting_batch_delivery');
@@ -73,6 +74,7 @@ if (!is_array($input)) {
 }
 
 $action = isset($input['action']) && is_string($input['action']) ? $input['action'] : '';
+$deliveryQuantitySql = dyeingProcessQuantitySql('d');
 if ($action === 'update_decisions') {
     $password = isset($input['password']) && is_string($input['password']) ? $input['password'] : '';
     $batchId = isset($input['batch_id']) && is_scalar($input['batch_id'])
@@ -171,30 +173,32 @@ if ($action === 'update_decisions') {
         $previousCount = $dcount - 1;
         $insertMissingStmt = $db->prepare(
             "INSERT INTO dyeing_batch_verification (
-                BUDAT, BCARD, ROLL, DCOUNT, PO_NUMBER, QTY, SONO, BUYER, STYLE, COLOR, DYMCNO,
+                BUDAT, BCARD, BATCH_LINE_ID, ROLL, DCOUNT, PO_NUMBER, QTY, BODY_QTY, RIB_QTY, NECK_QTY,
+                SONO, BUYER, STYLE, COLOR, DYMCNO,
                 MCDIA, CUSTOMER, O_T, SL, FTYPE, FGSM, FDIA, FEEDER_PLAN, LOT_NO,
-                YTYPE, YCOUNT, YBRAND, CATEGORY, SINCHARGE, SUPERVISOR, BINCHARGE,
+                YTYPE, YCOUNT, YBRAND, CATEGORY, FT, SINCHARGE, SUPERVISOR, BINCHARGE,
                 BMANAGER, DOP, DID, SILICON, NONSILICON, NWASH, EWASH, ENZYME,
                 NONENZYME, PEACH, BRUSH, AOP, SOFTENER, NONSOFTENER, OTHERS,
                 SHEARING, SINGEING, HEAT_SET
             )
-            SELECT d.BUDAT, d.BCARD, d.ROLL, ?, d.PO_NUMBER, d.QTY, d.SONO, d.BUYER,
+            SELECT d.BUDAT, d.BCARD, d.BATCH_LINE_ID, d.ROLL, ?, d.PO_NUMBER, " . $deliveryQuantitySql . ",
+                   d.BODY_QTY, d.RIB_QTY, d.NECK_QTY, d.SONO, d.BUYER,
                    d.STYLE, d.COLOR, d.DYMCNO, d.MCDIA, d.CUSTOMER, d.O_T, d.SL,
                    d.FTYPE, d.FGSM, d.FDIA, d.FEEDER_PLAN, d.LOT_NO, d.YTYPE,
-                   d.YCOUNT, d.YBRAND, d.CATEGORY, ?, ?, ?, ?, d.DOP, d.DID,
+                   d.YCOUNT, d.YBRAND, d.CATEGORY, d.FT, ?, ?, ?, ?, d.DOP, d.DID,
                    d.SILICON, d.NONSILICON, d.NWASH, d.EWASH, d.ENZYME,
                    d.NONENZYME, d.PEACH, d.BRUSH, d.AOP, d.SOFTENER,
                    d.NONSOFTENER, d.OTHERS, d.SHEARING, d.SINGEING, d.HEAT_SET
             FROM knitting_batch_delivery d
             LEFT JOIN dyeing_batch_verification v
-                ON v.BCARD = d.BCARD AND v.ROLL = d.ROLL AND v.DCOUNT = ?
+                ON v.BCARD = d.BCARD AND v.BATCH_LINE_ID = d.BATCH_LINE_ID AND v.DCOUNT = ?
             WHERE d.BCARD = ? AND v.DBVTID IS NULL
               AND (
                   ? = 1 OR EXISTS (
                       SELECT 1
                       FROM dyeing_unload unloaded
                       WHERE unloaded.BCARD = d.BCARD
-                        AND unloaded.ROLL = d.ROLL
+                        AND unloaded.BATCH_LINE_ID = d.BATCH_LINE_ID
                         AND unloaded.DCOUNT = ?
                   )
               )"
@@ -392,17 +396,19 @@ foreach ($roleColumns as $column) {
 $inTransaction = false;
 try {
     $insertSql = "INSERT INTO dyeing_batch_verification (
-        BUDAT, BCARD, ROLL, DCOUNT, PO_NUMBER, QTY, SONO, BUYER, STYLE, COLOR, DYMCNO,
+        BUDAT, BCARD, BATCH_LINE_ID, ROLL, DCOUNT, PO_NUMBER, QTY, BODY_QTY, RIB_QTY, NECK_QTY,
+        SONO, BUYER, STYLE, COLOR, DYMCNO,
         MCDIA, CUSTOMER, O_T, SL, FTYPE, FGSM, FDIA, FEEDER_PLAN, LOT_NO,
-        YTYPE, YCOUNT, YBRAND, CATEGORY, SINCHARGE, SUPERVISOR, BINCHARGE,
+        YTYPE, YCOUNT, YBRAND, CATEGORY, FT, SINCHARGE, SUPERVISOR, BINCHARGE,
         BMANAGER, DOP, DID, SILICON, NONSILICON, NWASH, EWASH, ENZYME,
         NONENZYME, PEACH, BRUSH, AOP, SOFTENER, NONSOFTENER, OTHERS,
         SHEARING, SINGEING, HEAT_SET
     )
-    SELECT d.BUDAT, d.BCARD, d.ROLL, ?, d.PO_NUMBER, d.QTY, d.SONO, d.BUYER,
+    SELECT d.BUDAT, d.BCARD, d.BATCH_LINE_ID, d.ROLL, ?, d.PO_NUMBER, " . $deliveryQuantitySql . ",
+           d.BODY_QTY, d.RIB_QTY, d.NECK_QTY, d.SONO, d.BUYER,
            d.STYLE, d.COLOR, d.DYMCNO, d.MCDIA, d.CUSTOMER, d.O_T, d.SL,
            d.FTYPE, d.FGSM, d.FDIA, d.FEEDER_PLAN, d.LOT_NO, d.YTYPE,
-           d.YCOUNT, d.YBRAND, d.CATEGORY, ?, ?, ?, ?, d.DOP, d.DID,
+           d.YCOUNT, d.YBRAND, d.CATEGORY, d.FT, ?, ?, ?, ?, d.DOP, d.DID,
            d.SILICON, d.NONSILICON, d.NWASH, d.EWASH, d.ENZYME,
            d.NONENZYME, d.PEACH, d.BRUSH, d.AOP, d.SOFTENER,
            d.NONSOFTENER, d.OTHERS, d.SHEARING, d.SINGEING, d.HEAT_SET
@@ -411,14 +417,14 @@ try {
       AND NOT EXISTS (
           SELECT 1
           FROM dyeing_batch_verification v
-          WHERE v.BCARD = d.BCARD AND v.ROLL = d.ROLL AND v.DCOUNT = ?
+          WHERE v.BCARD = d.BCARD AND v.BATCH_LINE_ID = d.BATCH_LINE_ID AND v.DCOUNT = ?
       )
       AND (
           ? = 1 OR EXISTS (
               SELECT 1
               FROM dyeing_unload unloaded
               WHERE unloaded.BCARD = d.BCARD
-                AND unloaded.ROLL = d.ROLL
+                AND unloaded.BATCH_LINE_ID = d.BATCH_LINE_ID
                 AND unloaded.DCOUNT = ?
           )
       )";

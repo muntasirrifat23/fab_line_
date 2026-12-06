@@ -205,7 +205,7 @@ $csrfToken = $_SESSION['batch_transfer_csrf'];
                 <table>
                     <thead>
                         <tr>
-                            <th>Batch</th><th>DCount</th><th>Roll</th><th>PO Number</th><th>Color</th><th>QTY</th>
+                            <th>Batch</th><th>DCount</th><th>Roll</th><th>F/T</th><th>PO Number</th><th>Color</th><th>Body Qty</th><th>Rib Qty</th><th>Neck Qty</th>
                             <th>MCNO</th><th>Change MCNO</th><th>SONO</th><th>Buyer</th><th>Style</th>
                             <th>MC Dia</th><th>Customer</th><th>O /T</th><th>SL/VQ</th>
                             <th>Fabrics Type</th><th>GSM</th><th>Dia</th><th>Yarn Type</th>
@@ -213,7 +213,7 @@ $csrfToken = $_SESSION['batch_transfer_csrf'];
                         </tr>
                     </thead>
                     <tbody id="results">
-                        <tr><td class="empty" colspan="22">Loading dyeing-loaded rolls...</td></tr>
+                        <tr><td class="empty" colspan="25">Loading dyeing-loaded rolls...</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -314,12 +314,12 @@ $csrfToken = $_SESSION['batch_transfer_csrf'];
 
             function renderRows() {
                 if (!rows.length) {
-                    results.innerHTML = '<tr><td class="empty" colspan="22">No matching dyeing-loaded rolls were found.</td></tr>';
+                    results.innerHTML = '<tr><td class="empty" colspan="25">No matching dyeing-loaded rolls were found.</td></tr>';
                     return;
                 }
 
                 var fields = [
-                    'ROLL', 'PO_NUMBER', 'COLOR', 'QTY',
+                    'ROLL', 'FT', 'PO_NUMBER', 'COLOR', 'BODY_QTY', 'RIB_QTY', 'NECK_QTY',
                     'SONO', 'BUYER', 'STYLE', 'MCDIA', 'CUSTOMER', 'O_T', 'SL',
                     'FTYPE', 'FGSM', 'FDIA', 'YTYPE', 'YCOUNT', 'YBRAND', 'PROCESS'
                 ];

@@ -27,6 +27,7 @@ try {
     echo json_encode(['success' => false, 'message' => $error->getMessage()]);
     exit;
 }
+$dyeingBatchQuantitySql = dyeingProcessQuantitySql('dbc');
 
 function nextCardNoFromDb($db) {
     $r = mysqli_query($db, "SELECT COALESCE(MAX(CAST(BCARD AS UNSIGNED)), 4000000000) + 1 AS nxt FROM dyeing_batch_card");
@@ -263,7 +264,7 @@ switch ($action) {
                 $sourceStmt->close();
                 exit;
             }
-            $category = isset($requestedItem['category']) ? strtoupper(trim((string)$requestedItem['category'])) : '';
+            $category = isset($requestedItem['ft']) ? strtoupper(trim((string)$requestedItem['ft'])) : '';
             $fabricType = isset($requestedItem['fabric_type']) ? trim((string)$requestedItem['fabric_type']) : '';
             $quantity = isset($requestedItem['quantity']) && is_numeric($requestedItem['quantity'])
                 ? round((float)$requestedItem['quantity'], 3)
@@ -272,7 +273,7 @@ switch ($action) {
             $key = $fabricKey . '|' . $category;
             if (!in_array($category, $allowedCategories, true) || $fabricType === '' ||
                 !is_finite($quantity) || $quantity <= 0 || isset($seen[$key])) {
-                echo json_encode(['success' => false, 'message' => 'Each selected fabric needs a unique F/T per Fabric Type and valid Batch QTY']);
+                echo json_encode(['success' => false, 'message' => 'Each selected fabric needs a unique F/T per Fabric Type and valid F/T quantity']);
                 $sourceStmt->close();
                 exit;
             }
@@ -292,14 +293,14 @@ switch ($action) {
             if (!$source || $remainingQty <= 0 || $quantity - $remainingQty > 0.000001) {
                 echo json_encode([
                     'success' => false,
-                    'message' => 'Batch QTY for ' . $fabricType . ' cannot exceed its total ' .
+                    'message' => 'F/T quantity for ' . $fabricType . ' cannot exceed its total ' .
                         number_format($remainingQty, 3) . ' KG remaining.'
                 ]);
                 $sourceStmt->close();
                 exit;
             }
 
-            $source['CATEGORY'] = $category;
+            $source['FT'] = $category;
             $source['FTYPE'] = $fabricType;
             $source['TOTAL_QTY'] = $availableQty;
             $source['RQTY'] = $quantity;
@@ -338,14 +339,14 @@ switch ($action) {
         $stmt = $db->prepare(
             "SELECT ks.*, ks.QTY AS KQTY,
                     GREATEST(CAST(ks.QTY AS DECIMAL(12,3)) - COALESCE((
-                        SELECT SUM(CAST(dbc.RQTY AS DECIMAL(12,3)))
+                        SELECT SUM(CAST(" . $dyeingBatchQuantitySql . " AS DECIMAL(12,3)))
                         FROM dyeing_batch_card dbc
                         WHERE TRIM(dbc.ROLL) = TRIM(ks.ROLL)
                     ), 0), 0) AS AQTY
              FROM knitting_store ks
              WHERE TRIM(ks.PO_NUMBER) = ? AND TRIM(ks.COLOR) = ?
                AND CAST(ks.QTY AS DECIMAL(12,3)) > COALESCE((
-                   SELECT SUM(CAST(dbc.RQTY AS DECIMAL(12,3)))
+                   SELECT SUM(CAST(" . $dyeingBatchQuantitySql . " AS DECIMAL(12,3)))
                    FROM dyeing_batch_card dbc
                    WHERE TRIM(dbc.ROLL) = TRIM(ks.ROLL)
                ), 0)
@@ -428,14 +429,14 @@ switch ($action) {
         foreach ($requestedRolls as $requestedRoll) {
             if (!is_array($requestedRoll) || !isset($requestedRoll['ROLL']) ||
                 !isset($requestedRoll['required_qty']) || !is_numeric($requestedRoll['required_qty'])) {
-                echo json_encode(['success' => false, 'message' => 'Each selected roll must include a valid Required QTY']);
+                echo json_encode(['success' => false, 'message' => 'Each selected roll must include a valid F/T quantity']);
                 exit;
             }
             $roll = trim((string)$requestedRoll['ROLL']);
             $requiredQty = round((float)$requestedRoll['required_qty'], 3);
             if ($roll === '' || !is_finite($requiredQty) || $requiredQty <= 0 ||
                 isset($requiredQtyByRoll[$roll])) {
-                echo json_encode(['success' => false, 'message' => 'Selected rolls or Required QTY values are invalid']);
+                echo json_encode(['success' => false, 'message' => 'Selected rolls or F/T quantities are invalid']);
                 exit;
             }
             $requiredQtyByRoll[$roll] = $requiredQty;
@@ -480,7 +481,7 @@ switch ($action) {
         $stmt = $db->prepare(
             "SELECT ks.*, ks.QTY AS KQTY,
                     GREATEST(CAST(ks.QTY AS DECIMAL(12,3)) - COALESCE((
-                        SELECT SUM(CAST(dbc.RQTY AS DECIMAL(12,3)))
+                        SELECT SUM(CAST(" . $dyeingBatchQuantitySql . " AS DECIMAL(12,3)))
                         FROM dyeing_batch_card dbc
                         WHERE TRIM(dbc.ROLL) = TRIM(ks.ROLL)
                     ), 0), 0) AS AQTY

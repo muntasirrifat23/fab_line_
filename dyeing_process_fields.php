@@ -289,18 +289,68 @@ function ensureDyeingBatchQuantityColumns($db)
     }
 }
 
-function ensureDyeingBatchCategoryColumn($db)
+function ensureDyeingFTColumn($db, $table)
 {
-    $result = $db->query("SHOW COLUMNS FROM `dyeing_batch_card` LIKE 'CATEGORY'");
-    if (!$result) {
-        throw new RuntimeException('Could not inspect dyeing_batch_card CATEGORY column: ' . $db->error);
+    $allowedTables = [
+        'dyeing_batch_card',
+        'knitting_batch_delivery',
+        'dyeing_batch_verification',
+        'dyeing_roll_verification',
+        'dyeing_load',
+        'dyeing_unload'
+    ];
+    if (!in_array($table, $allowedTables, true)) {
+        throw new InvalidArgumentException('Unsupported dyeing F/T table.');
     }
-    $exists = $result->num_rows > 0;
+
+    $result = $db->query('SHOW COLUMNS FROM `' . $table . '`');
+    if (!$result) {
+        throw new RuntimeException('Could not inspect ' . $table . ' F/T column: ' . $db->error);
+    }
+    $columns = [];
+    while ($column = $result->fetch_assoc()) {
+        $columns[strtoupper($column['Field'])] = $column;
+    }
     $result->free();
-    if (!$exists && !$db->query(
-        'ALTER TABLE `dyeing_batch_card` ADD COLUMN `CATEGORY` VARCHAR(100) DEFAULT NULL AFTER `COLOR`'
+
+    if ($table === 'dyeing_batch_card') {
+        if (isset($columns['CATEGORY'], $columns['FT'])) {
+            if (!$db->query(
+                "UPDATE `dyeing_batch_card`
+                 SET `FT` = COALESCE(NULLIF(`FT`, ''), `CATEGORY`)"
+            )) {
+                throw new RuntimeException('Could not migrate dyeing_batch_card F/T values: ' . $db->error);
+            }
+            if (!$db->query('ALTER TABLE `dyeing_batch_card` DROP COLUMN `CATEGORY`')) {
+                throw new RuntimeException('Could not remove dyeing_batch_card CATEGORY: ' . $db->error);
+            }
+        } elseif (isset($columns['CATEGORY'])) {
+            if (!$db->query(
+                'ALTER TABLE `dyeing_batch_card` CHANGE COLUMN `CATEGORY` `FT` VARCHAR(100) DEFAULT NULL'
+            )) {
+                throw new RuntimeException('Could not rename dyeing_batch_card CATEGORY to FT: ' . $db->error);
+            }
+        } elseif (!isset($columns['FT']) && !$db->query(
+            'ALTER TABLE `dyeing_batch_card` ADD COLUMN `FT` VARCHAR(100) DEFAULT NULL AFTER `COLOR`'
+        )) {
+            throw new RuntimeException('Could not add dyeing_batch_card FT: ' . $db->error);
+        }
+        return;
+    }
+
+    if (!isset($columns['FT']) && !$db->query(
+        'ALTER TABLE `' . $table . '` ADD COLUMN `FT` VARCHAR(100) DEFAULT NULL AFTER `CATEGORY`'
     )) {
-        throw new RuntimeException('Could not add dyeing_batch_card CATEGORY: ' . $db->error);
+        throw new RuntimeException('Could not add FT to ' . $table . ': ' . $db->error);
+    }
+
+    if (isset($columns['CATEGORY']) && !$db->query(
+        "UPDATE `" . $table . "`
+         SET `FT` = TRIM(`CATEGORY`)
+         WHERE (`FT` IS NULL OR TRIM(`FT`) = '')
+           AND UPPER(TRIM(COALESCE(`CATEGORY`, ''))) IN ('BODY', 'RIB', 'NECK')"
+    )) {
+        throw new RuntimeException('Could not migrate F/T values in ' . $table . ': ' . $db->error);
     }
 }
 
@@ -439,9 +489,123 @@ function ensureDyeingProcessColumnOrder($db, $table)
             $db,
             $table,
             array_merge($processFields, ['DCOUNT', 'CREATEDAT', 'DOP', 'DID']),
-            'CATEGORY'
+            'FT'
         );
     }
+}
+
+function ensureDyeingCategoryQuantityColumns($db, $table)
+{
+    $allowedTables = [
+        'knitting_batch_delivery',
+        'dyeing_batch_verification',
+        'dyeing_roll_verification',
+        'dyeing_load',
+        'dyeing_unload'
+    ];
+    if (!in_array($table, $allowedTables, true)) {
+        throw new InvalidArgumentException('Unsupported dyeing category quantity table.');
+    }
+
+    $columnsResult = $db->query('SHOW COLUMNS FROM `' . $table . '`');
+    if (!$columnsResult) {
+        throw new RuntimeException('Could not inspect ' . $table . ' category quantity columns: ' . $db->error);
+    }
+    $columns = [];
+    while ($column = $columnsResult->fetch_assoc()) {
+        $columns[] = strtoupper($column['Field']);
+    }
+    $columnsResult->free();
+    if (!in_array('QTY', $columns, true) || !in_array('FT', $columns, true)) {
+        throw new RuntimeException('Could not add category quantities to ' . $table . ': QTY or FT is missing.');
+    }
+
+    $afterColumn = 'QTY';
+    foreach (['BODY_QTY', 'RIB_QTY', 'NECK_QTY'] as $quantityColumn) {
+        if (!in_array($quantityColumn, $columns, true)) {
+            if (!$db->query(
+                'ALTER TABLE `' . $table . '` ADD COLUMN `' . $quantityColumn .
+                '` DOUBLE DEFAULT NULL AFTER `' . $afterColumn . '`'
+            )) {
+                throw new RuntimeException('Could not add ' . $quantityColumn . ' to ' . $table . ': ' . $db->error);
+            }
+            $columns[] = $quantityColumn;
+        }
+        $afterColumn = $quantityColumn;
+    }
+
+    $category = "UPPER(TRIM(COALESCE(`FT`, '')))";
+    $quantity = "CAST(NULLIF(TRIM(`QTY`), '') AS DECIMAL(12,3))";
+    $backfillSql = 'UPDATE `' . $table . '`
+        SET `BODY_QTY` = CASE WHEN ' . $category . " = 'BODY' THEN COALESCE(`BODY_QTY`, " . $quantity . ')
+                              ELSE COALESCE(`BODY_QTY`, 0) END,
+            `RIB_QTY` = CASE WHEN ' . $category . " = 'RIB' THEN COALESCE(`RIB_QTY`, " . $quantity . ')
+                             ELSE COALESCE(`RIB_QTY`, 0) END,
+            `NECK_QTY` = CASE WHEN ' . $category . " = 'NECK' THEN COALESCE(`NECK_QTY`, " . $quantity . ')
+                              ELSE COALESCE(`NECK_QTY`, 0) END
+        WHERE ' . $category . " IN ('BODY', 'RIB', 'NECK')
+          AND TRIM(`QTY`) REGEXP '^[0-9]+([.][0-9]+)?$'
+          AND (`BODY_QTY` IS NULL OR `RIB_QTY` IS NULL OR `NECK_QTY` IS NULL)";
+    if (!$db->query($backfillSql)) {
+        throw new RuntimeException('Could not backfill category quantities in ' . $table . ': ' . $db->error);
+    }
+
+}
+
+function dyeingCategoryQuantityValues($category, $quantity)
+{
+    $values = [
+        'BODY_QTY' => null,
+        'RIB_QTY' => null,
+        'NECK_QTY' => null
+    ];
+    $category = strtoupper(trim((string)$category));
+    if (!in_array($category, ['BODY', 'RIB', 'NECK'], true)) {
+        return $values;
+    }
+    if (!is_numeric($quantity) || !is_finite((float)$quantity) || (float)$quantity < 0) {
+        throw new InvalidArgumentException('Dyeing roll quantity must be a non-negative number.');
+    }
+
+    $values['BODY_QTY'] = $category === 'BODY' ? round((float)$quantity, 3) : 0;
+    $values['RIB_QTY'] = $category === 'RIB' ? round((float)$quantity, 3) : 0;
+    $values['NECK_QTY'] = $category === 'NECK' ? round((float)$quantity, 3) : 0;
+    return $values;
+}
+
+function dyeingProcessQuantity($row)
+{
+    $category = strtoupper(trim((string)($row['FT'] ?? '')));
+    $quantityColumns = [
+        'BODY' => 'BODY_QTY',
+        'RIB' => 'RIB_QTY',
+        'NECK' => 'NECK_QTY'
+    ];
+    if (!isset($quantityColumns[$category])) {
+        throw new InvalidArgumentException('Dyeing row has an unsupported F/T quantity category.');
+    }
+
+    $quantity = $row[$quantityColumns[$category]] ?? null;
+    if (!is_numeric($quantity) || !is_finite((float)$quantity) || (float)$quantity < 0) {
+        throw new InvalidArgumentException('Dyeing row has an invalid category quantity.');
+    }
+    return round((float)$quantity, 3);
+}
+
+function dyeingProcessQuantitySql($alias = '')
+{
+    $alias = trim((string)$alias);
+    if ($alias !== '' && !preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $alias)) {
+        throw new InvalidArgumentException('Invalid SQL alias for dyeing quantity.');
+    }
+    $prefix = $alias === '' ? '' : '`' . $alias . '`.';
+    $category = 'UPPER(TRIM(COALESCE(' . $prefix . '`FT`, \'\')))';
+    return "CASE " . $category . "
+        WHEN 'BODY' THEN COALESCE(" . $prefix . "`BODY_QTY`, 0)
+        WHEN 'RIB' THEN COALESCE(" . $prefix . "`RIB_QTY`, 0)
+        WHEN 'NECK' THEN COALESCE(" . $prefix . "`NECK_QTY`, 0)
+        ELSE 0
+    END";
 }
 
 function ensureDyeingProcessColumns($db, $table)
@@ -456,6 +620,16 @@ function ensureDyeingProcessColumns($db, $table)
     ];
     if (!in_array($table, $allowedTables, true)) {
         throw new InvalidArgumentException('Unsupported dyeing process table.');
+    }
+
+    ensureDyeingFTColumn($db, $table);
+    if (in_array($table, [
+        'dyeing_batch_verification',
+        'dyeing_roll_verification',
+        'dyeing_load',
+        'dyeing_unload'
+    ], true)) {
+        ensureDyeingBatchLineIdColumn($db, $table);
     }
 
     $columnsResult = $db->query('SHOW COLUMNS FROM `' . $table . '`');
@@ -511,9 +685,14 @@ function ensureDyeingProcessColumns($db, $table)
     }
     $targetColumnsResult->free();
 
-    $fieldsToBackfill = array_values(array_intersect($processFields, $sourceColumns, $targetColumns));
+    $fieldsToBackfill = array_values(array_intersect(
+        array_merge($processFields, ['FT']),
+        $sourceColumns,
+        $targetColumns
+    ));
     if (!$fieldsToBackfill) {
         ensureDyeingProcessColumnOrder($db, $table);
+        ensureDyeingCategoryQuantityColumns($db, $table);
         return;
     }
 
@@ -530,23 +709,7 @@ function ensureDyeingProcessColumns($db, $table)
         $emptyChecks[] = '(`destination`.`' . $field . '` IS NULL OR `destination`.`' . $field . '` = \'\')';
     }
     $sourceTable = $sources[$table];
-    if ($table === 'dyeing_roll_verification' &&
-        in_array('DCOUNT', $targetColumns, true) &&
-        in_array('DCOUNT', $sourceColumns, true) &&
-        in_array('ROLL', $targetColumns, true) &&
-        in_array('ROLL', $sourceColumns, true)) {
-        $backfillSql = 'UPDATE `' . $table . '` AS `destination`
-            INNER JOIN (
-                SELECT `BCARD`, `ROLL`, `DCOUNT`, ' . implode(', ', $sourceFields) . '
-                FROM `' . $sourceTable . '`
-                GROUP BY `BCARD`, `ROLL`, `DCOUNT`
-            ) AS `source`
-                ON TRIM(`source`.`BCARD`) = TRIM(`destination`.`BCARD`)
-                AND TRIM(`source`.`ROLL`) = TRIM(`destination`.`ROLL`)
-                AND `source`.`DCOUNT` = `destination`.`DCOUNT`
-            SET ' . implode(', ', $assignments) . '
-            WHERE (' . implode(' OR ', $emptyChecks) . ')';
-    } elseif (in_array('BATCH_LINE_ID', $targetColumns, true) &&
+    if (in_array('BATCH_LINE_ID', $targetColumns, true) &&
         in_array('BATCH_LINE_ID', $sourceColumns, true)) {
         $backfillSql = 'UPDATE `' . $table . '` AS `destination`
             INNER JOIN (
@@ -589,6 +752,7 @@ function ensureDyeingProcessColumns($db, $table)
         throw new RuntimeException('Could not backfill dyeing process fields in ' . $table . ': ' . $db->error);
     }
     ensureDyeingProcessColumnOrder($db, $table);
+    ensureDyeingCategoryQuantityColumns($db, $table);
 }
 
 function ensureDyeingBatchLineSchema($db)
@@ -683,6 +847,7 @@ function ensureDyeingBatchLineIdColumn($db, $table)
 {
     $sourceTables = [
         'dyeing_batch_verification' => 'knitting_batch_delivery',
+        'dyeing_roll_verification' => 'dyeing_batch_verification',
         'dyeing_load' => 'dyeing_batch_verification',
         'dyeing_unload' => 'dyeing_load'
     ];
@@ -734,7 +899,13 @@ function ensureDyeingBatchLineIdColumn($db, $table)
         WHERE `destination`.`BATCH_LINE_ID` IS NULL
           AND `source`.`BATCH_LINE_ID` IS NOT NULL
           AND `destination`.`ROLL` IS NOT NULL
-          AND TRIM(`destination`.`ROLL`) <> \'\'';
+      AND TRIM(`destination`.`ROLL`) <> \'\'
+      AND 1 = (
+          SELECT COUNT(DISTINCT `source_check`.`BATCH_LINE_ID`)
+          FROM `' . $sourceTable . '` AS `source_check`
+          WHERE TRIM(`source_check`.`BCARD`) = TRIM(`destination`.`BCARD`)
+            AND TRIM(`source_check`.`ROLL`) = TRIM(`destination`.`ROLL`)
+      )';
     if (!$db->query($backfillSql)) {
         throw new RuntimeException('Could not backfill BATCH_LINE_ID in ' . $table . ': ' . $db->error);
     }

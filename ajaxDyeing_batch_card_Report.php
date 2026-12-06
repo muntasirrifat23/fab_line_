@@ -7,7 +7,7 @@ header('Content-Type: application/json');
 try {
     ensureDyeingBatchLineSchema($db);
     ensureDyeingBatchQuantityColumns($db);
-    ensureDyeingBatchCategoryColumn($db);
+    ensureDyeingFTColumn($db, 'dyeing_batch_card');
     ensureDyeingProcessColumns($db, 'dyeing_batch_card');
     ensureDyeingBatchCreatorColumns($db);
 } catch (Throwable $error) {
@@ -33,7 +33,7 @@ if ($batchCard !== '') {
         OR BUYER LIKE '%$s%'
         OR STYLE LIKE '%$s%'
         OR COLOR LIKE '%$s%'
-        OR CATEGORY LIKE '%$s%'
+        OR FT LIKE '%$s%'
         OR FTYPE LIKE '%$s%'
     )";
 }
@@ -43,11 +43,11 @@ if (count($conditions) > 0) {
     $where = 'WHERE ' . implode(' AND ', $conditions);
 }
 
-$query = "SELECT DBCTID, BCARD, BUDAT, PO_NUMBER, KQTY, AQTY, RQTY AS BATCH_QTY, SONO, SHIFT, BUYER, STYLE, COLOR,
-                 CATEGORY, BODY_QTY, RIB_QTY, NECK_QTY, DYMCNO, DYMCNO AS MCNO, MCDIA, CUSTOMER, YTYPE, YCOUNT, YBRAND, SILICON, NONSILICON,
+$query = "SELECT DBCTID, BCARD, BUDAT, PO_NUMBER, KQTY, AQTY, SONO, SHIFT, BUYER, STYLE, COLOR,
+                 FT, BODY_QTY, RIB_QTY, NECK_QTY, DYMCNO, DYMCNO AS MCNO, MCDIA, CUSTOMER, YTYPE, YCOUNT, YBRAND, SILICON, NONSILICON,
                  NWASH, EWASH, ENZYME, NONENZYME, PEACH, BRUSH, AOP, SOFTENER,
                  NONSOFTENER, OTHERS, SHEARING, SINGEING, HEAT_SET, O_T, SL, FTYPE, FGSM, FDIA, FEEDER_PLAN,
-                 LOT_NO, TPOINT, DID, DNAME, CREATED_DATE, CATEGORY
+                 LOT_NO, TPOINT, DID, DNAME, CREATED_DATE
           FROM dyeing_batch_card
           $where
           ORDER BY CAST(BCARD AS UNSIGNED) DESC, DBCTID ASC

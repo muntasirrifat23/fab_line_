@@ -19,6 +19,13 @@ if (!isset($_SESSION['username'])) {
     header('Location: login.php');
     exit;
 }
+try {
+    ensureDyeingProcessColumns($db, 'knitting_batch_delivery');
+} catch (Throwable $error) {
+    error_log('Could not initialize Dyeing Batch Split report F/T field: ' . $error->getMessage());
+    http_response_code(500);
+    exit('Could not load this report. Please contact the administrator.');
+}
 
 $reportTitle = $reportConfig['title'];
 $reportFrom = $reportConfig['from'];
@@ -31,7 +38,7 @@ $reportWhere = isset($reportConfig['where']) ? $reportConfig['where'] : '';
 $reportThemeStart = $reportConfig['theme_start'];
 $reportThemeEnd = $reportConfig['theme_end'];
 $reportTimeColumns = isset($reportConfig['time_columns']) ? $reportConfig['time_columns'] : [];
-$reportColumnCount = 23 + count($reportTimeColumns);
+$reportColumnCount = 24 + count($reportTimeColumns);
 $processFields = dyeingProcessFieldNames();
 
 $processSelect = [];
@@ -60,9 +67,12 @@ $timeSelectSql = $timeSelect
 $sql = "SELECT
             t.BCARD,
             t.ROLL,
+            t.FT,
             t.PO_NUMBER,
             t.COLOR,
-            t.QTY,
+            t.BODY_QTY,
+            t.RIB_QTY,
+            t.NECK_QTY,
             {$reportMachine} AS MCNO,
             t.SONO,
             t.BUYER,
@@ -207,9 +217,12 @@ function dyeingReportEscape($value)
             ['ACTION', 'ACTION'],
             ['BCARD', 'Batch'],
             ['ROLL', 'Roll'],
+            ['FT', 'F/T'],
             ['PO_NUMBER', 'PO Number'],
             ['COLOR', 'Color'],
-            ['QTY', 'QTY'],
+            ['BODY_QTY', 'Body Qty'],
+            ['RIB_QTY', 'Rib Qty'],
+            ['NECK_QTY', 'Neck Qty'],
             ['MCNO', 'MCNO'],
             ['SONO', 'SONO'],
             ['BUYER', 'Buyer'],

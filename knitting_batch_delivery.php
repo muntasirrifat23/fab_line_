@@ -275,8 +275,8 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
             <div class="message" id="message" role="status" aria-live="polite"></div>
             <div class="batch-summary">
                 <div class="summary-item">Rolls scanned: <span id="scannedCount">0</span> · Quantity groups: <span id="expectedCount">0</span></div>
-                <div class="summary-item">Scanned QTY: <span id="scannedQty">0</span> KG</div>
-                <div class="summary-item">Batch Target QTY: <span id="expectedQty">0</span> KG</div>
+                <div class="summary-item">Scanned F/T Qty: <span id="scannedQty">0</span> KG</div>
+                <div class="summary-item">Batch Target F/T Qty: <span id="expectedQty">0</span> KG</div>
             </div>
             <div class="camera-layout">
                 <div class="batch-selection is-hidden" id="batchSelectionPanel">
@@ -335,12 +335,12 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                 <table>
                     <thead>
                         <tr>
-                            <th>Batch</th><th>PO Number</th><th>Fabrics Type</th><th>Color</th>
-                            <th>Target (kg)</th><th>Already Delivered (kg)</th><th>Pending Scanned (kg)</th><th>Remaining (kg)</th>
+                            <th>Batch</th><th>F/T</th><th>PO Number</th><th>Fabrics Type</th><th>Color</th>
+                            <th>Target F/T Qty (kg)</th><th>Delivered F/T Qty (kg)</th><th>Pending F/T Qty (kg)</th><th>Remaining F/T Qty (kg)</th>
                         </tr>
                     </thead>
                     <tbody id="batchGroupsRows">
-                        <tr><td colspan="8">Scan a Batch Card QR to see PO / Fabrics Type / Color quantities.</td></tr>
+                        <tr><td colspan="9">Scan a Batch Card QR to see PO / Fabrics Type / F/T / Color quantities.</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -349,12 +349,12 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                 <table>
                     <thead>
                         <tr>
-                            <th>Action</th><th>Batch</th><th>Roll</th><th>PO Number</th>
-                            <th>Fabrics Type</th><th>Color</th><th>Roll Qty (kg)</th><th>Remarks</th>
+                            <th>Action</th><th>Batch</th><th>Roll</th><th>F/T</th><th>PO Number</th>
+                            <th>Fabrics Type</th><th>Color</th><th>F/T Allocation</th><th>Remarks</th>
                         </tr>
                     </thead>
                     <tbody id="scannedRows">
-                        <tr><td colspan="8">Scan a Batch Card QR first, then scan its rolls.</td></tr>
+                        <tr><td colspan="9">Scan a Batch Card QR first, then scan its rolls.</td></tr>
                     </tbody>
                     <tfoot id="scannedFooter"></tfoot>
                 </table>
@@ -492,7 +492,16 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                 query.set('action', action);
                 return fetch('ajaxKnitting_batch_delivery.php?' + query.toString(), options)
                     .then(function(response) {
-                        return response.json().then(function(data) {
+                        return response.text().then(function(responseText) {
+                            var data;
+                            try {
+                                data = JSON.parse(responseText);
+                            } catch (error) {
+                                throw new Error('The server returned an invalid response (HTTP ' + response.status + ').');
+                            }
+                            if (!data || typeof data !== 'object') {
+                                throw new Error('The server returned an invalid response (HTTP ' + response.status + ').');
+                            }
                             if (!response.ok || !data.success) {
                                 throw new Error(data.message || 'Request failed.');
                             }
@@ -547,10 +556,68 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
             function getPendingQtyByGroup(rows) {
                 var totals = new Map();
                 rows.forEach(function(row) {
-                    var groupId = String(row.GROUP_ID || '');
-                    totals.set(groupId, (totals.get(groupId) || 0) + (Number(row.QTY) || 0));
+                    var allocations = Array.isArray(row.allocations)
+                        ? row.allocations
+                        : [{group_id: row.GROUP_ID, qty: row.QTY}];
+                    allocations.forEach(function(allocation) {
+                        var groupId = String(allocation.group_id || '');
+                        totals.set(
+                            groupId,
+                            (totals.get(groupId) || 0) + (Number(allocation.qty) || 0)
+                        );
+                    });
                 });
                 return totals;
+            }
+
+            function matchingDeliveryGroups(groups, roll) {
+                function same(left, right) {
+                    return String(left || '').trim().toLocaleUpperCase() ===
+                        String(right || '').trim().toLocaleUpperCase();
+                }
+                return groups.filter(function(group) {
+                    return same(group.PO_NUMBER, roll.PO_NUMBER) &&
+                        same(group.FTYPE, roll.FTYPE) &&
+                        same(group.COLOR, roll.COLOR);
+                });
+            }
+
+            function allocatePendingRoll(groups, pendingQtyByGroup, roll) {
+                var remainingQty = Number(roll.QTY);
+                var allocations = [];
+                if (!Number.isFinite(remainingQty) || remainingQty <= 0) return null;
+
+                matchingDeliveryGroups(groups, roll).forEach(function(group) {
+                    if (remainingQty <= 0.0005) return;
+                    var groupId = String(group.GROUP_ID);
+                    var pendingQty = pendingQtyByGroup.get(groupId) || 0;
+                    var availableQty = Math.max(0, Number(group.REMAINING_QTY) - pendingQty);
+                    var allocatedQty = Math.min(remainingQty, availableQty);
+                    if (allocatedQty <= 0.0005) return;
+                    allocations.push({
+                        group_id: groupId,
+                        FT: group.FT,
+                        qty: Math.round(allocatedQty * 1000) / 1000
+                    });
+                    remainingQty = Math.round((remainingQty - allocatedQty) * 1000) / 1000;
+                });
+
+                return remainingQty <= 0.0005 ? allocations : null;
+            }
+
+            function allocationSummary(row) {
+                return (Array.isArray(row.allocations) ? row.allocations : [])
+                    .map(function(allocation) {
+                        return String(allocation.FT || '') + ': ' + formatQty(allocation.qty) + ' kg';
+                    })
+                    .join(' / ');
+            }
+
+            function allocatedQuantity(row) {
+                return (Array.isArray(row.allocations) ? row.allocations : [])
+                    .reduce(function(total, allocation) {
+                        return total + (Number(allocation.qty) || 0);
+                    }, 0);
             }
 
             function isCurrentBatchComplete() {
@@ -574,7 +641,7 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                 groups.forEach(function(group) {
                     group.rows.forEach(function(row) {
                         scannedCount++;
-                        totalQty += Number(row.QTY) || 0;
+                        totalQty += allocatedQuantity(row);
                     });
                 });
 
@@ -583,7 +650,7 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                 document.getElementById('scannedQty').textContent = formatQty(totalQty);
                 document.getElementById('expectedQty').textContent = formatQty(targetQty);
                 document.getElementById('scannedFooter').innerHTML = groups.length
-                    ? '<tr><th colspan="6">Total Scanned Roll Qty</th><th class="scanned-total-qty">' + formatQty(totalQty) + ' KG</th><th></th></tr>'
+                    ? '<tr><th colspan="7">Total Scanned F/T Qty</th><th class="scanned-total-qty">' + formatQty(totalQty) + ' KG</th><th></th></tr>'
                     : '';
 
                 deliveryPanel.classList.toggle('is-hidden', delivered);
@@ -652,9 +719,10 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                         rowsHtml += '<div class="scanned-roll-item">' + removeButton +
                             '<div class="scanned-roll-item-info">' +
                             '<span class="scanned-roll-item-number">' + escapeHtml(row.ROLL) +
-                            ' · ' + escapeHtml(formatQty(row.QTY)) + ' kg</span>' +
+                            ' · ' + escapeHtml(allocationSummary(row)) + '</span>' +
                             '<span class="scanned-roll-item-detail">' + escapeHtml(row.card_no || group.card_no) +
-                            ' · ' + escapeHtml(row.FTYPE) + ' · ' + escapeHtml(row.COLOR) + '</span>' +
+                            ' · ' + escapeHtml(row.FTYPE) +
+                            ' · ' + escapeHtml(row.COLOR) + '</span>' +
                             '</div></div>';
                     });
                 });
@@ -677,6 +745,7 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                         var remainingQty = Math.max(0, Number(targetGroup.REMAINING_QTY) - pendingQty);
                         targetRowsHtml += '<tr>' +
                             '<td>' + escapeHtml(group.card_no) + '</td>' +
+                            '<td>' + escapeHtml(targetGroup.FT) + '</td>' +
                             '<td>' + escapeHtml(targetGroup.PO_NUMBER) + '</td>' +
                             '<td>' + escapeHtml(targetGroup.FTYPE) + '</td>' +
                             '<td>' + escapeHtml(targetGroup.COLOR) + '</td>' +
@@ -704,10 +773,11 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                                 escapeHtml(group.card_no) + '</td>';
                         }
                         rowsHtml += '<td><span class="roll-badge">' + escapeHtml(row.ROLL) + '</span></td>' +
+                            '<td>' + escapeHtml(allocationSummary(row)) + '</td>' +
                             '<td>' + escapeHtml(row.PO_NUMBER) + '</td>' +
                             '<td>' + escapeHtml(row.FTYPE) + '</td>' +
                             '<td>' + escapeHtml(row.COLOR) + '</td>' +
-                            '<td>' + escapeHtml(formatQty(row.QTY)) + '</td>';
+                            '<td>' + escapeHtml(allocationSummary(row)) + '</td>';
                         if (rowIndex === 0) {
                             rowsHtml += '<td rowspan="' + group.rows.length + '">' +
                                 '<input class="remark-input" type="text" maxlength="255" data-remark-batch="' +
@@ -719,9 +789,9 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                 });
 
                 document.getElementById('batchGroupsRows').innerHTML = targetRowsHtml ||
-                    '<tr><td colspan="8">Scan a Batch Card QR to see PO / Fabrics Type / Color quantities.</td></tr>';
+                    '<tr><td colspan="9">Scan a Batch Card QR to see PO / Fabrics Type / Color quantities.</td></tr>';
                 document.getElementById('scannedRows').innerHTML = rowsHtml ||
-                    '<tr><td colspan="8">Scan a Batch Card QR first, then scan its rolls.</td></tr>';
+                    '<tr><td colspan="9">Scan a Batch Card QR first, then scan its rolls.</td></tr>';
                 renderScannedRollList(groups);
                 sizeBatchRemarkInputs();
                 updateSummary();
@@ -888,20 +958,23 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                         response.candidates.some(function(candidate) {
                             var candidateBatch = loadedBatches.get(String(candidate.card_no));
                             if (!candidateBatch) return false;
-                            var targetGroup = candidateBatch.groups.find(function(group) {
-                                return String(group.GROUP_ID) === String(candidate.group_id);
-                            });
-                            if (!targetGroup) return false;
-
                             var currentGroup = deliveryGroups.find(function(group) {
                                 return String(group.card_no) === String(candidate.card_no);
                             });
-                            var pendingQty = currentGroup
-                                ? (getPendingQtyByGroup(currentGroup.rows).get(String(candidate.group_id)) || 0)
-                                : 0;
-                            var availableQty = Math.max(0, Number(targetGroup.REMAINING_QTY) - pendingQty);
-                            var overQty = Number(candidate.roll.QTY) - availableQty;
-                            if (overQty > 0.0005) {
+                            var pendingByGroup = currentGroup
+                                ? getPendingQtyByGroup(currentGroup.rows)
+                                : new Map();
+                            var allocations = allocatePendingRoll(candidateBatch.groups, pendingByGroup, candidate.roll);
+                            if (!allocations) {
+                                var availableQty = matchingDeliveryGroups(candidateBatch.groups, candidate.roll)
+                                    .reduce(function(total, group) {
+                                        var groupId = String(group.GROUP_ID);
+                                        return total + Math.max(
+                                            0,
+                                            Number(group.REMAINING_QTY) - (pendingByGroup.get(groupId) || 0)
+                                        );
+                                    }, 0);
+                                var overQty = Number(candidate.roll.QTY) - availableQty;
                                 if (!bestOverQuantity || overQty < bestOverQuantity.overQty) {
                                     bestOverQuantity = {
                                         cardNo: candidate.card_no,
@@ -911,6 +984,7 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                                 }
                                 return false;
                             }
+                            candidate.roll.allocations = allocations;
                             selectedCandidate = candidate;
                             return true;
                         });
@@ -919,7 +993,7 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                             if (bestOverQuantity) {
                                 throw new Error(
                                     'OVER QUANTITY: Roll ' + roll + ' exceeds the remaining ' +
-                                    formatQty(bestOverQuantity.availableQty) + ' KG in Batch Card ' +
+                                    formatQty(bestOverQuantity.availableQty) +                                     ' KG across its F/T lines in Batch Card ' +
                                     bestOverQuantity.cardNo + ' by ' + formatQty(bestOverQuantity.overQty) +
                                     ' KG. The roll was not added.'
                                 );
@@ -1117,7 +1191,7 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                 var rowsHtml = '';
                 groups.forEach(function(group) {
                     group.rows.forEach(function(row, index) {
-                        totalQty += Number(row.QTY) || 0;
+                        totalQty += allocatedQuantity(row);
                         rowsHtml += '<tr>' +
                             (index === 0
                                 ? '<td rowspan="' + group.rows.length + '">' + escapeHtml(group.card_no) + '</td>'
@@ -1127,7 +1201,7 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                             (index === 0
                                 ? '<td rowspan="' + group.rows.length + '">' + group.rows.length + '</td>'
                                 : '') +
-                            '<td>' + escapeHtml(row.QTY) + '</td>' +
+                            '<td>' + escapeHtml(allocationSummary(row)) + '</td>' +
                             (index === 0
                                 ? '<td rowspan="' + group.rows.length + '">' + escapeHtml(group.remarks) + '</td>'
                                 : '') +
@@ -1183,7 +1257,7 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                     '<table><colgroup><col style="width:18%"><col style="width:18%"><col style="width:26%">' +
                     '<col style="width:10%"><col style="width:13%"><col style="width:15%"></colgroup>' +
                     '<thead><tr><th>Batch No.</th><th>Roll No.</th><th>Fabrics Type</th>' +
-                    '<th>Roll</th><th>Batch Qty</th><th>Remarks</th></tr></thead><tbody>' +
+                    '<th>Roll</th><th>F/T Allocation</th><th>Remarks</th></tr></thead><tbody>' +
                     rowsHtml + '</tbody><tfoot><tr><th colspan="3">TOTAL</th><th>' +
                     deliveredRollCount + '</th><th>' + escapeHtml(formatQty(totalQty)) +
                     '</th><th></th></tr></tfoot></table>' +
@@ -1382,7 +1456,7 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                         return group.rows.length > 0;
                     }).map(function(group) {
                         var scannedQty = group.rows.reduce(function(total, row) {
-                            return total + (Number(row.QTY) || 0);
+                            return total + allocatedQuantity(row);
                         }, 0);
                         return {
                             card_no: group.card_no,

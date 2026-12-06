@@ -33,6 +33,7 @@ $errorMessage = '';
 
 try {
     ensureDyeingProcessColumns($db, 'knitting_batch_delivery');
+ensureDyeingBatchLineIdColumn($db, 'dyeing_batch_verification');
 } catch (Throwable $error) {
     $errorMessage = 'Could not initializeBatch Approval process fields: ' . $error->getMessage();
 }
@@ -124,7 +125,9 @@ try {
             $sql = "SELECT d.ROLL, d.BCARD,
                                COALESCE(v.PO_NUMBER, d.PO_NUMBER) AS PO_NUMBER,
                                COALESCE(v.COLOR, d.COLOR) AS COLOR,
-                               COALESCE(v.QTY, d.QTY) AS QTY,
+                               COALESCE(v.BODY_QTY, d.BODY_QTY) AS BODY_QTY,
+                               COALESCE(v.RIB_QTY, d.RIB_QTY) AS RIB_QTY,
+                               COALESCE(v.NECK_QTY, d.NECK_QTY) AS NECK_QTY,
                                COALESCE(v.DYMCNO, d.DYMCNO) AS DYMCNO,
                                COALESCE(v.SONO, d.SONO) AS SONO,
                                COALESCE(v.BUYER, d.BUYER) AS BUYER,
@@ -134,6 +137,7 @@ try {
                                COALESCE(v.O_T, d.O_T) AS O_T,
                                COALESCE(v.SL, d.SL) AS SL,
                                COALESCE(v.FTYPE, d.FTYPE) AS FTYPE,
+                               COALESCE(v.FT, d.FT) AS FT,
                                COALESCE(v.FGSM, d.FGSM) AS FGSM,
                                COALESCE(v.FDIA, d.FDIA) AS FDIA,
                                COALESCE(v.YTYPE, d.YTYPE) AS YTYPE,
@@ -185,17 +189,18 @@ try {
                                END AS VERIFICATION_STATUS
                         FROM knitting_batch_delivery d
                         LEFT JOIN dyeing_batch_verification v
-                            ON v.BCARD = d.BCARD AND v.ROLL = d.ROLL
+                            ON v.BCARD = d.BCARD AND v.BATCH_LINE_ID = d.BATCH_LINE_ID
                            AND v.DCOUNT = (
                                SELECT MAX(v2.DCOUNT)
                                FROM dyeing_batch_verification v2
                                WHERE v2.BCARD = d.BCARD
-                                 AND v2.ROLL = d.ROLL
+                                 AND v2.BATCH_LINE_ID = d.BATCH_LINE_ID
                            )";
         } else {
-            $sql = "SELECT d.ROLL, d.BCARD, d.PO_NUMBER, d.COLOR, d.QTY, d.DYMCNO, d.SONO,
+            $sql = "SELECT d.ROLL, d.BCARD, d.PO_NUMBER, d.COLOR,
+                               d.BODY_QTY, d.RIB_QTY, d.NECK_QTY, d.DYMCNO, d.SONO,
                                d.BUYER, d.STYLE, d.MCDIA, d.CUSTOMER, d.O_T, d.SL,
-                               d.FTYPE, d.FGSM, d.FDIA, d.YTYPE, d.YCOUNT, d.YBRAND,
+                               d.FTYPE, d.FT, d.FGSM, d.FDIA, d.YTYPE, d.YCOUNT, d.YBRAND,
                                d.SILICON, d.NONSILICON, d.NWASH, d.EWASH, d.ENZYME,
                                d.NONENZYME, d.PEACH, d.BRUSH, d.AOP, d.SOFTENER,
                                d.NONSOFTENER, d.OTHERS, d.SHEARING, d.SINGEING, d.HEAT_SET,
@@ -578,7 +583,7 @@ function h($value)
                     <table>
                         <thead>
                             <tr>
-                                <th data-action-header>Action</th><th>Roll</th><th>Batch</th><th>DCOUNT</th><th>PO Number</th><th>Color</th><th>QTY</th><th>MC NO</th><th>SONO</th>
+                                <th data-action-header>Action</th><th>Roll</th><th>Batch</th><th>DCOUNT</th><th>F/T</th><th>PO Number</th><th>Color</th><th>Body Qty</th><th>Rib Qty</th><th>Neck Qty</th><th>MC NO</th><th>SONO</th>
                                 <th>Buyer</th><th>Style</th><th>MC Dia</th><th>Customer</th><th>O / T</th>
                                 <th>SL/VQ</th><th>Fabrics Type</th><th>GSM</th><th>Dia</th>
                                 <th>Yarn Type</th><th>Yarn Count</th><th>Yarn Brand</th><th>Process</th>
@@ -590,7 +595,7 @@ function h($value)
                         </thead>
                         <tbody>
                             <?php if (!$rows): ?>
-                                <tr><td class="empty" colspan="26">No matching delivery records found.</td></tr>
+                                <tr><td class="empty" colspan="29">No matching delivery records found.</td></tr>
                             <?php else: ?>
                                 <?php foreach ($rows as $row): ?>
                                     <tr class="delivery-row"
@@ -610,9 +615,12 @@ function h($value)
                                         <td><?php echo h($row['ROLL']); ?></td>
                                         <td data-batch-cell><?php echo h($row['BCARD']); ?></td>
                                         <td><?php echo h($row['DCOUNT'] ?? 1); ?></td>
+                                        <td data-column="FT"><?php echo h($row['FT']); ?></td>
                                         <td data-column="PO_NUMBER"><?php echo h($row['PO_NUMBER']); ?></td>
                                         <td data-column="COLOR"><?php echo h($row['COLOR']); ?></td>
-                                        <td data-column="QTY"><?php echo h($row['QTY']); ?></td>
+                                        <td data-column="BODY_QTY"><?php echo h($row['BODY_QTY']); ?></td>
+                                        <td data-column="RIB_QTY"><?php echo h($row['RIB_QTY']); ?></td>
+                                        <td data-column="NECK_QTY"><?php echo h($row['NECK_QTY']); ?></td>
                                         <td data-column="DYMCNO"><?php echo h($row['DYMCNO']); ?></td>
                                         <td data-column="SONO"><?php echo h($row['SONO']); ?></td>
                                         <td data-column="BUYER"><?php echo h($row['BUYER']); ?></td>

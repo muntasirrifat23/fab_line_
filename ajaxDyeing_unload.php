@@ -143,9 +143,10 @@ if ($card === '' || strlen($card) > 30) {
     respond(['success' => false, 'message' => 'Enter a valid Batch Card number.'], 400);
 }
 
-$sourceFields = 'BUDAT, BCARD, ROLL, DCOUNT, PO_NUMBER, QTY, SONO, SHIFT, BUYER, STYLE, COLOR,
+$sourceFields = 'BUDAT, BCARD, ROLL, DCOUNT, BATCH_LINE_ID, PO_NUMBER, BODY_QTY, RIB_QTY, NECK_QTY,
+                 SONO, SHIFT, BUYER, STYLE, COLOR,
                  MCNO, MCDIA, CUSTOMER, O_T, SL, FTYPE, FGSM, FDIA, FEEDER_PLAN,
-                 LOT_NO, YTYPE, YCOUNT, YBRAND, CATEGORY, DOP, DID, DYSTART,
+                 LOT_NO, YTYPE, YCOUNT, YBRAND, CATEGORY, FT, DOP, DID, DYSTART,
                  SILICON, NONSILICON, NWASH, EWASH, ENZYME, NONENZYME, PEACH,
                  BRUSH, AOP, SOFTENER, NONSOFTENER, OTHERS, SHEARING, SINGEING,
                  HEAT_SET';
@@ -329,13 +330,13 @@ if ($alreadyUnloaded) {
 
 $insertStmt = $db->prepare(
     'INSERT INTO dyeing_unload
-     (BUDAT, BCARD, ROLL, DCOUNT, PO_NUMBER, QTY, SONO, SHIFT, BUYER, STYLE, COLOR,
+     (BUDAT, BCARD, ROLL, DCOUNT, BATCH_LINE_ID, PO_NUMBER, QTY, BODY_QTY, RIB_QTY, NECK_QTY,
+      SONO, SHIFT, BUYER, STYLE, COLOR,
       MCNO, MCDIA, CUSTOMER, O_T, SL, FTYPE, FGSM, FDIA, FEEDER_PLAN, LOT_NO,
-      YTYPE, YCOUNT, YBRAND, CATEGORY, DOP, DID, DYSTART, SILICON, NONSILICON,
+      YTYPE, YCOUNT, YBRAND, CATEGORY, FT, DOP, DID, DYSTART, SILICON, NONSILICON,
       NWASH, EWASH, ENZYME, NONENZYME, PEACH, BRUSH, AOP, SOFTENER, NONSOFTENER,
       OTHERS, SHEARING, SINGEING, HEAT_SET)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-             ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+     VALUES (' . implode(', ', array_fill(0, 48, '?')) . ')'
 );
 if (!$insertStmt) {
     $db->rollback();
@@ -348,8 +349,12 @@ foreach ($rows as $row) {
     $batchCard = $row['BCARD'];
     $roll = $row['ROLL'];
     $rowDcount = (int) $row['DCOUNT'];
+    $batchLineId = (int)$row['BATCH_LINE_ID'];
     $poNumber = $row['PO_NUMBER'];
-    $qty = $row['QTY'];
+    $qty = dyeingProcessQuantity($row);
+    $bodyQty = $row['BODY_QTY'];
+    $ribQty = $row['RIB_QTY'];
+    $neckQty = $row['NECK_QTY'];
     $sono = $row['SONO'];
     $buyer = $row['BUYER'];
     $style = $row['STYLE'];
@@ -368,6 +373,7 @@ foreach ($rows as $row) {
     $yarnCount = $row['YCOUNT'];
     $yarnBrand = $row['YBRAND'];
     $category = $row['CATEGORY'];
+    $ft = $row['FT'];
     $operatorName = $operator['DY_OP_NAME'];
     $unloadOperatorId = $operator['DY_OP_ID'];
     $startTime = $row['DYSTART'];
@@ -377,13 +383,17 @@ foreach ($rows as $row) {
     }
 
     if (!$insertStmt->bind_param(
-        'sssi' . str_repeat('s', 39),
+        'sssii' . str_repeat('s', 43),
         $budat,
         $batchCard,
         $roll,
         $rowDcount,
+        $batchLineId,
         $poNumber,
         $qty,
+        $bodyQty,
+        $ribQty,
+        $neckQty,
         $sono,
         $shift,
         $buyer,
@@ -403,6 +413,7 @@ foreach ($rows as $row) {
         $yarnCount,
         $yarnBrand,
         $category,
+        $ft,
         $operatorName,
         $unloadOperatorId,
         $startTime,

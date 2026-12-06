@@ -34,7 +34,7 @@ $reportWhere = 't.DCOUNT = (
 $reportThemeStart = $reportConfig['theme_start'];
 $reportThemeEnd = $reportConfig['theme_end'];
 $reportTimeColumns = isset($reportConfig['time_columns']) ? $reportConfig['time_columns'] : [];
-$reportColumnCount = 28 + count($reportTimeColumns);
+$reportColumnCount = 29 + count($reportTimeColumns);
 $processFields = dyeingProcessFieldNames();
 
 $processSelect = [];
@@ -63,6 +63,7 @@ $timeSelectSql = $timeSelect
 $sql = "SELECT
             t.BCARD,
             t.ROLL,
+            t.FT,
             t.DCOUNT,
             t.SINCHARGE,
             t.SUPERVISOR,
@@ -70,7 +71,9 @@ $sql = "SELECT
             t.BMANAGER,
             t.PO_NUMBER,
             t.COLOR,
-            t.QTY,
+            t.BODY_QTY,
+            t.RIB_QTY,
+            t.NECK_QTY,
             {$reportMachine} AS MCNO,
             t.SONO,
             t.BUYER,
@@ -98,6 +101,7 @@ $rows = [];
 $loadError = false;
 try {
     ensureDyeingCountColumn($db, 'dyeing_batch_verification');
+    ensureDyeingProcessColumns($db, 'dyeing_batch_verification');
 } catch (Throwable $error) {
     error_log('Could not initialize DyeingBatch Approval report count field: ' . $error->getMessage());
     http_response_code(500);
@@ -222,9 +226,12 @@ function dyeingReportEscape($value)
             ['ACTION', 'ACTION'],
             ['BCARD', 'Batch'],
             ['ROLL', 'Roll'],
+            ['FT', 'F/T'],
             ['PO_NUMBER', 'PO Number'],
             ['COLOR', 'Color'],
-            ['QTY', 'QTY'],
+            ['BODY_QTY', 'Body Qty'],
+            ['RIB_QTY', 'Rib Qty'],
+            ['NECK_QTY', 'Neck Qty'],
             ['MCNO', 'MCNO'],
             ['SONO', 'SONO'],
             ['BUYER', 'Buyer'],

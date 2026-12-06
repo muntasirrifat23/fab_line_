@@ -767,9 +767,9 @@ unset($_SESSION['dyeing_batch']['saved']);
                             <th class="selection-cell" aria-label="Select"></th>
                             <th>F/T</th>
                             <th>Fabrics Type</th>
-                            <th>Knitting QTY (KG)</th>
-                            <th>Available QTY (KG)</th>
-                            <th>Batch QTY (KG)</th>
+                            <th>Knitting Roll Qty (KG)</th>
+                            <th>Available Roll Qty (KG)</th>
+                            <th>F/T Qty (KG)</th>
                             <th>Color</th>
                             <th>SONO</th>
                             <th>Buyer</th>
@@ -1085,7 +1085,7 @@ unset($_SESSION['dyeing_batch']['saved']);
                     }
                     usedCategories[key] = true;
                     items.push({
-                        category: category,
+                        ft: category,
                         fabric_type: String(row.FTYPE || '').trim(),
                         quantity: Math.round(quantity * 1000) / 1000
                     });
@@ -1172,7 +1172,7 @@ unset($_SESSION['dyeing_batch']['saved']);
                         '<td class="available-qty">' + available + '</td>' +
                         '<td><input type="number" class="qty-input batch-qty-input" min="0.001" max="' +
                         esc(available) + '" step="0.001" value="' + batchQuantity +
-                        '" placeholder="Max ' + esc(available) + '" aria-label="Batch QTY for ' +
+                        '" placeholder="Max ' + esc(available) + '" aria-label="F/T quantity for ' +
                         esc(row.FTYPE) + '"' + (!allocation.selected || !allocation.category || Number(available) <= 0
                             ? ' disabled'
                             : '') + '></td>' +
@@ -1239,7 +1239,7 @@ unset($_SESSION['dyeing_batch']['saved']);
             confirmCreateBtn.title = !dyeingMcnoSelect.value
                 ? 'Select a Dyeing MC No to enable batch creation.'
                 : !selection.items.length || !selection.valid
-                    ? 'Select rows, choose F/T, and enter valid Batch QTY values.'
+                    ? 'Select rows, choose F/T, and enter valid F/T quantity values.'
                     : !hasSelectedProcess
                         ? 'Select at least one Dyeing Process.'
                         : 'Create the batch card.';
@@ -1322,7 +1322,7 @@ unset($_SESSION['dyeing_batch']['saved']);
                 return;
             }
             if (!selected.length || !selection.valid || confirmCreateBtn.disabled) {
-                showMsg('Choose an F/T and enter a valid Batch QTY for at least one fabric type.', 'error');
+                showMsg('Choose an F/T and enter a valid F/T quantity for at least one fabric type.', 'error');
                 return;
             }
 

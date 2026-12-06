@@ -113,8 +113,8 @@ unset($_SESSION['finished_production_operator_id']);
                 <table>
                     <thead>
                         <tr>
-                            <th>Action</th><th>Batch</th><th>DCOUNT</th><th>Roll</th><th>PO Number</th>
-                            <th>Color</th><th>QTY</th><th>MCNO</th><th>SONO</th><th>Buyer</th><th>Style</th>
+                            <th>Action</th><th>Batch</th><th>DCOUNT</th><th>Roll</th><th>F/T</th><th>PO Number</th>
+                            <th>Color</th><th>Body Qty</th><th>Rib Qty</th><th>Neck Qty</th><th>MCNO</th><th>SONO</th><th>Buyer</th><th>Style</th>
                             <th>MC Dia</th><th>Customer</th><th>O / T</th><th>SL/VQ</th><th>Fabrics Type</th>
                             <th>Finish GSM</th><th>Finish Dia</th><th>Yarn Type</th><th>Yarn Count</th>
                             <th>Yarn Brand</th><th>Process</th><th>Shift</th><th>Start Time</th><th>End Time</th>
@@ -122,7 +122,7 @@ unset($_SESSION['finished_production_operator_id']);
                         </tr>
                     </thead>
                     <tbody id="finishedRows">
-                        <tr class="empty-row"><td colspan="27">No rolls scanned yet.</td></tr>
+                        <tr class="empty-row"><td colspan="30">No rolls scanned yet.</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -169,8 +169,9 @@ unset($_SESSION['finished_production_operator_id']);
                 'PEACH', 'BRUSH', 'AOP', 'SOFTENER', 'NONSOFTENER', 'OTHERS'
             ];
             var fieldsBeforeProcess = [
-                ['BCARD', 'Batch'], ['DCOUNT', 'DCOUNT'], ['ROLL', 'Roll'],
-                ['PO_NUMBER', 'PO Number'], ['COLOR', 'Color'], ['QTY', 'QTY'],
+                ['BCARD', 'Batch'], ['DCOUNT', 'DCOUNT'], ['ROLL', 'Roll'], ['FT', 'F/T'],
+                ['PO_NUMBER', 'PO Number'], ['COLOR', 'Color'],
+                ['BODY_QTY', 'Body Qty'], ['RIB_QTY', 'Rib Qty'], ['NECK_QTY', 'Neck Qty'],
                 ['MCNO', 'MCNO'], ['SONO', 'SONO'], ['BUYER', 'Buyer'], ['STYLE', 'Style'],
                 ['MCDIA', 'MC Dia'], ['CUSTOMER', 'Customer'], ['O_T', 'O / T'], ['SL', 'SL/VQ'],
                 ['FTYPE', 'Fabrics Type'], ['FGSM', 'Finish GSM'], ['FDIA', 'Finish Dia'],

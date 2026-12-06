@@ -244,7 +244,7 @@ unset($_SESSION['roll_manual_entry_authorized']);
             <h2 class="panel-title" id="verificationStepTitle">Scan the BCARD QR First, Then Verify Every Roll in That Batch</h2>
             <div class="summary">
                 <div class="summary-item">Batch: <span id="batchNumber">-</span></div>
-                <div class="summary-item">Total QTY: <span id="batchTotalQty">-</span></div>
+                <div class="summary-item">Total F/T Qty: <span id="batchTotalQty">-</span></div>
                 <div class="summary-item">Rolls verified: <span id="verifiedCount">0</span> / <span id="totalCount">0</span></div>
             </div>
             <div class="scanner-layout">
@@ -281,14 +281,14 @@ unset($_SESSION['roll_manual_entry_authorized']);
                 <table>
                     <thead>
                         <tr>
-                            <th>Action</th><th>Roll</th><th>Batch</th><th>PO Number</th><th>Color</th><th>QTY</th>
+                            <th>Action</th><th>Roll</th><th>Batch</th><th>F/T</th><th>PO Number</th><th>Color</th><th>Body Qty</th><th>Rib Qty</th><th>Neck Qty</th>
                             <th>MC NO</th><th>SONO</th><th>Buyer</th><th>Style</th><th>MC Dia</th><th>Customer</th>
                             <th>O / T</th><th>SL/VQ</th><th>Fabrics Type</th><th>GSM</th><th>Dia</th>
                             <th>Yarn Type</th><th>Yarn Count</th><th>Yarn Brand</th><th>Process</th>
                         </tr>
                     </thead>
                     <tbody id="batchRows">
-                        <tr><td class="empty" colspan="21">Scan or enter a BCARD to load its rolls.</td></tr>
+                        <tr><td class="empty" colspan="24">Scan or enter a BCARD to load its rolls.</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -393,18 +393,26 @@ unset($_SESSION['roll_manual_entry_authorized']);
                     ? '-'
                     : verifiedQty.toLocaleString(undefined, {maximumFractionDigits: 3});
                 document.getElementById('verifiedCount').textContent = String(fulfilled.size);
-                document.getElementById('totalCount').textContent = batch ? String(batch.rows.length) : '0';
-                verificationPanel.hidden = Boolean(batch && batch.rows.length > 0 &&
-                    fulfilled.size === batch.rows.length);
+                var expectedRollCount = expectedByRoll.size;
+                document.getElementById('totalCount').textContent = String(expectedRollCount);
+                verificationPanel.hidden = Boolean(batch && expectedRollCount > 0 &&
+                    fulfilled.size === expectedRollCount);
                 saveVerifiedButton.disabled = savingVerifiedRolls || !batch ||
-                    batch.rows.length === 0 || fulfilled.size !== batch.rows.length;
+                    expectedRollCount === 0 || fulfilled.size !== expectedRollCount;
             }
 
             function calculateVerifiedQty(rows) {
                 var total = 0;
                 rows.forEach(function(row) {
                     if (!fulfilled.has(String(row.ROLL))) return;
-                    var qtyText = String(row.QTY || '').replace(/,/g, '').trim();
+                    var quantityField = {
+                        BODY: 'BODY_QTY',
+                        RIB: 'RIB_QTY',
+                        NECK: 'NECK_QTY'
+                    }[String(row.FT || '').trim().toUpperCase()];
+                    var qtyText = quantityField
+                        ? String(row[quantityField] || '').replace(/,/g, '').trim()
+                        : '';
                     var qtyValue = Number(qtyText);
                     if (qtyText !== '' && Number.isFinite(qtyValue)) {
                         total += qtyValue;
@@ -416,15 +424,15 @@ unset($_SESSION['roll_manual_entry_authorized']);
             function renderRows() {
                 if (!batch || !batch.rows.length) {
                     batchPanel.hidden = true;
-                    batchRows.innerHTML = '<tr><td class="empty" colspan="21">Scan or enter a BCARD to load its rolls.</td></tr>';
+                    batchRows.innerHTML = '<tr><td class="empty" colspan="22">Scan or enter a BCARD to load its rolls.</td></tr>';
                     updateSummary();
                     return;
                 }
                 batchPanel.hidden = false;
                 var details = [
-                    'PO_NUMBER', 'COLOR', 'QTY', 'DYMCNO', 'SONO', 'BUYER', 'STYLE',
+                    'FT', 'PO_NUMBER', 'COLOR', 'BODY_QTY', 'RIB_QTY', 'NECK_QTY', 'DYMCNO', 'SONO', 'BUYER', 'STYLE',
                     'MCDIA', 'CUSTOMER', 'O_T', 'SL', 'FTYPE', 'FGSM', 'FDIA',
-                    'YTYPE', 'YCOUNT', 'YBRAND', 'PROCESS'
+                    'YTYPE', 'YCOUNT', 'YBRAND'
                 ];
                 var processFields = [
                     'SILICON', 'NONSILICON', 'NWASH', 'EWASH', 'ENZYME', 'NONENZYME',
@@ -438,7 +446,19 @@ unset($_SESSION['roll_manual_entry_authorized']);
                         String(batch.rows[end].BCARD) === String(batch.rows[start].BCARD)) {
                         end++;
                     }
-                    var totalQty = calculateVerifiedQty(batch.rows.slice(start, end));
+                    var batchRowsForCard = batch.rows.slice(start, end);
+                    var totalQty = calculateVerifiedQty(batchRowsForCard);
+                    var processValues = new Set();
+                    batchRowsForCard.forEach(function(batchRow) {
+                        if (!fulfilled.has(String(batchRow.ROLL))) return;
+                        processFields.forEach(function(processField) {
+                            var processValue = String(batchRow[processField] || '').trim();
+                            if (processValue) processValues.add(processValue);
+                        });
+                    });
+                    var processBadges = Array.from(processValues).map(function(processValue) {
+                        return '<span class="process-badge">' + escapeHtml(processValue) + '</span>';
+                    }).join('');
                     for (var index = start; index < end; index++) {
                         var row = batch.rows[index];
                         var isFulfilled = fulfilled.has(String(row.ROLL));
@@ -453,25 +473,20 @@ unset($_SESSION['roll_manual_entry_authorized']);
                         }
                         if (isFulfilled) {
                             html += details.map(function(field) {
-                                if (field === 'PROCESS') {
-                                    var selected = processFields.filter(function(processField) {
-                                        return String(row[processField] || '').trim() !== '';
-                                    });
-                                    var badges = selected.map(function(processField) {
-                                        return '<span class="process-badge">' + escapeHtml(row[processField]) + '</span>';
-                                    }).join('');
-                                    return '<td><div class="process-badges">' + (badges || '-') + '</div></td>';
-                                }
                                 return '<td>' + escapeHtml(row[field]) + '</td>';
                             }).join('');
                         } else {
                             html += '<td class="pending-details" colspan="' + details.length + '"></td>';
                         }
+                        if (index === start) {
+                            html += '<td rowspan="' + (end - start) + '">' +
+                                '<div class="process-badges">' + (processBadges || '-') + '</div></td>';
+                        }
                         html += '</tr>';
                     }
                     html += '<tr class="batch-total-row">' +
-                        '<td colspan="5">Total QTY :</td>' +
-                        '<td>' + escapeHtml(totalQty.toLocaleString(undefined, {maximumFractionDigits: 3})) + '</td>' +
+                        '<td colspan="6">Total F/T Qty :</td>' +
+                        '<td colspan="3">' + escapeHtml(totalQty.toLocaleString(undefined, {maximumFractionDigits: 3})) + '</td>' +
                         '<td colspan="15"></td>' +
                         '</tr>';
                     start = end;
@@ -558,7 +573,7 @@ unset($_SESSION['roll_manual_entry_authorized']);
                 renderRows();
                 rollInput.value = '';
                 if (manualEntryAuthorized) rollInput.focus();
-                if (fulfilled.size === batch.rows.length) {
+                if (fulfilled.size === expectedByRoll.size) {
                     showMessage('Roll ' + roll + ' verified. All rolls in this batch are complete.', 'success');
                 } else {
                     showMessage('Roll ' + roll + ' verified successfully.', 'success');
@@ -627,7 +642,8 @@ unset($_SESSION['roll_manual_entry_authorized']);
             });
 
             saveVerifiedButton.addEventListener('click', function() {
-                if (!batch || batch.rows.length === 0 || fulfilled.size !== batch.rows.length || savingVerifiedRolls) return;
+                if (!batch || expectedByRoll.size === 0 ||
+                    fulfilled.size !== expectedByRoll.size || savingVerifiedRolls) return;
                 var cardNo = batch.card_no;
                 var rollsToSave = Array.from(fulfilled);
                 savingVerifiedRolls = true;

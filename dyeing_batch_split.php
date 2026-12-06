@@ -446,7 +446,7 @@ if (!isset($_SESSION['username'])) {
         <div class="panel" id="cardPanel" style="display:none;">
             <div class="panel-title"><i class="fa-solid fa-table-list"></i> Card Rolls
                 <span style="margin-left:auto; font-size:0.85rem;">
-                    Total QTY: <strong id="cardTotal" style="color:#059669;">0</strong>
+                    Total F/T Qty: <strong id="cardTotal" style="color:#059669;">0</strong>
                 </span>
             </div>
             <div class="table-scroll">
@@ -455,8 +455,11 @@ if (!isset($_SESSION['username'])) {
                         <tr>
                             <th>Batch</th>
                             <th>ROLL</th>
+                            <th>F/T</th>
                             <th>PO Number</th>
-                            <th>QTY</th>
+                            <th>Body Qty</th>
+                            <th>Rib Qty</th>
+                            <th>Neck Qty</th>
                             <th>Color</th>
                             <th>SONO</th>
                             <th>Buyer</th>
@@ -480,11 +483,11 @@ if (!isset($_SESSION['username'])) {
         </div>
 
         <div class="panel" id="splitPanel" style="display:none;">
-            <div class="panel-title"><i class="fa-solid fa-scissors"></i> Split Qty &amp; Suggestions</div>
+            <div class="panel-title"><i class="fa-solid fa-scissors"></i> Split F/T Qty &amp; Suggestions</div>
             <div class="split-layout">
                 <div class="split-row">
                     <input type="number" id="splitQty" class="qty-input" min="0" step="0.01"
-                        placeholder="Enter Split Qty">
+                        placeholder="Enter Split F/T Qty">
                     <button class="btn btn-green" id="suggestBtn"><i class="fa-solid fa-wand-magic-sparkles"></i> Suggest</button>
                 </div>
                 <div class="split-results">
@@ -599,7 +602,7 @@ if (!isset($_SESSION['username'])) {
             matched.forEach(function(c) {
                 html += '<div class="sugg-item" data-card="' + esc(c.BCARD) + '" style="padding:10px 14px; cursor:pointer; border-bottom:1px solid #eef2f7; font-weight:600;">' +
                     '<i class="fa-solid fa-clipboard"></i> ' + esc(c.BCARD) +
-                    ' <span style="color:#94a3b8; font-weight:500;">(' + c.roll_count + ' roll' + (c.roll_count > 1 ? 's' : '') + ', qty ' + c.total_qty + ')</span>' +
+                    ' <span style="color:#94a3b8; font-weight:500;">(' + c.roll_count + ' roll' + (c.roll_count > 1 ? 's' : '') + ', F/T qty ' + c.total_qty + ')</span>' +
                     '</div>';
             });
             box.innerHTML = html;
@@ -660,7 +663,7 @@ if (!isset($_SESSION['username'])) {
         function renderCardRolls(rolls, total) {
             var tbody = document.getElementById('cardRollsBody');
             if (!rolls.length) {
-                tbody.innerHTML = '<tr class="empty-row"><td colspan="19">No delivered rolls found for this batch card.</td></tr>';
+                tbody.innerHTML = '<tr class="empty-row"><td colspan="20">No delivered rolls found for this batch card.</td></tr>';
                 document.getElementById('cardTotal').textContent = total || 0;
                 return;
             }
@@ -681,8 +684,11 @@ if (!isset($_SESSION['username'])) {
                         '<span class="roll-badge">' + esc(currentCard) + '</span></td>';
                 }
                 html += '<td><span class="roll-badge">' + esc(row.ROLL) + '</span></td>' +
+                    '<td>' + esc(row.FT) + '</td>' +
                     '<td>' + esc(row.PO_NUMBER) + '</td>' +
-                    '<td><strong>' + esc(row.QTY) + '</strong></td>' +
+                    '<td><strong>' + esc(row.BODY_QTY) + '</strong></td>' +
+                    '<td><strong>' + esc(row.RIB_QTY) + '</strong></td>' +
+                    '<td><strong>' + esc(row.NECK_QTY) + '</strong></td>' +
                     '<td>' + esc(row.COLOR) + '</td>' +
                     '<td>' + esc(row.SONO) + '</td>' +
                     '<td>' + esc(row.BUYER) + '</td>' +
@@ -704,8 +710,8 @@ if (!isset($_SESSION['username'])) {
                 html += '</tr>';
             });
             html += '<tr style="background:#ccfbf1; font-weight:800; border-top:2px solid #0f766e;">' +
-                '<td colspan="3" style="text-align:right; color:#065f46;">Total QTY</td>' +
-                '<td style="color:#065f46;">' + esc(total) + '</td>' +
+                '<td colspan="4" style="text-align:right; color:#065f46;">Total F/T Qty</td>' +
+                '<td colspan="3" style="color:#065f46;">' + esc(total) + '</td>' +
                 '<td colspan="15"></td>' +
                 '</tr>';
             tbody.innerHTML = html;
@@ -713,7 +719,7 @@ if (!isset($_SESSION['username'])) {
         }
 
         function qtyOf(roll) {
-            var q = parseFloat(roll.QTY);
+            var q = parseFloat(roll.EFFECTIVE_QTY);
             return isNaN(q) ? 0 : q;
         }
 
@@ -786,7 +792,7 @@ if (!isset($_SESSION['username'])) {
                 return;
             }
             if (isNaN(qty) || qty <= 0) {
-                showMsg('Enter a valid split qty.', 'error');
+                showMsg('Enter a valid split F/T quantity.', 'error');
                 return;
             }
             document.getElementById('splitQty').value = qty;
@@ -798,7 +804,7 @@ if (!isset($_SESSION['username'])) {
             total = Math.round(total * 100) / 100;
 
             if (qty > total) {
-                showMsg('Over Qty: ' + qty + ' exceeds card total (' + total + '). Enter a qty less than ' + total + '.', 'error');
+                showMsg('Over F/T quantity: ' + qty + ' exceeds card total (' + total + '). Enter an F/T quantity less than ' + total + '.', 'error');
                 box.innerHTML = '';
                 document.getElementById('suggestStatus').innerHTML = '';
                 document.getElementById('previewPanel').style.display = 'none';
@@ -807,7 +813,7 @@ if (!isset($_SESSION['username'])) {
             }
 
             if (qty === total) {
-                showMsg('Matched: ' + qty + ' equals the full card total (' + total + '). Keep at least one roll for Part B, so enter a smaller qty.', 'error');
+                showMsg('Matched: ' + qty + ' equals the full card F/T quantity (' + total + '). Keep at least one roll for Part B, so enter a smaller amount.', 'error');
                 box.innerHTML = '';
                 document.getElementById('suggestStatus').innerHTML = '';
                 document.getElementById('previewPanel').style.display = 'none';
@@ -820,20 +826,20 @@ if (!isset($_SESSION['username'])) {
 
             if (res.exact.length === 0 && res.nearest.length === 0) {
                 document.getElementById('suggestStatus').innerHTML =
-                    '<i class="fa-solid fa-circle-exclamation"></i> No combination of rolls matches qty ' + qty + '.';
+                    '<i class="fa-solid fa-circle-exclamation"></i> No combination of rolls matches F/T quantity ' + qty + '.';
                 box.innerHTML = '';
                 document.getElementById('previewPanel').style.display = 'none';
                 return;
             }
 
             document.getElementById('suggestStatus').innerHTML = res.exact.length > 0 ?
-                '<i class="fa-solid fa-circle-check"></i> ' + res.exact.length + ' exact combination(s) found for qty ' + qty + '. Click one to select.' :
+                '<i class="fa-solid fa-circle-check"></i> ' + res.exact.length + ' exact combination(s) found for F/T quantity ' + qty + '. Click one to select.' :
                 '';
 
             var html = '';
             res.exact.forEach(function(c, idx) {
                 var parts = c.ids.map(function(ri) {
-                    return '<b>' + esc(currentRolls[ri].ROLL) + '</b> (' + esc(currentRolls[ri].QTY) + ')';
+                    return '<b>' + esc(currentRolls[ri].ROLL) + '</b> (' + esc(currentRolls[ri].EFFECTIVE_QTY) + ')';
                 });
                 html += '<div class="suggestion" data-idx="' + idx + '" data-exact="1" onclick="selectSuggestion(this)">' +
                     '<span class="combo">' + parts.join(' + ') + ' = <span style="color:#059669;">' + c.sum + '</span></span>' +
@@ -842,7 +848,7 @@ if (!isset($_SESSION['username'])) {
             });
             res.nearest.forEach(function(c, idx) {
                 var parts = c.ids.map(function(ri) {
-                    return '<b>' + esc(currentRolls[ri].ROLL) + '</b> (' + esc(currentRolls[ri].QTY) + ')';
+                    return '<b>' + esc(currentRolls[ri].ROLL) + '</b> (' + esc(currentRolls[ri].EFFECTIVE_QTY) + ')';
                 });
                 html += '<div class="suggestion" data-idx="' + idx + '" data-exact="0" onclick="selectSuggestion(this)">' +
                     '<span class="combo">' + parts.join(' + ') + ' = <span style="color:#d97706;">' + c.sum + '</span></span>' +
@@ -882,14 +888,14 @@ if (!isset($_SESSION['username'])) {
 
             var aRolls = '';
             c.ids.forEach(function(i) {
-                aRolls += '<div class="roll-line"><span class="roll-badge" style="background:#a7f3d0;">' + esc(currentRolls[i].ROLL) + '</span>  Qty: ' + esc(currentRolls[i].QTY) + '</div>';
+                aRolls += '<div class="roll-line"><span class="roll-badge" style="background:#a7f3d0;">' + esc(currentRolls[i].ROLL) + '</span>  F/T Qty: ' + esc(currentRolls[i].EFFECTIVE_QTY) + '</div>';
             });
             var bRolls = '';
             var bSum = 0;
             var bCount = 0;
             currentRolls.forEach(function(r, i) {
                 if (!selIds[i]) {
-                    bRolls += '<div class="roll-line"><span class="roll-badge">' + esc(r.ROLL) + '</span>  Qty: ' + esc(r.QTY) + '</div>';
+                    bRolls += '<div class="roll-line"><span class="roll-badge">' + esc(r.ROLL) + '</span>  F/T Qty: ' + esc(r.EFFECTIVE_QTY) + '</div>';
                     bSum += qtyOf(r);
                     bCount++;
                 }
@@ -921,7 +927,7 @@ if (!isset($_SESSION['username'])) {
             var btn = document.getElementById('splitBtn');
             var old = btn.innerHTML;
             var confirmMessage = 'Part A: ' + currentCard + '-A (' + selectedCombo.sum +
-                ' qty)\nPart B: ' + currentCard + '-B (remaining quantity)';
+                ' F/T quantity)\nPart B: ' + currentCard + '-B (remaining quantity)';
             var confirmation = typeof Swal !== 'undefined' ?
                 Swal.fire({
                     icon: 'warning',

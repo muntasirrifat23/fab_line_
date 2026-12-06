@@ -192,7 +192,8 @@ if ($action === 'load_batch') {
 
     $batchStmt = $db->prepare(
     'SELECT verified.DBVTID, verified.DCOUNT, verified.BUDAT, verified.BCARD, verified.ROLL,
-                verified.PO_NUMBER, verified.QTY, verified.SONO, verified.BUYER,
+                verified.PO_NUMBER, verified.FT, verified.BODY_QTY, verified.RIB_QTY, verified.NECK_QTY,
+                verified.SONO, verified.BUYER,
                 verified.STYLE, verified.COLOR, verified.DYMCNO AS MCNO, verified.MCDIA,
                 verified.CUSTOMER, verified.O_T, verified.SL, verified.FTYPE,
                 verified.FGSM, verified.FDIA, verified.YTYPE, verified.YCOUNT,
@@ -324,12 +325,14 @@ if ($action === 'start_load') {
     }
 
     $batchStmt = $db->prepare(
-        'SELECT verified.DCOUNT, verified.BUDAT, verified.BCARD, verified.ROLL, verified.PO_NUMBER,
-                verified.QTY, verified.SONO, verified.BUYER, verified.STYLE, verified.COLOR,
+        'SELECT verified.DCOUNT, verified.BUDAT, verified.BCARD, verified.ROLL, verified.BATCH_LINE_ID,
+                verified.PO_NUMBER,
+                verified.BODY_QTY, verified.RIB_QTY, verified.NECK_QTY,
+                verified.SONO, verified.BUYER, verified.STYLE, verified.COLOR,
                 verified.DYMCNO AS MCNO, verified.MCDIA, verified.CUSTOMER, verified.O_T, verified.SL,
                 verified.FTYPE, verified.FGSM, verified.FDIA, verified.FEEDER_PLAN,
                 verified.LOT_NO, verified.YTYPE, verified.YCOUNT, verified.YBRAND,
-                verified.CATEGORY, ' . implode(', ', $processProjection) . '
+                verified.CATEGORY, verified.FT, ' . implode(', ', $processProjection) . '
          FROM dyeing_batch_verification verified
          WHERE TRIM(verified.BCARD) = ?
            AND verified.DCOUNT = ?
@@ -363,13 +366,13 @@ if ($action === 'start_load') {
 
     $insertStmt = $db->prepare(
         'INSERT INTO dyeing_load
-         (BUDAT, BCARD, ROLL, DCOUNT, PO_NUMBER, QTY, SONO, SHIFT, BUYER, STYLE, COLOR,
+         (BUDAT, BCARD, ROLL, DCOUNT, BATCH_LINE_ID, PO_NUMBER, QTY, BODY_QTY, RIB_QTY, NECK_QTY,
+          SONO, SHIFT, BUYER, STYLE, COLOR,
           MCNO, MCDIA, CUSTOMER, O_T, SL, FTYPE, FGSM, FDIA, FEEDER_PLAN, LOT_NO,
-          YTYPE, YCOUNT, YBRAND, CATEGORY, DOP, DID, SILICON, NONSILICON, NWASH,
+          YTYPE, YCOUNT, YBRAND, CATEGORY, FT, DOP, DID, SILICON, NONSILICON, NWASH,
           EWASH, ENZYME, NONENZYME, PEACH, BRUSH, AOP, SOFTENER, NONSOFTENER, OTHERS,
           SHEARING, SINGEING, HEAT_SET)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                 ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+          VALUES (' . implode(', ', array_fill(0, 47, '?')) . ')'
     );
     if (!$insertStmt) {
         $db->rollback();
@@ -383,7 +386,11 @@ if ($action === 'start_load') {
         $batchCard = $row['BCARD'];
         $roll = $row['ROLL'];
         $poNumber = $row['PO_NUMBER'];
-        $qty = $row['QTY'];
+        $batchLineId = (int)$row['BATCH_LINE_ID'];
+        $qty = dyeingProcessQuantity($row);
+        $bodyQty = $row['BODY_QTY'];
+        $ribQty = $row['RIB_QTY'];
+        $neckQty = $row['NECK_QTY'];
         $sono = $row['SONO'];
         $buyer = $row['BUYER'];
         $style = $row['STYLE'];
@@ -402,6 +409,7 @@ if ($action === 'start_load') {
         $yarnCount = $row['YCOUNT'];
         $yarnBrand = $row['YBRAND'];
         $category = $row['CATEGORY'];
+        $ft = $row['FT'];
         $processValues = [];
         foreach (dyeingProcessFieldNames() as $processField) {
             $processValues[$processField] = isset($row[$processField]) ? $row[$processField] : '';
@@ -410,13 +418,17 @@ if ($action === 'start_load') {
         $verifiedOperatorId = $operator['DY_OP_ID'];
 
         if (!$insertStmt->bind_param(
-            'sssi' . str_repeat('s', 38),
+            'sssii' . str_repeat('s', 42),
             $budat,
             $batchCard,
             $roll,
             $rowDcount,
+            $batchLineId,
             $poNumber,
             $qty,
+            $bodyQty,
+            $ribQty,
+            $neckQty,
             $sono,
             $shift,
             $buyer,
@@ -436,6 +448,7 @@ if ($action === 'start_load') {
             $yarnCount,
             $yarnBrand,
             $category,
+            $ft,
             $operatorName,
             $verifiedOperatorId,
             $processValues['SILICON'],

@@ -305,8 +305,9 @@ if (!isset($_SESSION['username'])) {
             var cameraFacingMode = 'environment';
             var loadStarted = false;
             var columns = [
-                ['ROLL', 'Roll'], ['BCARD', 'Batch'], ['PO_NUMBER', 'PO Number'], ['COLOR', 'Color'],
-                ['QTY', 'QTY'], ['MCNO', 'MC NO'], ['DCOUNT', 'Load Count'], ['SONO', 'SONO'], ['BUYER', 'Buyer'],
+                ['ROLL', 'Roll'], ['BCARD', 'Batch'], ['FT', 'F/T'], ['PO_NUMBER', 'PO Number'], ['COLOR', 'Color'],
+                ['BODY_QTY', 'Body Qty'], ['RIB_QTY', 'Rib Qty'], ['NECK_QTY', 'Neck Qty'],
+                ['MCNO', 'MC NO'], ['DCOUNT', 'Load Count'], ['SONO', 'SONO'], ['BUYER', 'Buyer'],
                 ['STYLE', 'Style'], ['MCDIA', 'MC Dia'], ['CUSTOMER', 'Customer'], ['O_T', 'O / T'],
                 ['SL', 'SL/VQ'], ['FTYPE', 'Fabrics Type'], ['FGSM', 'GSM'], ['FDIA', 'Dia'],
                 ['YTYPE', 'Yarn Type'], ['YCOUNT', 'Yarn Count'], ['YBRAND', 'Yarn Brand'],
