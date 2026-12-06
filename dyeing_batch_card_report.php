@@ -145,7 +145,7 @@ if ($isDeliveryReport) {
         $deliveryColumnNames[] = strtoupper($column['Field']);
     }
     $deliverySchema->free();
-    foreach (['DBDTID', 'BCARD', 'BATCH_LINE_ID', 'ROLL', 'BODY_QTY', 'RIB_QTY', 'NECK_QTY'] as $requiredColumn) {
+    foreach (['DBDTID', 'BCARD', 'BATCH_LINE_ID', 'ROLL', 'QTY', 'BODY_QTY', 'RIB_QTY', 'NECK_QTY'] as $requiredColumn) {
         if (!in_array($requiredColumn, $deliveryColumnNames, true)) {
             error_log('Dyeing batch delivery report is missing required column: ' . $requiredColumn);
             http_response_code(500);
@@ -159,7 +159,7 @@ if ($isDeliveryReport) {
     $remarksSelect = in_array('DELIVERY_REMARKS', $deliveryColumnNames, true)
         ? "COALESCE(`DELIVERY_REMARKS`, '')"
         : "''";
-    $deliverySql = "SELECT `DBDTID`, `BCARD`, `BATCH_LINE_ID`, `ROLL`,
+    $deliverySql = "SELECT `DBDTID`, `BCARD`, `BATCH_LINE_ID`, `ROLL`, `QTY`,
                            `BODY_QTY`, `RIB_QTY`, `NECK_QTY`,
                            {$ftSelect} AS `FT`,
                            {$remarksSelect} AS `DELIVERY_REMARKS`
@@ -487,8 +487,9 @@ function dyeingReportEscape($value)
             var batchDeliveries = deliveryRows.filter(function(row) {
                 return String(row.BCARD || '').trim() === String(batch).trim();
             });
+            var rollQtyPairsPerRow = 4;
             var rowsPerPage = 34;
-            var recordsPerPage = rowsPerPage;
+            var recordsPerPage = rowsPerPage * rollQtyPairsPerRow;
             var pageCount = Math.max(1, Math.ceil(batchDeliveries.length / recordsPerPage));
             var bodyMarkup = '';
             var finishBodyTotal = 0;
@@ -512,13 +513,13 @@ function dyeingReportEscape($value)
                 );
                 var tableRows = '';
                 for (var rowIndex = 0; rowIndex < rowsPerPage; rowIndex++) {
-                    var delivery = pageRows[rowIndex];
-                    tableRows += '<tr><td>' + (delivery ? escapeHtml(delivery.ROLL) : '') + '</td>' +
-                        '<td>' + (delivery ? escapeHtml(delivery.FT) : '') + '</td>' +
-                        '<td>' + (delivery ? escapeHtml(formatQty(delivery.BODY_QTY)) : '') + '</td>' +
-                        '<td>' + (delivery ? escapeHtml(formatQty(delivery.RIB_QTY)) : '') + '</td>' +
-                        '<td>' + (delivery ? escapeHtml(formatQty(delivery.NECK_QTY)) : '') + '</td>' +
-                        '<td>' + (delivery ? escapeHtml(delivery.DELIVERY_REMARKS) : '') + '</td></tr>';
+                    tableRows += '<tr>';
+                    for (var pairIndex = 0; pairIndex < rollQtyPairsPerRow; pairIndex++) {
+                        var delivery = pageRows[pairIndex * rowsPerPage + rowIndex];
+                        tableRows += '<td>' + (delivery ? escapeHtml(delivery.ROLL) : '') + '</td>' +
+                            '<td>' + (delivery ? escapeHtml(formatQty(delivery.QTY)) : '') + '</td>';
+                    }
+                    tableRows += '</tr>';
                 }
 
                 var metricsFooter = '<table class="delivery-print-footer"><colgroup>' +
@@ -546,9 +547,11 @@ function dyeingReportEscape($value)
 
                 bodyMarkup += '<article class="print-page delivery-print-page">' +
                     '<table class="delivery-measure-table"><colgroup>' +
-                    '<col span="6" style="width:16.667%"></colgroup><thead>' +
-                    '<tr><th>Roll</th><th>F/T</th><th>Body Qty (KG)</th><th>Rib Qty (KG)</th>' +
-                    '<th>Neck Qty (KG)</th><th>Remarks</th></tr>' +
+                    '<col style="width:15%"><col style="width:10%"><col style="width:15%"><col style="width:10%">' +
+                    '<col style="width:15%"><col style="width:10%"><col style="width:15%"><col style="width:10%">' +
+                    '</colgroup><thead>' +
+                    '<tr><th>Roll</th><th>QTY</th><th>Roll</th><th>QTY</th>' +
+                    '<th>Roll</th><th>QTY</th><th>Roll</th><th>QTY</th></tr>' +
                     '</thead><tbody>' + tableRows + '</tbody></table>' +
                     (pageIndex === pageCount - 1 ? metricsFooter : '') +
                     '</article>';
@@ -795,10 +798,29 @@ function dyeingReportEscape($value)
 
         function printBatch(batch) {
             fetch('ajaxDyeing_batch_card_Report.php?batch=' + encodeURIComponent(batch), {
-                headers: {'Accept': 'application/json'}
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
             }).then(function(response) {
-                if (!response.ok) throw new Error('Could not load batch card details for printing.');
-                return response.json();
+                return response.text().then(function(responseText) {
+                    if (response.status === 401 && responseText.trim() === 'SESSION_EXPIRED') {
+                        var sessionError = new Error('Your session has expired.');
+                        sessionError.sessionExpired = true;
+                        throw sessionError;
+                    }
+
+                    var data;
+                    try {
+                        data = JSON.parse(responseText);
+                    } catch (error) {
+                        throw new Error('The server returned an invalid response. Refresh the page and try again.');
+                    }
+                    if (!response.ok) {
+                        throw new Error(data.error || 'Could not load batch card details for printing.');
+                    }
+                    return data;
+                });
             }).then(function(response) {
                 if (!response.success) {
                     throw new Error(response.error || 'Could not load batch card details for printing.');
@@ -806,6 +828,10 @@ function dyeingReportEscape($value)
                 renderPrintReport(batch, response.data || []);
                 window.print();
             }).catch(function(error) {
+                if (error && error.sessionExpired) {
+                    window.location.assign('login.php');
+                    return;
+                }
                 window.alert(error.message);
             });
         }
