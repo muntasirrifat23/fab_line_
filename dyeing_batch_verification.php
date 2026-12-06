@@ -165,17 +165,22 @@ try {
                                CASE
                                    WHEN v.DBVTID IS NULL THEN 'verification'
                                    WHEN (
-                                       COALESCE(v.SINCHARGE = 'FAIL', 0) +
-                                       COALESCE(v.SUPERVISOR = 'FAIL', 0) +
-                                       COALESCE(v.BINCHARGE = 'FAIL', 0) +
-                                       COALESCE(v.BMANAGER = 'FAIL', 0)
-                                   ) > 0 THEN 'fail'
+                                       COALESCE(UPPER(TRIM(v.SINCHARGE)) = 'PASS', 0) +
+                                       COALESCE(UPPER(TRIM(v.SUPERVISOR)) = 'PASS', 0) +
+                                       COALESCE(UPPER(TRIM(v.BINCHARGE)) = 'PASS', 0) +
+                                       COALESCE(UPPER(TRIM(v.BMANAGER)) = 'PASS', 0)
+                                   ) > (
+                                       COALESCE(UPPER(TRIM(v.SINCHARGE)) = 'FAIL', 0) +
+                                       COALESCE(UPPER(TRIM(v.SUPERVISOR)) = 'FAIL', 0) +
+                                       COALESCE(UPPER(TRIM(v.BINCHARGE)) = 'FAIL', 0) +
+                                       COALESCE(UPPER(TRIM(v.BMANAGER)) = 'FAIL', 0)
+                                   ) THEN 'pass'
                                    WHEN (
-                                       COALESCE(v.SINCHARGE = 'PASS', 0) +
-                                       COALESCE(v.SUPERVISOR = 'PASS', 0) +
-                                       COALESCE(v.BINCHARGE = 'PASS', 0) +
-                                       COALESCE(v.BMANAGER = 'PASS', 0)
-                                   ) > 0 THEN 'pass'
+                                       COALESCE(UPPER(TRIM(v.SINCHARGE)) = 'FAIL', 0) +
+                                       COALESCE(UPPER(TRIM(v.SUPERVISOR)) = 'FAIL', 0) +
+                                       COALESCE(UPPER(TRIM(v.BINCHARGE)) = 'FAIL', 0) +
+                                       COALESCE(UPPER(TRIM(v.BMANAGER)) = 'FAIL', 0)
+                                   ) > 0 THEN 'fail'
                                    ELSE 'verification'
                                END AS VERIFICATION_STATUS
                         FROM knitting_batch_delivery d
@@ -378,8 +383,28 @@ function h($value)
         .password-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
         .password-error { margin: 12px 0 0; color: #991b1b; font-weight: 700; }
         .approval-panel { margin-top: 16px; padding-top: 16px; border-top: 1px solid #dbe5e4; }
+        .approval-panel#approvalPanel {
+            width: min(640px, calc(100vw - 32px));
+            max-height: calc(100vh - 32px);
+            margin: auto;
+            padding: 22px;
+            overflow-y: auto;
+            border: 1px solid #c9dedb;
+            border-radius: 16px;
+            background: #fff;
+            box-shadow: 0 20px 50px rgba(15, 23, 42, .3);
+        }
+        .approval-panel#approvalPanel::backdrop { background: rgba(15, 23, 42, .55); }
         .approval-title { margin: 0 0 12px; color: #134e4a; font-size: 1rem; }
-        .approvals { display: grid; grid-template-columns: repeat(4, minmax(150px, 1fr)); gap: 12px; }
+        .approvals {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+            width: 100%;
+            max-width: 560px;
+            margin: 0 auto;
+        }
+        .approvals.single-approval { grid-template-columns: minmax(0, 1fr); max-width: 320px; }
         .approval-item {
             display: flex;
             align-items: center;
@@ -398,13 +423,34 @@ function h($value)
         .approval-choice[data-decision="pass"][aria-pressed="true"] { color: #fff; background: #047857; }
         .approval-choice[data-decision="fail"][aria-pressed="true"] { background: #dc2626; }
         .approval-choice[data-decision="fail"] { background: #64748b; }
-        .approval-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
-        .approval-count { margin: 0; font-weight: 700; }
+        .approval-footer { display: flex; align-items: center; flex-direction: column; gap: 12px; margin-top: 14px; }
+        .approval-actions { display: flex; justify-content: center; gap: 8px; }
+        .cancel-approval { background: #64748b; }
+        .approval-count {
+            margin: 0;
+            font-size: clamp(.65rem, 2.5vw, .95rem);
+            text-align: center;
+            white-space: nowrap;
+            font-weight: 700;
+        }
         .button:disabled { background: #94a3b8; cursor: not-allowed; }
-        .verification-result { margin: 12px 0 0; color: #065f46; font-weight: 700; }
+        .verification-result {
+            margin: 12px 0 0;
+            padding: 12px;
+            border: 1px solid #86efac;
+            border-radius: 8px;
+            color: #065f46;
+            background: #f0fdf4;
+            font-weight: 700;
+        }
+        .verification-result.is-error {
+            border-color: #fecaca;
+            color: #991b1b;
+            background: #fef2f2;
+        }
         @media (max-width: 1000px) {
             .filters { grid-template-columns: repeat(2, minmax(180px, 1fr)); }
-            .approvals { grid-template-columns: repeat(2, minmax(150px, 1fr)); }
+            .approvals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
             .decision-editor { grid-template-columns: repeat(2, minmax(150px, 1fr)); }
         }
         @media (max-width: 600px) {
@@ -417,11 +463,11 @@ function h($value)
             .approvals {
                 width: 100%;
                 min-width: 0;
-                grid-template-columns: minmax(0, 1fr);
+                grid-template-columns: repeat(2, minmax(0, 1fr));
                 gap: 8px;
             }
-            .approval-item { min-width: 0; align-items: center; flex-direction: row; padding: 8px; gap: 6px; }
-            .approval-item > span { min-width: 0; font-size: .82rem; }
+            .approval-item { min-width: 0; align-items: center; flex-direction: column; padding: 8px; gap: 6px; }
+            .approval-item > span { min-width: 0; font-size: .82rem; text-align: center; }
             .approval-options { gap: 4px; }
             .approval-options .button { flex: 1; min-width: 0; padding: 6px 7px; font-size: .78rem; }
             .decision-editor { width: 100%; min-width: 0; grid-template-columns: minmax(0, 1fr); }
@@ -500,9 +546,9 @@ function h($value)
                         <h2 class="approval-title">Edit Batch Approval</h2>
                         <div class="decision-editor" id="decisionEditor"></div>
                     </div>
-                    <div class="approval-panel" id="approvalPanel" hidden>
-                        <h2 class="approval-title">Batch Approval</h2>
-                        <div class="approvals">
+                    <dialog class="approval-panel" id="approvalPanel" aria-labelledby="approvalPanelTitle">
+                        <h2 class="approval-title" id="approvalPanelTitle">Batch Approval</h2>
+                        <div class="approvals<?php echo count($visibleApprovalColumns) === 1 ? ' single-approval' : ''; ?>">
                             <?php foreach ([
                                 ['Shift Incharge', 'SINCHARGE'],
                                 ['Supervisor', 'SUPERVISOR'],
@@ -520,10 +566,13 @@ function h($value)
                         </div>
                         <div class="approval-footer">
                             <p class="approval-count" id="approvalCount" aria-live="polite">Select a PASS or FAIL decision to save.</p>
-                            <button class="button" type="button" id="verificationDoneButton" disabled>Verification Done</button>
+                            <div class="approval-actions">
+                                <button class="button" type="button" id="verificationDoneButton" disabled>Verification</button>
+                                <button class="button cancel-approval" type="button" id="cancelApprovalButton">Cancel</button>
+                            </div>
                         </div>
                         <p class="verification-result" id="verificationResult" role="status" hidden></p>
-                    </div>
+                    </dialog>
                 <?php endif; ?>
                 <div class="table-wrap">
                     <table>
@@ -614,6 +663,7 @@ function h($value)
                 var approvalBatchButtons = Array.from(document.querySelectorAll('.approve-batch'));
                 var approvalCount = document.getElementById('approvalCount');
                 var doneButton = document.getElementById('verificationDoneButton');
+                var cancelApprovalButton = document.getElementById('cancelApprovalButton');
                 var result = document.getElementById('verificationResult');
                 var tabs = Array.from(document.querySelectorAll('.verification-tab'));
                 var rows = Array.from(document.querySelectorAll('.delivery-row'));
@@ -667,6 +717,7 @@ function h($value)
                     }
 
                     result.textContent = message;
+                    result.classList.add('is-error');
                     result.hidden = false;
                     window.setTimeout(function() {
                         reloadPage();
@@ -722,11 +773,16 @@ function h($value)
                     var visibleRows = rows.filter(function(row) {
                         return !row.hidden;
                     });
-                    approvalPanel.hidden = approvalUserRoles.length === 0 || !activeApprovalBatch ||
-                        !visibleRows.some(function(row) {
-                        return row.dataset.batch === activeApprovalBatch &&
-                            row.dataset.rollVerificationDone !== '1';
-                    });
+                    var showApprovalPanel = approvalUserRoles.length > 0 && activeApprovalBatch &&
+                        visibleRows.some(function(row) {
+                            return row.dataset.batch === activeApprovalBatch &&
+                                row.dataset.rollVerificationDone !== '1';
+                        });
+                    if (showApprovalPanel && !approvalPanel.open) {
+                        approvalPanel.showModal();
+                    } else if (!showApprovalPanel && approvalPanel.open) {
+                        approvalPanel.close();
+                    }
                     roleDecisionPanel.hidden = activeStatus === 'verification' ||
                         !activeEditBatch || !visibleRows.some(function(row) {
                             return row.dataset.batch === activeEditBatch;
@@ -762,14 +818,7 @@ function h($value)
                     var decisionValues = Object.keys(decisions).map(function(role) {
                         return decisions[role];
                     });
-                    var passed = decisionValues.filter(function(decision) {
-                        return decision === 'pass';
-                    }).length;
-                    var failed = decisionValues.filter(function(decision) {
-                        return decision === 'fail';
-                    }).length;
-                    approvalCount.textContent = passed + ' PASS, ' + failed +
-                        ' FAIL. Any FAIL keeps the batch failed; PASS with no FAIL approves it.';
+                    approvalCount.textContent = 'More PASS than FAIL is required to approve the batch.';
                     doneButton.disabled = completed || !activeApprovalBatch ||
                         decisionValues.length === 0;
                 }
@@ -782,11 +831,14 @@ function h($value)
                             decisions = {};
                             completed = false;
                             approvalButtons.forEach(function(button) {
+                                button.disabled = false;
                                 button.setAttribute('aria-pressed', 'false');
                             });
+                            doneButton.textContent = 'Verification';
                             updateApprovals();
                         }
                         result.hidden = true;
+                        result.classList.remove('is-error');
                         updateTabs();
                     });
                 });
@@ -799,14 +851,16 @@ function h($value)
                         decisions = {};
                         completed = false;
                         approvalButtons.forEach(function(approvalButton) {
+                            approvalButton.disabled = false;
                             approvalButton.setAttribute('aria-pressed', 'false');
                         });
+                        doneButton.textContent = 'Verification';
                         result.hidden = true;
+                        result.classList.remove('is-error');
                         approvalPanel.querySelector('.approval-title').textContent =
                             'Batch Approval (' + activeApprovalBatch + ')';
                         updateApprovals();
                         updateTabs();
-                        approvalPanel.scrollIntoView({behavior: 'smooth', block: 'center'});
                     });
                 });
 
@@ -829,6 +883,26 @@ function h($value)
                     });
                 });
 
+                cancelApprovalButton.addEventListener('click', function() {
+                    activeApprovalBatch = null;
+                    decisions = {};
+                    completed = false;
+                    approvalButtons.forEach(function(button) {
+                        button.disabled = false;
+                        button.setAttribute('aria-pressed', 'false');
+                    });
+                    doneButton.textContent = 'Verification';
+                    result.hidden = true;
+                    result.classList.remove('is-error');
+                    updateApprovals();
+                    updateTabs();
+                });
+
+                approvalPanel.addEventListener('cancel', function(event) {
+                    event.preventDefault();
+                    cancelApprovalButton.click();
+                });
+
                 doneButton.addEventListener('click', async function() {
                     if (this.disabled) return;
                     var passed = Object.keys(decisions).filter(function(role) {
@@ -837,7 +911,7 @@ function h($value)
                     var failed = Object.keys(decisions).filter(function(role) {
                         return decisions[role] === 'fail';
                     }).length;
-                    var finalStatus = failed > 0 ? 'fail' : (passed > 0 ? 'pass' : 'verification');
+                    var finalStatus = passed > failed ? 'pass' : (failed > 0 ? 'fail' : 'verification');
                     var pendingBatchIds = activeApprovalBatch ? [activeApprovalBatch] : [];
                     var roleColumns = ['SINCHARGE', 'SUPERVISOR', 'BINCHARGE', 'BMANAGER'];
                     var savedDecisions = {};
@@ -849,6 +923,7 @@ function h($value)
 
                     doneButton.disabled = true;
                     result.hidden = true;
+                    result.classList.remove('is-error');
                     try {
                         var response = await fetch('ajaxDyeing_batch_verification.php', {
                             method: 'POST',
@@ -883,17 +958,18 @@ function h($value)
                             button.disabled = true;
                         });
                         var savedStatus = payload.status || finalStatus;
-                        this.textContent = 'Verification ' + savedStatus.toUpperCase();
+                        this.textContent = 'Verification';
                         activeStatus = savedStatus;
                         updateApprovals();
                         updateTabs();
-                        showSuccessAndReload(
-                            'Verification Saved',
-                            'Batch verification data was saved successfully.',
-                            true
-                        );
+                        result.textContent = 'Batch verification data was saved successfully.';
+                        result.hidden = false;
+                        window.setTimeout(function() {
+                            window.location.reload();
+                        }, 3000);
                     } catch (error) {
                         result.textContent = 'Verification was not saved: ' + error.message;
+                        result.classList.add('is-error');
                         result.hidden = false;
                         updateApprovals();
                     }

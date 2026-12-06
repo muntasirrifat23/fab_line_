@@ -23,8 +23,10 @@ function dyeingBatchVerificationState($db, $card, $dcount)
         COALESCE(UPPER(TRIM(verification.BMANAGER)) = 'FAIL', 0))";
     $stmt = $db->prepare(
         'SELECT COUNT(*) AS RECORD_COUNT,
-                SUM(CASE WHEN ' . $passVotes . ' > 0 AND ' . $failVotes . ' = 0 THEN 1 ELSE 0 END) AS PASSED_ROWS,
-                SUM(CASE WHEN ' . $failVotes . ' > 0 THEN 1 ELSE 0 END) AS FAILED_ROWS
+                SUM(CASE WHEN ' . $passVotes . ' > ' . $failVotes . ' THEN 1 ELSE 0 END) AS PASSED_ROWS,
+                SUM(CASE WHEN ' . $failVotes . ' >= ' . $passVotes . ' AND
+                    (' . $passVotes . ' + ' . $failVotes . ') > 0
+                    THEN 1 ELSE 0 END) AS FAILED_ROWS
          FROM dyeing_batch_verification verification
          WHERE TRIM(verification.BCARD) = ? AND verification.DCOUNT = ?'
     );

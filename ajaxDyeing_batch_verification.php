@@ -253,7 +253,7 @@ if ($action === 'update_decisions') {
             'success' => true,
             'message' => 'Role decisions saved for every roll in the Batch Card.',
             'roll_count' => $deliveryCount,
-            'status' => $failCount > 0 ? 'fail' : 'pass'
+            'status' => count($roleColumns) - $failCount > $failCount ? 'pass' : 'fail'
         ]);
     } catch (DomainException $error) {
         if ($inEditTransaction) {
@@ -449,13 +449,32 @@ try {
                     COALESCE(UPPER(TRIM(SUPERVISOR)) = 'FAIL', 0) +
                     COALESCE(UPPER(TRIM(BINCHARGE)) = 'FAIL', 0) +
                     COALESCE(UPPER(TRIM(BMANAGER)) = 'FAIL', 0)
+                ) >= (
+                    COALESCE(UPPER(TRIM(SINCHARGE)) = 'PASS', 0) +
+                    COALESCE(UPPER(TRIM(SUPERVISOR)) = 'PASS', 0) +
+                    COALESCE(UPPER(TRIM(BINCHARGE)) = 'PASS', 0) +
+                    COALESCE(UPPER(TRIM(BMANAGER)) = 'PASS', 0)
+                ) AND (
+                    COALESCE(UPPER(TRIM(SINCHARGE)) = 'FAIL', 0) +
+                    COALESCE(UPPER(TRIM(SUPERVISOR)) = 'FAIL', 0) +
+                    COALESCE(UPPER(TRIM(BINCHARGE)) = 'FAIL', 0) +
+                    COALESCE(UPPER(TRIM(BMANAGER)) = 'FAIL', 0) +
+                    COALESCE(UPPER(TRIM(SINCHARGE)) = 'PASS', 0) +
+                    COALESCE(UPPER(TRIM(SUPERVISOR)) = 'PASS', 0) +
+                    COALESCE(UPPER(TRIM(BINCHARGE)) = 'PASS', 0) +
+                    COALESCE(UPPER(TRIM(BMANAGER)) = 'PASS', 0)
                 ) > 0 THEN 1 ELSE 0 END) AS FAILED_ROWS,
                 SUM(CASE WHEN (
                     COALESCE(UPPER(TRIM(SINCHARGE)) = 'PASS', 0) +
                     COALESCE(UPPER(TRIM(SUPERVISOR)) = 'PASS', 0) +
                     COALESCE(UPPER(TRIM(BINCHARGE)) = 'PASS', 0) +
                     COALESCE(UPPER(TRIM(BMANAGER)) = 'PASS', 0)
-                ) > 0 THEN 1 ELSE 0 END) AS PASSED_ROWS
+                ) > (
+                    COALESCE(UPPER(TRIM(SINCHARGE)) = 'FAIL', 0) +
+                    COALESCE(UPPER(TRIM(SUPERVISOR)) = 'FAIL', 0) +
+                    COALESCE(UPPER(TRIM(BINCHARGE)) = 'FAIL', 0) +
+                    COALESCE(UPPER(TRIM(BMANAGER)) = 'FAIL', 0)
+                ) THEN 1 ELSE 0 END) AS PASSED_ROWS
          FROM dyeing_batch_verification
          WHERE BCARD = ? AND DCOUNT = ?"
     );
@@ -529,9 +548,11 @@ try {
             throw new RuntimeException('Could not determine approval status for ' . $batchId . ': ' . $statusStmt->error);
         }
         $statusRow = $statusStmt->get_result()->fetch_assoc();
-        $batchStatuses[$batchId] = (int)($statusRow['FAILED_ROWS'] ?? 0) > 0
+        $passedRows = (int)($statusRow['PASSED_ROWS'] ?? 0);
+        $failedRows = (int)($statusRow['FAILED_ROWS'] ?? 0);
+        $batchStatuses[$batchId] = $failedRows > 0
             ? 'fail'
-            : ((int)($statusRow['PASSED_ROWS'] ?? 0) > 0 ? 'pass' : 'pending');
+            : ($passedRows === $recordCount ? 'pass' : 'pending');
         $savedCards[] = $batchId;
     }
 
