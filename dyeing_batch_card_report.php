@@ -288,7 +288,7 @@ function dyeingReportEscape($value)
         .print-process-options .process-option { width: 50%; text-align: left; }
         .print-grand-total { font-weight: 700; text-align: right !important; }
         .print-comment { height: 8mm; text-align: left !important; vertical-align: top !important; }
-        .delivery-print-page { padding: 8mm !important; break-before: page; page-break-before: always; }
+        .delivery-print-page { padding: 25.4mm 8mm 10mm !important; break-before: page; page-break-before: always; }
         .delivery-measure-table { border: 1px solid #000 !important; border-collapse: separate !important; border-spacing: 0; }
         .delivery-measure-table th { height: 7mm; padding: 1px 2px; border: 0 !important; border-right: 1px solid #000 !important; border-bottom: 1px solid #000 !important; font-size: 7pt; }
         .delivery-measure-table td { height: 6mm; padding: 1px 2px; border: 0 !important; border-right: 1px solid #000 !important; border-bottom: 1px solid #000 !important; font-size: 7pt; }
