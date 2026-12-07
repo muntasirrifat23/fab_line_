@@ -179,11 +179,12 @@ function dyeingReportEscape($value)
         .table-scroll { overflow: auto; max-height: calc(100vh - 190px); }
         table { width: 100%; min-width: 1850px; border: 1px solid #94a3b8; border-collapse: separate; border-spacing: 0; font-size: .9rem; }
         thead th { position: sticky; top: 0; z-index: 3; padding: 11px 9px; border-right: 1px solid rgba(255,255,255,.2); border-bottom: 3px solid <?php echo dyeingReportEscape($reportThemeEnd); ?>; background: #334155; color: #fff; text-align: left; white-space: nowrap; }
-        tbody td { padding: 9px; border-right: 1px solid #94a3b8; border-bottom: 1px solid #e5e7eb; white-space: nowrap; vertical-align: middle; }
-        .report-table tbody tr.batch-group-start td { border-top: 2px solid #64748b; }
+        tbody td { padding: 9px; border-right: 1px solid #94a3b8; border-bottom: 1px solid #e5e7eb; background: #fff; white-space: nowrap; vertical-align: middle; }
         tbody td.go-to-cell { width: 220px; min-width: 180px; max-width: 220px; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
-        tbody tr:nth-child(even) { background: #f8fafc; }
-        tbody tr:hover { background: #eff6ff; }
+        tbody td.challan-meta-cell { border: 0; border-right: 1px solid #94a3b8; text-align: center; vertical-align: top; }
+        .report-table tbody tr.challan-group-start td,
+        .report-table tbody tr.challan-group-start td.challan-meta-cell { border-top: 1px solid #334155; }
+        .report-table tbody tr.challan-hover td { background: #f3f4f6; }
         .process-list { display: grid; grid-template-columns: repeat(2, max-content); gap: 4px; }
         .process-chip { padding: 3px 7px; border: 1px solid #99d5c9; border-radius: 6px; background: #e6f8f3; color: #075e54; font-size: .78rem; font-weight: 700; }
         .empty-row td, .error-row td { padding: 28px; color: #64748b; text-align: center; font-weight: 700; }
@@ -498,11 +499,13 @@ function dyeingReportEscape($value)
                 groups.get(key).push(row);
             });
 
+            var firstChallanGroup = true;
             groups.forEach(function(group) {
                 group.sort(function(left, right) {
                     return String(left.BCARD || '').localeCompare(String(right.BCARD || ''));
                 });
                 var renderedBatches = new Set();
+                var challanRows = [];
                 var printChallanKey = String(group[0].KCHALLAN || '').trim();
 
                 group.forEach(function(row, index) {
@@ -511,7 +514,8 @@ function dyeingReportEscape($value)
                     var firstChallanRow = index === 0;
                     if (firstBatchRow) renderedBatches.add(batch);
                     var tr = body.insertRow();
-                    if (firstBatchRow) tr.className = 'batch-group-start';
+                    if (firstChallanRow && !firstChallanGroup) tr.className = 'challan-group-start';
+                    challanRows.push(tr);
                     tr.dataset.batch = batch;
                     var actionCell = tr.insertCell();
                     actionCell.className = 'action-column';
@@ -526,15 +530,22 @@ function dyeingReportEscape($value)
                         actionCell.appendChild(printButton);
                     }
 
-                    var challanCell = tr.insertCell();
-                    challanCell.textContent = firstBatchRow ? row.KCHALLAN || '' : '';
+                    if (firstChallanRow) {
+                        var challanCell = tr.insertCell();
+                        challanCell.className = 'challan-meta-cell';
+                        challanCell.rowSpan = group.length;
+                        challanCell.textContent = row.KCHALLAN || '';
 
-                    var goToCell = tr.insertCell();
-                    goToCell.className = 'go-to-cell';
-                    goToCell.textContent = firstBatchRow ? row.TO_NAME || '' : '';
+                        var goToCell = tr.insertCell();
+                        goToCell.className = 'go-to-cell challan-meta-cell';
+                        goToCell.rowSpan = group.length;
+                        goToCell.textContent = row.TO_NAME || '';
 
-                    var vehicleCell = tr.insertCell();
-                    vehicleCell.textContent = firstBatchRow ? row.VEHICLE_NO || '' : '';
+                        var vehicleCell = tr.insertCell();
+                        vehicleCell.className = 'challan-meta-cell';
+                        vehicleCell.rowSpan = group.length;
+                        vehicleCell.textContent = row.VEHICLE_NO || '';
+                    }
 
                     var batchCell = tr.insertCell();
                     batchCell.textContent = firstBatchRow ? batch : '';
@@ -549,6 +560,23 @@ function dyeingReportEscape($value)
                         cell.textContent = value === null || value === undefined ? '' : value;
                     });
                 });
+
+                challanRows.forEach(function(row) {
+                    row.addEventListener('mouseenter', function() {
+                        challanRows.forEach(function(challanRow) {
+                            challanRow.classList.add('challan-hover');
+                        });
+                    });
+                    row.addEventListener('mouseleave', function() {
+                        if (challanRows.some(function(challanRow) {
+                            return challanRow.matches(':hover');
+                        })) return;
+                        challanRows.forEach(function(challanRow) {
+                            challanRow.classList.remove('challan-hover');
+                        });
+                    });
+                });
+                firstChallanGroup = false;
             });
         }
 
