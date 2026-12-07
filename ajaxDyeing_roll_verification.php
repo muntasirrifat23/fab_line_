@@ -86,9 +86,11 @@ if (!isset($_SESSION['username'])) {
 try {
     ensureDyeingProcessColumns($db, 'knitting_batch_delivery');
     ensureDyeingProcessColumns($db, 'dyeing_batch_verification');
+    ensureDyeingBatchLineIdColumn($db, 'dyeing_batch_verification');
     ensureDyeingCountColumn($db, 'dyeing_batch_verification');
     ensureDyeingCountColumn($db, 'dyeing_roll_verification');
     ensureDyeingProcessColumns($db, 'dyeing_roll_verification');
+    ensureDyeingBatchLineIdColumn($db, 'dyeing_roll_verification');
 } catch (Throwable $error) {
     respond(['success' => false, 'message' => 'Could not initialize Roll Verification process fields: ' . $error->getMessage()], 500);
 }
@@ -277,7 +279,9 @@ if ($action === 'save_verified_rolls') {
 
     respond([
         'success' => true,
-        'message' => 'Verified rolls saved.',
+        'message' => $insertedRolls
+            ? 'Verified rolls saved.'
+            : 'These rolls were already saved. No duplicate records were inserted.',
         'inserted_rolls' => $insertedRolls,
         'already_saved_rolls' => $alreadySavedRolls
     ]);
@@ -377,13 +381,25 @@ if ($action === 'load_batch_by_card') {
 requirePassedBatchVerification($db, $card, $dcount);
 
 $rowsStmt = $db->prepare(
-    'SELECT DBVTID, BCARD, ROLL, DCOUNT, PO_NUMBER, COLOR, BODY_QTY, RIB_QTY, NECK_QTY, DYMCNO, SONO, BUYER, STYLE,
-            BATCH_LINE_ID, FT, MCDIA, CUSTOMER, O_T, SL, FTYPE, FGSM, FDIA, YTYPE, YCOUNT, YBRAND,
-            SILICON, NONSILICON, NWASH, EWASH, ENZYME, NONENZYME, PEACH, BRUSH,
-            AOP, SOFTENER, NONSOFTENER, OTHERS, SHEARING, SINGEING, HEAT_SET, DOP, DID
-     FROM dyeing_batch_verification
-     WHERE BCARD = ? AND DCOUNT = ?
-     ORDER BY DBVTID ASC'
+    'SELECT source.DBVTID, source.BCARD, source.ROLL, source.DCOUNT, source.PO_NUMBER, source.COLOR,
+            source.BODY_QTY, source.RIB_QTY, source.NECK_QTY, source.DYMCNO, source.SONO, source.BUYER, source.STYLE,
+            EXISTS (
+                SELECT 1
+                FROM dyeing_roll_verification saved
+                WHERE saved.BCARD = source.BCARD
+                  AND saved.ROLL = source.ROLL
+                  AND saved.DCOUNT = source.DCOUNT
+                  AND saved.BATCH_LINE_ID <=> source.BATCH_LINE_ID
+            ) AS ALREADY_SAVED,
+            source.BATCH_LINE_ID, source.FT, source.MCDIA, source.CUSTOMER, source.O_T, source.SL,
+            source.FTYPE, source.FGSM, source.FDIA, source.YTYPE, source.YCOUNT, source.YBRAND,
+            source.SILICON, source.NONSILICON, source.NWASH, source.EWASH, source.ENZYME,
+            source.NONENZYME, source.PEACH, source.BRUSH, source.AOP, source.SOFTENER,
+            source.NONSOFTENER, source.OTHERS, source.SHEARING, source.SINGEING, source.HEAT_SET,
+            source.DOP, source.DID
+     FROM dyeing_batch_verification AS source
+     WHERE source.BCARD = ? AND source.DCOUNT = ?
+     ORDER BY source.DBVTID ASC'
 );
 if (!$rowsStmt) {
     respond(['success' => false, 'message' => 'Could not prepare batch roll lookup: ' . $db->error], 500);

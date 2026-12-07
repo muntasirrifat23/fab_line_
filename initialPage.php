@@ -690,12 +690,12 @@ mysqli_close($db);
                             <i class="fas fa-qrcode"></i> Roll Verification
                         </button>
 
-                        <button class="w3-button w3-teal" name="dyeing_load" id="dyeing_load">
-                            <i class="fas fa-dolly"></i> Dyeing Load
-                        </button>
-
                         <button class="w3-button w3-teal" name="dyeing_batch_transfer" id="dyeing_batch_transfer">
                             <i class="fas fa-right-left"></i> Batch Transfer
+                        </button>
+
+                        <button class="w3-button w3-teal" name="dyeing_load" id="dyeing_load">
+                            <i class="fas fa-dolly"></i> Dyeing Load
                         </button>
 
                         <button class="w3-button w3-teal" name="dyeing_unload" id="dyeing_unload">

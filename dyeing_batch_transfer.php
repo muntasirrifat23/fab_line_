@@ -197,7 +197,7 @@ $csrfToken = $_SESSION['batch_transfer_csrf'];
                 <button class="button" type="submit"><i class="fas fa-search"></i> Search</button>
                 <button class="button clear" type="reset">Clear</button>
             </form>
-            <p class="status" id="status" role="status" aria-live="polite">Loading dyeing-loaded rolls...</p>
+            <p class="status" id="status" role="status" aria-live="polite">Loading roll-verified rolls ready for Dyeing Load...</p>
         </section>
 
         <section class="panel">
@@ -213,7 +213,7 @@ $csrfToken = $_SESSION['batch_transfer_csrf'];
                         </tr>
                     </thead>
                     <tbody id="results">
-                        <tr><td class="empty" colspan="25">Loading dyeing-loaded rolls...</td></tr>
+                        <tr><td class="empty" colspan="25">Loading roll-verified rolls...</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -314,7 +314,7 @@ $csrfToken = $_SESSION['batch_transfer_csrf'];
 
             function renderRows() {
                 if (!rows.length) {
-                    results.innerHTML = '<tr><td class="empty" colspan="25">No matching dyeing-loaded rolls were found.</td></tr>';
+                    results.innerHTML = '<tr><td class="empty" colspan="25">No matching rolls ready for Dyeing Load were found.</td></tr>';
                     return;
                 }
 
@@ -352,11 +352,11 @@ $csrfToken = $_SESSION['batch_transfer_csrf'];
                         }).join('') +
                             '<td>' + escapeHtml(row.MCNO) + '</td>' +
                             '<td><div class="machine-change">' +
-                            '<select data-roll-id="' + escapeHtml(row.DLTID) +
+                            '<select data-roll-id="' + escapeHtml(row.DRVTID) +
                             '" data-original="' + escapeHtml(row.MCNO) + '">' +
                             makeMachineOptions(row.MCNO) + '</select>' +
                             '<button type="button" class="button update-button" data-update-roll="' +
-                            escapeHtml(row.DLTID) + '"><i class="fas fa-check"></i> Update</button>' +
+                            escapeHtml(row.DRVTID) + '"><i class="fas fa-check"></i> Update</button>' +
                             '</div></td>' +
                             fields.slice(4).map(function(field) {
                             if (field === 'PROCESS') {
@@ -381,7 +381,7 @@ $csrfToken = $_SESSION['batch_transfer_csrf'];
                 var batch = document.getElementById('batchSearch').value.trim();
                 var poNumber = document.getElementById('poSearch').value.trim();
                 var budat = document.getElementById('dateSearch').value;
-                showStatus('Loading dyeing-loaded rolls...');
+                showStatus('Loading roll-verified rolls ready for Dyeing Load...');
                 return request('search', {batch: batch, po_number: poNumber, budat: budat}).then(function(data) {
                     rows = data.rows;
                     renderRows();
@@ -425,7 +425,7 @@ $csrfToken = $_SESSION['batch_transfer_csrf'];
                 var rollId = button.dataset.updateRoll;
                 var select = button.closest('tr').querySelector('select[data-roll-id]');
                 var selectedRow = rows.filter(function(row) {
-                    return String(row.DLTID) === String(rollId);
+                    return String(row.DRVTID) === String(rollId);
                 })[0];
                 var rollNumber = selectedRow ? String(selectedRow.ROLL || '') : '';
                 if (!select || !select.value) {
@@ -446,7 +446,7 @@ $csrfToken = $_SESSION['batch_transfer_csrf'];
                     mcno: newMcno
                 }).then(function(data) {
                     rows.forEach(function(row) {
-                        if (String(row.DLTID) === String(data.updated.roll_id)) {
+                        if (String(row.DRVTID) === String(data.updated.roll_id)) {
                             row.MCNO = data.updated.mcno;
                         }
                     });

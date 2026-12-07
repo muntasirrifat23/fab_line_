@@ -200,6 +200,8 @@ unset($_SESSION['roll_manual_entry_authorized']);
         .pending-row td:first-child { background: #fff7ed; }
         .fulfilled-row td { background: #dcfce7; }
         .fulfilled-row td:first-child { background: #d1fae5; }
+        .saved-row td { background: #dbeafe; }
+        .saved-row td:first-child { background: #bfdbfe; }
         .pending-details { height: 36px; }
         .batch-total-row td { color: #123b39; background: #ecfdf5; font-weight: 800; }
         .batch-total-row td:first-child { text-align: right; }
@@ -322,7 +324,9 @@ unset($_SESSION['roll_manual_entry_authorized']);
             var verificationStepTitle = document.getElementById('verificationStepTitle');
             var expectedByRoll = new Map();
             var fulfilled = new Set();
+            var alreadySavedRolls = new Set();
             var messageTimer = null;
+            var refreshAfterMessage = false;
             var processing = false;
             var savingVerifiedRolls = false;
             var scanner = null;
@@ -398,7 +402,8 @@ unset($_SESSION['roll_manual_entry_authorized']);
                 verificationPanel.hidden = Boolean(batch && expectedRollCount > 0 &&
                     fulfilled.size === expectedRollCount);
                 saveVerifiedButton.disabled = savingVerifiedRolls || !batch ||
-                    expectedRollCount === 0 || fulfilled.size !== expectedRollCount;
+                    expectedRollCount === 0 || fulfilled.size !== expectedRollCount ||
+                    alreadySavedRolls.size === expectedRollCount;
             }
 
             function calculateVerifiedQty(rows) {
@@ -461,11 +466,15 @@ unset($_SESSION['roll_manual_entry_authorized']);
                     }).join('');
                     for (var index = start; index < end; index++) {
                         var row = batch.rows[index];
-                        var isFulfilled = fulfilled.has(String(row.ROLL));
-                        html += '<tr class="' + (isFulfilled ? 'fulfilled-row' : 'pending-row') + '">' +
-                            '<td>' + (isFulfilled
+                        var rollNumber = String(row.ROLL);
+                        var isSaved = alreadySavedRolls.has(rollNumber);
+                        var isFulfilled = fulfilled.has(rollNumber);
+                        html += '<tr class="' + (isSaved ? 'saved-row' : (isFulfilled ? 'fulfilled-row' : 'pending-row')) + '">' +
+                            '<td>' + (isSaved
+                                ? '<span class="fulfilled-badge"><i class="fas fa-database"></i> ALREADY SAVED</span>'
+                                : (isFulfilled
                                 ? '<span class="fulfilled-badge"><i class="fas fa-circle-check"></i> FULFILLED</span>'
-                                : '<span class="pending-badge"><i class="fas fa-hourglass-half"></i> PENDING</span>') + '</td>' +
+                                : '<span class="pending-badge"><i class="fas fa-hourglass-half"></i> PENDING</span>')) + '</td>' +
                             '<td>' + escapeHtml(row.ROLL) + '</td>';
                         if (index === start) {
                             html += '<td data-batch-cell rowspan="' + (end - start) + '">' +
@@ -512,7 +521,7 @@ unset($_SESSION['roll_manual_entry_authorized']);
 
             function loadScannedBatch(rawValue, isManualEntry) {
                 var cardNo = extractBatchValue(rawValue);
-                if (!cardNo || processing) return;
+                if (!cardNo || processing || refreshAfterMessage) return;
                 if (isManualEntry && !manualEntryAuthorized) {
                     showMessage('Enter a valid password and select Unlock first.', 'warning', 2000, 'Manual Entry Locked');
                     return;
@@ -520,11 +529,49 @@ unset($_SESSION['roll_manual_entry_authorized']);
                 processing = true;
                 verifyButton.disabled = true;
                 loadBatchByCard(cardNo, isManualEntry).then(function(loadedBatch) {
+                    var expectedRolls = new Set(loadedBatch.rows.map(function(row) {
+                        return String(row.ROLL);
+                    }));
+                    var savedRolls = new Set(loadedBatch.rows.filter(function(row) {
+                        return Number(row.ALREADY_SAVED) === 1;
+                    }).map(function(row) {
+                        return String(row.ROLL);
+                    }));
+                    if (expectedRolls.size > 0 && savedRolls.size === expectedRolls.size) {
+                        refreshAfterMessage = true;
+                        batch = null;
+                        expectedByRoll.clear();
+                        fulfilled.clear();
+                        alreadySavedRolls.clear();
+                        scanInputLabel.textContent = 'Batch Card (BCARD)';
+                        rollInput.placeholder = 'Scan or enter BCARD';
+                        verifyButton.textContent = 'Load Batch';
+                        verificationStepTitle.textContent =
+                            'Scan the BCARD QR First, Then Verify Every Roll in That Batch';
+                        renderRows();
+                        showMessage(
+                            'Batch ' + loadedBatch.card_no + ' is already roll verified.',
+                            'info',
+                            3000,
+                            'Already Roll Verified'
+                        );
+                        window.setTimeout(function() {
+                            window.location.reload();
+                        }, 3100);
+                        return;
+                    }
+
                     batch = loadedBatch;
                     fulfilled.clear();
+                    alreadySavedRolls.clear();
                     expectedByRoll.clear();
                     batch.rows.forEach(function(batchRow) {
-                        expectedByRoll.set(String(batchRow.ROLL), batchRow);
+                        var rollNumber = String(batchRow.ROLL);
+                        expectedByRoll.set(rollNumber, batchRow);
+                        if (Number(batchRow.ALREADY_SAVED) === 1) {
+                            alreadySavedRolls.add(rollNumber);
+                            fulfilled.add(rollNumber);
+                        }
                     });
                     scanInputLabel.textContent = 'Roll Number';
                     rollInput.placeholder = 'Scan or enter roll number';
@@ -539,7 +586,7 @@ unset($_SESSION['roll_manual_entry_authorized']);
                     showMessage(error.message || 'Could not load the scanned batch.', 'error');
                 }).finally(function() {
                     processing = false;
-                    verifyButton.disabled = !manualEntryAuthorized;
+                    verifyButton.disabled = refreshAfterMessage || !manualEntryAuthorized;
                     rollInput.value = '';
                     if (manualEntryAuthorized) rollInput.focus();
                 });
@@ -564,7 +611,14 @@ unset($_SESSION['roll_manual_entry_authorized']);
                     return;
                 }
                 if (fulfilled.has(roll)) {
-                    showMessage('Roll ' + roll + ' already verified.', 'warning');
+                    showMessage(
+                        alreadySavedRolls.has(roll)
+                            ? 'Roll ' + roll + ' is already saved in the Roll Verification table.'
+                            : 'Roll ' + roll + ' already verified in this scan.',
+                        'info',
+                        2500,
+                        alreadySavedRolls.has(roll) ? 'Already Saved' : 'Already Verified'
+                    );
                     rollInput.value = '';
                     if (manualEntryAuthorized) rollInput.focus();
                     return;
@@ -582,6 +636,7 @@ unset($_SESSION['roll_manual_entry_authorized']);
 
             rollForm.addEventListener('submit', function(event) {
                 event.preventDefault();
+                if (refreshAfterMessage) return;
                 if (batch) {
                     verifyRoll(rollInput.value, true);
                 } else {
@@ -665,18 +720,22 @@ unset($_SESSION['roll_manual_entry_authorized']);
                     });
                 }).then(function(data) {
                     if (data.inserted_rolls && data.inserted_rolls.length) {
+                        var messageText = 'Batch ' + cardNo + ': verified rolls saved successfully. Rolls: ' +
+                            data.inserted_rolls.join(', ') + '.';
+                        if (data.already_saved_rolls && data.already_saved_rolls.length) {
+                            messageText += ' Already saved: ' + data.already_saved_rolls.join(', ') + '.';
+                        }
                         showMessage(
-                            'Batch ' + cardNo + ': verified rolls saved successfully. Rolls: ' +
-                                data.inserted_rolls.join(', ') + '.',
+                            messageText,
                             'success',
                             3000
                         );
                     } else {
                         showMessage(
-                            'Batch ' + cardNo + ': these rolls were already saved. Rolls: ' +
-                                rollsToSave.join(', ') + '.',
-                            'warning',
-                            3000
+                            data.message || ('Batch ' + cardNo + ': all selected rolls were already saved.'),
+                            'info',
+                            3000,
+                            'Already Saved'
                         );
                     }
                 }).catch(function(error) {
@@ -702,7 +761,7 @@ unset($_SESSION['roll_manual_entry_authorized']);
             function handleScannerResult(decodedText) {
                 var scanValue = batch ? extractRollValue(decodedText) : extractBatchValue(decodedText);
                 var now = Date.now();
-                if (!scanValue || (batch && fulfilled.has(scanValue)) ||
+                if (!scanValue || refreshAfterMessage || (batch && fulfilled.has(scanValue)) ||
                     (scanValue === lastScannerRoll && now - lastScannerTime < 2000)) return;
                 lastScannerRoll = scanValue;
                 lastScannerTime = now;

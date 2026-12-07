@@ -506,12 +506,6 @@ try {
         }
         $currentCountRow = $currentCountStmt->get_result()->fetch_assoc();
         $dcount = max(1, (int) $currentCountRow['DCOUNT']);
-        if (dyeingBatchHasRollVerification($db, $batchId, $dcount)) {
-            throw new DomainException(
-                'Batch ' . $batchId . ' cannot be changed because Roll Verification has already started.'
-            );
-        }
-
         $shiftIncharge = isset($decisions['SINCHARGE']) ? strtoupper($decisions['SINCHARGE']) : null;
         $supervisor = isset($decisions['SUPERVISOR']) ? strtoupper($decisions['SUPERVISOR']) : null;
         $batchIncharge = isset($decisions['BINCHARGE']) ? strtoupper($decisions['BINCHARGE']) : null;

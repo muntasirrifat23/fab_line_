@@ -32,12 +32,15 @@ try {
     ensureDyeingBatchLineSchema($db);
     ensureDyeingBatchLineIdColumn($db, 'dyeing_batch_verification');
     ensureDyeingBatchLineIdColumn($db, 'dyeing_load');
+    ensureDyeingBatchLineIdColumn($db, 'dyeing_roll_verification');
     ensureDyeingProcessColumns($db, 'dyeing_batch_card');
     ensureDyeingProcessColumns($db, 'knitting_batch_delivery');
     ensureDyeingProcessColumns($db, 'dyeing_batch_verification');
     ensureDyeingProcessColumns($db, 'dyeing_load');
+    ensureDyeingProcessColumns($db, 'dyeing_roll_verification');
     ensureDyeingCountColumn($db, 'dyeing_batch_verification');
     ensureDyeingCountColumn($db, 'dyeing_load');
+    ensureDyeingCountColumn($db, 'dyeing_roll_verification');
 } catch (Throwable $error) {
     respond(['success' => false, 'message' => 'Could not initialize Dyeing Load process fields: ' . $error->getMessage()], 500);
 }
@@ -60,16 +63,16 @@ $action = $_SERVER['REQUEST_METHOD'] === 'POST'
 $processFields = dyeingProcessFieldNames();
 $processProjection = [];
 foreach ($processFields as $processField) {
-    $processProjection[] = "COALESCE(verified.`$processField`, '') AS `$processField`";
+    $processProjection[] = "COALESCE(rollVerified.`$processField`, '') AS `$processField`";
 }
-$passCount = "(COALESCE(UPPER(TRIM(verified.SINCHARGE)) = 'PASS', 0) +
-    COALESCE(UPPER(TRIM(verified.SUPERVISOR)) = 'PASS', 0) +
-    COALESCE(UPPER(TRIM(verified.BINCHARGE)) = 'PASS', 0) +
-    COALESCE(UPPER(TRIM(verified.BMANAGER)) = 'PASS', 0))";
-$failCount = "(COALESCE(UPPER(TRIM(verified.SINCHARGE)) = 'FAIL', 0) +
-    COALESCE(UPPER(TRIM(verified.SUPERVISOR)) = 'FAIL', 0) +
-    COALESCE(UPPER(TRIM(verified.BINCHARGE)) = 'FAIL', 0) +
-    COALESCE(UPPER(TRIM(verified.BMANAGER)) = 'FAIL', 0))";
+$passCount = "(COALESCE(UPPER(TRIM(approved.SINCHARGE)) = 'PASS', 0) +
+    COALESCE(UPPER(TRIM(approved.SUPERVISOR)) = 'PASS', 0) +
+    COALESCE(UPPER(TRIM(approved.BINCHARGE)) = 'PASS', 0) +
+    COALESCE(UPPER(TRIM(approved.BMANAGER)) = 'PASS', 0))";
+$failCount = "(COALESCE(UPPER(TRIM(approved.SINCHARGE)) = 'FAIL', 0) +
+    COALESCE(UPPER(TRIM(approved.SUPERVISOR)) = 'FAIL', 0) +
+    COALESCE(UPPER(TRIM(approved.BINCHARGE)) = 'FAIL', 0) +
+    COALESCE(UPPER(TRIM(approved.BMANAGER)) = 'FAIL', 0))";
 $passFilter = '(' . $passCount . ' > 0 AND ' . $failCount . ' = 0)';
 if ($action === 'verify_operator') {
     if (isset($_GET['manual']) && $_GET['manual'] === '1' && empty($_SESSION['roll_manual_entry_authorized'])) {
@@ -191,19 +194,28 @@ if ($action === 'load_batch') {
     }
 
     $batchStmt = $db->prepare(
-    'SELECT verified.DBVTID, verified.DCOUNT, verified.BUDAT, verified.BCARD, verified.ROLL,
-                verified.PO_NUMBER, verified.FT, verified.BODY_QTY, verified.RIB_QTY, verified.NECK_QTY,
-                verified.SONO, verified.BUYER,
-                verified.STYLE, verified.COLOR, verified.DYMCNO AS MCNO, verified.MCDIA,
-                verified.CUSTOMER, verified.O_T, verified.SL, verified.FTYPE,
-                verified.FGSM, verified.FDIA, verified.YTYPE, verified.YCOUNT,
-                verified.YBRAND, ' . implode(', ', $processProjection) . ',
-                verified.DOP, verified.DID, verified.CREATEDAT
-         FROM dyeing_batch_verification verified
-         WHERE TRIM(verified.BCARD) = ?
-           AND verified.DCOUNT = ?
-           AND ' . $passFilter . '
-         ORDER BY verified.DBVTID ASC'
+    'SELECT rollVerified.DRVTID, rollVerified.DCOUNT, rollVerified.BUDAT, rollVerified.BCARD, rollVerified.ROLL,
+                rollVerified.PO_NUMBER, rollVerified.BODY_QTY, rollVerified.RIB_QTY, rollVerified.NECK_QTY,
+                rollVerified.SONO, rollVerified.BUYER,
+                rollVerified.STYLE, rollVerified.COLOR, rollVerified.MCNO, rollVerified.MCDIA,
+                rollVerified.CUSTOMER, rollVerified.O_T, rollVerified.SL, rollVerified.FTYPE,
+                rollVerified.FGSM, rollVerified.FDIA, rollVerified.FEEDER_PLAN, rollVerified.LOT_NO,
+                rollVerified.YTYPE, rollVerified.YCOUNT, rollVerified.YBRAND, rollVerified.CATEGORY,
+                rollVerified.FT, ' . implode(', ', $processProjection) . ',
+                rollVerified.DOP, rollVerified.DID
+         FROM dyeing_roll_verification AS rollVerified
+         WHERE TRIM(rollVerified.BCARD) = ?
+           AND rollVerified.DCOUNT = ?
+           AND EXISTS (
+               SELECT 1
+               FROM dyeing_batch_verification AS approved
+               WHERE TRIM(approved.BCARD) = TRIM(rollVerified.BCARD)
+                 AND TRIM(approved.ROLL) = TRIM(rollVerified.ROLL)
+                 AND approved.DCOUNT = rollVerified.DCOUNT
+                 AND approved.BATCH_LINE_ID <=> rollVerified.BATCH_LINE_ID
+                 AND ' . $passFilter . '
+           )
+         ORDER BY rollVerified.DRVTID ASC'
     );
     if (!$batchStmt) {
         respond(['success' => false, 'message' => 'Could not prepare batch lookup: ' . $db->error], 500);
@@ -325,19 +337,27 @@ if ($action === 'start_load') {
     }
 
     $batchStmt = $db->prepare(
-        'SELECT verified.DCOUNT, verified.BUDAT, verified.BCARD, verified.ROLL, verified.BATCH_LINE_ID,
-                verified.PO_NUMBER,
-                verified.BODY_QTY, verified.RIB_QTY, verified.NECK_QTY,
-                verified.SONO, verified.BUYER, verified.STYLE, verified.COLOR,
-                verified.DYMCNO AS MCNO, verified.MCDIA, verified.CUSTOMER, verified.O_T, verified.SL,
-                verified.FTYPE, verified.FGSM, verified.FDIA, verified.FEEDER_PLAN,
-                verified.LOT_NO, verified.YTYPE, verified.YCOUNT, verified.YBRAND,
-                verified.CATEGORY, verified.FT, ' . implode(', ', $processProjection) . '
-         FROM dyeing_batch_verification verified
-         WHERE TRIM(verified.BCARD) = ?
-           AND verified.DCOUNT = ?
-           AND ' . $passFilter . '
-         ORDER BY verified.DBVTID ASC'
+        'SELECT rollVerified.DCOUNT, rollVerified.BUDAT, rollVerified.BCARD, rollVerified.ROLL, rollVerified.BATCH_LINE_ID,
+                    rollVerified.PO_NUMBER,
+                    rollVerified.BODY_QTY, rollVerified.RIB_QTY, rollVerified.NECK_QTY,
+                    rollVerified.SONO, rollVerified.BUYER, rollVerified.STYLE, rollVerified.COLOR,
+                    rollVerified.MCNO, rollVerified.MCDIA, rollVerified.CUSTOMER, rollVerified.O_T, rollVerified.SL,
+                    rollVerified.FTYPE, rollVerified.FGSM, rollVerified.FDIA, rollVerified.FEEDER_PLAN,
+                    rollVerified.LOT_NO, rollVerified.YTYPE, rollVerified.YCOUNT, rollVerified.YBRAND,
+                    rollVerified.CATEGORY, rollVerified.FT, ' . implode(', ', $processProjection) . '
+             FROM dyeing_roll_verification AS rollVerified
+             WHERE TRIM(rollVerified.BCARD) = ?
+               AND rollVerified.DCOUNT = ?
+               AND EXISTS (
+                   SELECT 1
+                   FROM dyeing_batch_verification AS approved
+                   WHERE TRIM(approved.BCARD) = TRIM(rollVerified.BCARD)
+                     AND TRIM(approved.ROLL) = TRIM(rollVerified.ROLL)
+                     AND approved.DCOUNT = rollVerified.DCOUNT
+                     AND approved.BATCH_LINE_ID <=> rollVerified.BATCH_LINE_ID
+                     AND ' . $passFilter . '
+               )
+             ORDER BY rollVerified.DRVTID ASC'
     );
     if (!$batchStmt) {
         $db->rollback();

@@ -218,7 +218,11 @@ ensureDyeingBatchLineIdColumn($db, 'dyeing_batch_verification');
         if ($conditions) {
             $sql .= ' WHERE ' . implode(' AND ', $conditions);
         }
-        $sql .= " ORDER BY d.BCARD ASC, VERIFICATION_STATUS ASC, d.DBDTID DESC";
+        $sql .= " ORDER BY (
+                      SELECT MAX(recent.DBDTID)
+                      FROM knitting_batch_delivery recent
+                      WHERE recent.BCARD = d.BCARD
+                  ) DESC, d.BCARD ASC, VERIFICATION_STATUS ASC, d.DBDTID DESC";
         $stmt = $db->prepare($sql);
 
         if (!$stmt) {
@@ -764,11 +768,10 @@ function h($value)
                         var actionCell = row.querySelector('[data-action-cell]');
                         actionCell.hidden = !isVisible;
                         row.querySelector('[data-action-cell]').rowSpan = 1;
-                        var isRollVerificationDone = row.dataset.rollVerificationDone === '1';
                         row.querySelector('.approve-batch').hidden =
-                            isRollVerificationDone || approvalUserRoles.length === 0;
+                            approvalUserRoles.length === 0;
                         row.querySelector('.edit-verification').hidden =
-                            !isApprovalAdmin || isRollVerificationDone ||
+                            !isApprovalAdmin || row.dataset.rollVerificationDone === '1' ||
                             (status !== 'pass' && status !== 'fail');
                         var batchCell = row.querySelector('[data-batch-cell]');
                         batchCell.hidden = false;
@@ -783,8 +786,7 @@ function h($value)
                     });
                     var showApprovalPanel = approvalUserRoles.length > 0 && activeApprovalBatch &&
                         visibleRows.some(function(row) {
-                            return row.dataset.batch === activeApprovalBatch &&
-                                row.dataset.rollVerificationDone !== '1';
+                            return row.dataset.batch === activeApprovalBatch;
                         });
                     if (showApprovalPanel && !approvalPanel.open) {
                         approvalPanel.showModal();
@@ -854,7 +856,7 @@ function h($value)
                 approvalBatchButtons.forEach(function(button) {
                     button.addEventListener('click', function() {
                         var row = this.closest('.delivery-row');
-                        if (!row || row.dataset.rollVerificationDone === '1') return;
+                        if (!row) return;
                         activeApprovalBatch = row.dataset.batch;
                         decisions = {};
                         completed = false;

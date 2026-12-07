@@ -16,9 +16,9 @@ if (!isset($_SESSION['username'])) {
 }
 
 try {
-    ensureDyeingProcessColumns($db, 'dyeing_load');
+    ensureDyeingProcessColumns($db, 'dyeing_roll_verification');
+    ensureDyeingCountColumn($db, 'dyeing_roll_verification');
     ensureDyeingCountColumn($db, 'dyeing_load');
-    ensureDyeingCountColumn($db, 'dyeing_unload');
 } catch (Throwable $error) {
     respond(['success' => false, 'message' => 'Could not initialize Batch Transfer fields: ' . $error->getMessage()], 500);
 }
@@ -55,21 +55,30 @@ if ($action === 'search') {
         }
     }
 
-    $sql = "SELECT DLTID, BCARD, DCOUNT, ROLL, FT, PO_NUMBER, COLOR, BODY_QTY, RIB_QTY, NECK_QTY, MCNO,
-                   SONO, BUYER, STYLE, MCDIA, CUSTOMER, O_T, SL, FTYPE, FGSM, FDIA,
-                   YTYPE, YCOUNT, YBRAND, SILICON, NONSILICON, NWASH, EWASH, ENZYME,
-                   NONENZYME, PEACH, BRUSH, AOP, SOFTENER, NONSOFTENER, OTHERS
-            FROM dyeing_load
-            WHERE NOT EXISTS (
-                  SELECT 1
-                  FROM dyeing_unload AS unloaded
-                  WHERE TRIM(unloaded.BCARD) = TRIM(dyeing_load.BCARD)
-                    AND unloaded.DCOUNT = dyeing_load.DCOUNT
+    $sql = "SELECT verified.DRVTID, verified.BCARD, verified.DCOUNT, verified.ROLL, verified.FT,
+                   verified.PO_NUMBER, verified.COLOR, verified.BODY_QTY, verified.RIB_QTY,
+                   verified.NECK_QTY, verified.MCNO, verified.SONO, verified.BUYER, verified.STYLE,
+                   verified.MCDIA, verified.CUSTOMER, verified.O_T, verified.SL, verified.FTYPE,
+                   verified.FGSM, verified.FDIA, verified.YTYPE, verified.YCOUNT, verified.YBRAND,
+                   verified.SILICON, verified.NONSILICON, verified.NWASH, verified.EWASH,
+                   verified.ENZYME, verified.NONENZYME, verified.PEACH, verified.BRUSH, verified.AOP,
+                   verified.SOFTENER, verified.NONSOFTENER, verified.OTHERS
+            FROM dyeing_roll_verification AS verified
+            WHERE verified.DCOUNT = (
+                  SELECT MAX(current_cycle.DCOUNT)
+                  FROM dyeing_batch_verification AS current_cycle
+                  WHERE TRIM(current_cycle.BCARD) = TRIM(verified.BCARD)
               )
-              AND (? = '' OR BCARD LIKE CONCAT('%', ?, '%'))
-              AND (? = '' OR PO_NUMBER LIKE CONCAT('%', ?, '%'))
-              AND (? = '' OR BUDAT = ?)
-            ORDER BY BCARD ASC, DLTID ASC";
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM dyeing_load AS loaded
+                  WHERE TRIM(loaded.BCARD) = TRIM(verified.BCARD)
+                    AND loaded.DCOUNT = verified.DCOUNT
+              )
+              AND (? = '' OR verified.BCARD LIKE CONCAT('%', ?, '%'))
+              AND (? = '' OR verified.PO_NUMBER LIKE CONCAT('%', ?, '%'))
+              AND (? = '' OR verified.BUDAT = ?)
+            ORDER BY verified.BCARD ASC, verified.DRVTID ASC";
     $stmt = $db->prepare($sql);
     if (!$stmt) {
         respond(['success' => false, 'message' => 'Could not prepare Batch Transfer search: ' . $db->error], 500);
@@ -78,7 +87,7 @@ if ($action === 'search') {
     if (!$stmt->execute()) {
         $message = $stmt->error;
         $stmt->close();
-        respond(['success' => false, 'message' => 'Could not search loaded rolls: ' . $message], 500);
+        respond(['success' => false, 'message' => 'Could not search roll-verified rolls: ' . $message], 500);
     }
 
     $result = $stmt->get_result();
@@ -131,18 +140,23 @@ if ($action === 'save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         respond(['success' => false, 'message' => 'Could not start the transfer transaction: ' . $db->error], 500);
     }
     $currentStmt = $db->prepare(
-        'SELECT loaded.MCNO
-         FROM dyeing_load loaded
-         WHERE loaded.DLTID = ?
+        'SELECT verified.MCNO
+         FROM dyeing_roll_verification AS verified
+         WHERE verified.DRVTID = ?
+           AND verified.DCOUNT = (
+               SELECT MAX(current_cycle.DCOUNT)
+               FROM dyeing_batch_verification AS current_cycle
+               WHERE TRIM(current_cycle.BCARD) = TRIM(verified.BCARD)
+           )
            AND NOT EXISTS (
                SELECT 1
-               FROM dyeing_unload unloaded
-               WHERE TRIM(unloaded.BCARD) = TRIM(loaded.BCARD)
-                 AND unloaded.DCOUNT = loaded.DCOUNT
+               FROM dyeing_load AS loaded
+               WHERE TRIM(loaded.BCARD) = TRIM(verified.BCARD)
+                 AND loaded.DCOUNT = verified.DCOUNT
            )
          FOR UPDATE'
     );
-    $updateStmt = $db->prepare('UPDATE dyeing_load SET MCNO = ? WHERE DLTID = ?');
+    $updateStmt = $db->prepare('UPDATE dyeing_roll_verification SET MCNO = ? WHERE DRVTID = ?');
     if (!$currentStmt || !$updateStmt) {
         $error = $db->error;
         if ($currentStmt) {
@@ -161,7 +175,7 @@ if ($action === 'save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $currentStmt->close();
         $updateStmt->close();
         $db->rollback();
-        respond(['success' => false, 'message' => 'Could not verify the selected roll: ' . $error], 500);
+        respond(['success' => false, 'message' => 'Could not verify the selected Roll Verification record: ' . $error], 500);
     }
     $currentResult = $currentStmt->get_result();
     $currentRow = $currentResult->fetch_assoc();
@@ -170,7 +184,7 @@ if ($action === 'save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$currentRow) {
         $updateStmt->close();
         $db->rollback();
-        respond(['success' => false, 'message' => 'The selected loaded roll was not found. No change was saved.'], 404);
+        respond(['success' => false, 'message' => 'The selected Roll Verification record is not available before Dyeing Load. No change was saved.'], 404);
     }
     if ((string) $currentRow['MCNO'] === $mcno) {
         $updateStmt->close();
@@ -190,7 +204,7 @@ if ($action === 'save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     respond([
         'success' => true,
-        'message' => 'Machine assignment updated for one roll.',
+        'message' => 'Machine assignment updated for one Roll Verification record.',
         'updated' => ['roll_id' => $rollId, 'mcno' => $mcno]
     ]);
 }
