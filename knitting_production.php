@@ -1193,7 +1193,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
       border-bottom: 1px solid #e5e7eb;
       border-right: 1px solid #e5e7eb;
       word-break: break-word;
-      background: #ffffff;
+      background: #ffffff; 
     }
     .kc-field:nth-child(2n) { border-right: none; }
     .kc-field-full { grid-column: 1 / -1; border-right: none; }
