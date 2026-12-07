@@ -1,6 +1,6 @@
 <?php
 error_reporting(E_ALL);
-ini_set('display_errors', '0');
+ini_set('display_errors', '1');
 
 include 'config.php';
 date_default_timezone_set('Asia/Dhaka');
@@ -118,7 +118,7 @@ try {
     $fileDefinitions = [
         [
             'name' => 'Knitting.csv',
-            'path' => __DIR__ . '/../html/www/var/fabline_csv_upload/Knitting.csv',
+            'path' => __DIR__ . DIRECTORY_SEPARATOR . 'Knitting.csv',
             'table' => 'knitting_input',
             'column_map' => $knittingMap,
             'extra_columns' => ['BUDAT', 'CBUDAT'],
@@ -127,7 +127,7 @@ try {
         ],
         [
             'name' => 'Yarn_Material.csv',
-            'path' => __DIR__ . '/../html/www/var/fabline_csv_upload/Yarn_Material.csv',
+            'path' => __DIR__ . DIRECTORY_SEPARATOR . 'Yarn_Material.csv',
             'table' => 'yarn_material',
             'column_map' => $yarnMap,
             'extra_columns' => ['BUDAT', 'YIBUDAT'],
@@ -142,13 +142,6 @@ try {
         }
         if (!is_file($definition['path']) || !is_readable($definition['path'])) {
             throw new RuntimeException($definition['name'] . ' is not a readable file.');
-        }
-        if (!is_writable(dirname($definition['path']))) {
-            throw new RuntimeException(
-                'Import cancelled: the PHP web-server user cannot delete ' . $definition['name'] .
-                ' from its CSV folder. Give that folder write and execute permission, then retry. ' .
-                'No rows were imported.'
-            );
         }
 
         $handle = fopen($definition['path'], 'rb');
@@ -261,31 +254,14 @@ try {
         $jobs[$jobIndex]['handle'] = null;
     }
 
+    $deleteFailed = false;
     foreach ($jobs as $job) {
-        $unlinkWarning = null;
-        set_error_handler(function ($severity, $message) use (&$unlinkWarning) {
-            if ($severity === E_WARNING) {
-                $unlinkWarning = $message;
-                return true;
-            }
-            return false;
-        });
-        try {
-            $deleted = unlink($job['path']);
-        } finally {
-            restore_error_handler();
-        }
-
-        if (!$deleted) {
-            error_log(
-                'CSV import succeeded but ' . $job['name'] . ' could not be deleted: ' .
-                ($unlinkWarning ? $unlinkWarning : 'unlink returned false')
-            );
+        if (!unlink($job['path'])) {
+            $deleteFailed = true;
             $messages[] = [
                 'type' => 'warning',
                 'text' => $job['name'] . ': Success: ' . $job['imported'] .
-                    ' row(s), Failed: 0. Import succeeded, but the CSV file could not be deleted. ' .
-                    'Do not import this file again until it has been removed, to avoid duplicate rows.'
+                    ' row(s), Failed: 0. Import succeeded, but the CSV file could not be deleted.'
             ];
             continue;
         }
@@ -296,7 +272,7 @@ try {
         ];
     }
 
-    renderCsvImportResult(true, $messages, $rowResults);
+    renderCsvImportResult(!$deleteFailed, $messages, $rowResults);
 } catch (RuntimeException $error) {
     if ($transactionStarted) {
         $db->rollback();
@@ -314,3 +290,4 @@ try {
         }
     }
 }
+?>

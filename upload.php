@@ -18,6 +18,31 @@ function normalizeCsvImportHeader($value)
     return trim($value, '_');
 }
 
+function normalizeCsvImportValue($value)
+{
+    if ($value === null) {
+        return null;
+    }
+
+    $value = (string)$value;
+    if ($value === '') {
+        return null;
+    }
+
+    if (!mb_check_encoding($value, 'UTF-8')) {
+        $converted = @mb_convert_encoding($value, 'UTF-8', 'Windows-1252');
+        if (is_string($converted) && $converted !== '') {
+            $value = $converted;
+        }
+    }
+
+    // Normalize non-breaking spaces (common in Excel-exported CSVs) to regular spaces.
+    $value = str_replace("\xC2\xA0", ' ', $value);
+    $value = trim($value);
+
+    return $value === '' ? null : $value;
+}
+
 function bindAndExecuteCsvRow($statement, array $values, $fileName, $rowNumber)
 {
     $types = str_repeat('s', count($values));
@@ -115,10 +140,12 @@ try {
         'MATERIAL_NO' => 'MATERIAL_NO',
         'MATERIAL_DESCRIPTION' => 'MATERIAL_DESCRIPTION'
     ];
+    $csvImportDir = '/fabline_csv_upload';
+
     $fileDefinitions = [
         [
             'name' => 'Knitting.csv',
-            'path' => __DIR__ . DIRECTORY_SEPARATOR . 'Knitting.csv',
+            'path' => $csvImportDir . DIRECTORY_SEPARATOR . 'Knitting.csv',
             'table' => 'knitting_input',
             'column_map' => $knittingMap,
             'extra_columns' => ['BUDAT', 'CBUDAT'],
@@ -127,7 +154,7 @@ try {
         ],
         [
             'name' => 'Yarn_Material.csv',
-            'path' => __DIR__ . DIRECTORY_SEPARATOR . 'Yarn_Material.csv',
+            'path' => $csvImportDir . DIRECTORY_SEPARATOR . 'Yarn_Material.csv',
             'table' => 'yarn_material',
             'column_map' => $yarnMap,
             'extra_columns' => ['BUDAT', 'YIBUDAT'],
@@ -231,8 +258,8 @@ try {
                     continue;
                 }
                 $index = $job['header_map'][$csvColumn];
-                $value = isset($row[$index]) ? trim((string)$row[$index]) : '';
-                $values[] = $value === '' ? null : $value;
+                $rawValue = isset($row[$index]) ? (string)$row[$index] : '';
+                $values[] = normalizeCsvImportValue($rawValue);
             }
             foreach ($job['extra_values'] as $extraValue) {
                 $values[] = $extraValue;
