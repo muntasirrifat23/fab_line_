@@ -930,6 +930,9 @@ if (isset($db) && $db) {
             var isPass = (String(row.INSPECTION_CATEGORY || '').toLowerCase() === 'pass');
             var isReject = (String(row.INSPECTION_CATEGORY || '').toLowerCase() === 'rejection');
             var isFail = (String(row.QC_STATUS || '').toLowerCase() === 'failed' || isReject);
+            var reportQuantity = isReject
+                ? (row.REJECT_QTY || row.RQTY || '')
+                : (row.UPDATE_QTY || row.UQTY || '');
 
             return '' +
                 '<div id="rowPdfCard" style="position:relative;width:1100px;margin:0 auto;padding:18px 20px 16px 20px;background:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#000000;font-size:9.5px;box-sizing:border-box;">' +
@@ -973,7 +976,7 @@ if (isset($db) && $db) {
                 '<td style="width:20%;border:1px solid #000000;"><b>Production Order :</b> ' + esc(row.PO_NUMBER || row.KPTID) + '</td>' +
                 '<td style="width:20%;border:1px solid #000000;"><b>Sales Order :</b> ' + esc(row.SONO) + '</td>' +
                 '<td style="width:14%;border:1px solid #000000;"><b>Shift :</b> ' + esc(row.SHIFT) + '</td>' +
-                '<td style="width:14%;border:1px solid #000000;"><b>Quantity :</b> ' + esc(row.UPDATE_QTY || row.UQTY || '') + '</td>' +
+                '<td style="width:14%;border:1px solid #000000;"><b>Quantity :</b> ' + esc(reportQuantity) + '</td>' +
                 '</tr>' +
                 '<tr>' +
                 '<td style="border:1px solid #000000;"><b>F/Name :</b> ' + esc(row.FTYPE || row.FABRICS_TYPE) + '</td>' +
