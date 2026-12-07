@@ -529,6 +529,19 @@ $isFinishingUser = $user === 'f01' || $userType === 'finishing_operator';
           </div>
 
           <div class="col-6 col-md-4 mb-3 d-flex">
+            <div class="report-card w-100 knitting-report-card knitting-report-card--card">
+              <form method="POST" action="dyeing_batch_card_report.php" class="h-100 w-100">
+                <button type="submit" class="btn btn-report">
+                  <i class="fa-solid fa-id-card card-btn"></i>
+                  <span class="floor-text">
+                    <span>Batch Card Report</span>
+                  </span>
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <div class="col-6 col-md-4 mb-3 d-flex">
             <div class="report-card w-100 knitting-report-card knitting-report-card--delivery">
               <form method="POST" action="knitting_batch_delivery_report.php" class="h-100 w-100">
                 <button type="submit" class="btn btn-report">

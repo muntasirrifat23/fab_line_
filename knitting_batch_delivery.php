@@ -271,7 +271,7 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
         </header>
 
         <section class="panel" id="deliveryPanel">
-            <h2 class="panel-title">Scan a Batch Card QR, then scan knitting rolls. Each roll is matched by PO Number, Fabrics Type and Color.</h2>
+            <h2 class="panel-title">Scan one Batch Card QR and finish its remaining quantity before scanning the next batch. Each roll is matched by PO Number, Fabrics Type and Color.</h2>
             <div class="message" id="message" role="status" aria-live="polite"></div>
             <div class="batch-summary">
                 <div class="summary-item">Rolls scanned: <span id="scannedCount">0</span> · Quantity groups: <span id="expectedCount">0</span></div>
@@ -673,17 +673,19 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
             function renderBatchSelection() {
                 var batchItems = [];
                 loadedBatches.forEach(function(loadedBatch, cardNo) {
-                    var activeClass = batch && String(batch.card_no) === String(cardNo)
-                        ? ' is-active'
-                        : '';
+                    var isActive = batch && String(batch.card_no) === String(cardNo);
+                    var activeClass = isActive ? ' is-active' : '';
                     batchItems.push(
                         '<div class="batch-selection-item' + activeClass + '">' +
                         '<button class="remove-roll-button remove-batch-button" type="button" data-remove-batch="' +
                         escapeHtml(cardNo) + '" aria-label="Remove Batch ' + escapeHtml(cardNo) +
                         '" title="Remove Batch ' + escapeHtml(cardNo) + '"' +
-                        (delivered ? ' disabled' : '') + '>' + trashIconMarkup() + '</button>' +
+                        (delivered || !isActive || scannedRolls.size > 0 ? ' disabled' : '') +
+                        '>' + trashIconMarkup() + '</button>' +
                         '<button class="batch-selection-number" type="button" data-select-batch="' +
-                        escapeHtml(cardNo) + '">' + escapeHtml(cardNo) + '</button>' +
+                        escapeHtml(cardNo) + '"' +
+                        (delivered || !isActive ? ' disabled' : '') + '>' +
+                        escapeHtml(cardNo) + '</button>' +
                         '</div>'
                     );
                 });
@@ -711,7 +713,7 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                             ? '<button class="remove-roll-button" type="button" data-remove-completed-batch-index="' +
                                 groupIndex + '" data-remove-completed-row-index="' + rowIndex +
                                 '" aria-label="Remove roll" title="Remove roll"' +
-                                (delivered ? ' disabled' : '') + '>' + trashIconMarkup() + '</button>'
+                                ' disabled>' + trashIconMarkup() + '</button>'
                             : '<button class="remove-roll-button" type="button" data-remove-roll-index="' +
                                 Array.from(scannedRolls.keys()).indexOf(String(row.ROLL)) +
                                 '" aria-label="Remove roll" title="Remove roll"' +
@@ -761,7 +763,7 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                                 'data-remove-completed-batch-index="' + groupIndex +
                                 '" data-remove-completed-row-index="' + rowIndex +
                                 '" aria-label="Remove roll" title="Remove roll"' +
-                                (delivered ? ' disabled' : '') + '>' + trashIconMarkup() + '</button></td>';
+                                ' disabled>' + trashIconMarkup() + '</button></td>';
                         } else if (!group.completed) {
                             var currentIndex = Array.from(scannedRolls.keys()).indexOf(String(row.ROLL));
                             rowsHtml += '<td><button class="remove-roll-button" type="button" data-remove-roll-index="' +
@@ -798,7 +800,7 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
             }
 
             function saveCurrentBatch() {
-                if (!batch || !scannedRolls.size || batchAlreadyDelivered) return false;
+                if (!batch || !scannedRolls.size || batchAlreadyDelivered || !isCurrentBatchComplete()) return false;
                 completedBatches.push({
                     card_no: batch.card_no,
                     target_qty: Number(batch.target_qty) || 0,
@@ -825,18 +827,12 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
             }
 
             function removeCompletedRoll(batchIndex, rowIndex) {
-                if (delivered) return;
-                var savedBatch = completedBatches[batchIndex];
-                if (!savedBatch) return;
-                var removedRoll = savedBatch.rows.splice(rowIndex, 1)[0];
-                if (!removedRoll) return;
-                if (!savedBatch.rows.length) {
-                    remarksByBatch.delete(String(savedBatch.card_no));
-                    completedBatches.splice(batchIndex, 1);
-                }
-                renderScannedRows();
-                showMessage('Roll ' + removedRoll.ROLL + ' removed. You can scan or enter it again.', 'info');
-                rollInput.focus();
+                if (delivered || !completedBatches[batchIndex]) return;
+                showScanPopup(
+                    'This batch is already complete. Its rolls cannot be changed after moving to the next batch.',
+                    'Batch Already Completed',
+                    'warning'
+                );
             }
 
             function activateBatch(response) {
@@ -846,21 +842,42 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                     renderBatchSelection();
                     return;
                 }
-                if (batch && scannedRolls.size && !batchAlreadyDelivered) {
-                    saveCurrentBatch();
-                }
-                loadedBatches.set(String(response.card_no), response);
-                batch = response;
-                scannedRolls.clear();
                 var savedBatchIndex = completedBatches.findIndex(function(savedBatch) {
                     return String(savedBatch.card_no) === String(response.card_no);
                 });
                 if (savedBatchIndex !== -1) {
-                    var savedBatch = completedBatches.splice(savedBatchIndex, 1)[0];
-                    savedBatch.rows.forEach(function(savedRow) {
-                        scannedRolls.set(String(savedRow.ROLL), savedRow);
-                    });
+                    showScanPopup(
+                        'Batch Card ' + response.card_no + ' is already complete. Continue with the next batch instead.',
+                        'Batch Already Completed',
+                        'warning'
+                    );
+                    return;
                 }
+                if (batch && !batchAlreadyDelivered && !isCurrentBatchComplete()) {
+                    showScanPopup(
+                        'Finish all remaining roll quantity for Batch Card ' + batch.card_no +
+                            ' before scanning another batch.',
+                        'Complete Current Batch First',
+                        'warning'
+                    );
+                    return;
+                }
+                if (batch && batchAlreadyDelivered) {
+                    loadedBatches.delete(String(batch.card_no));
+                    batch = null;
+                    scannedRolls.clear();
+                } else if (batch && !saveCurrentBatch()) {
+                    showScanPopup(
+                        'Finish all remaining roll quantity for Batch Card ' + batch.card_no +
+                            ' before scanning another batch.',
+                        'Complete Current Batch First',
+                        'warning'
+                    );
+                    return;
+                }
+                loadedBatches.set(String(response.card_no), response);
+                batch = response;
+                scannedRolls.clear();
                 if (Number(response.remaining_qty) <= 0.0005) {
                     batchAlreadyDelivered = true;
                     var delivery = response.delivery || {};
@@ -893,19 +910,15 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
             function removeBatch(cardNo) {
                 if (delivered) return;
                 var batchKey = String(cardNo);
-                if (!loadedBatches.has(batchKey)) return;
+                if (!loadedBatches.has(batchKey) || !batch ||
+                    String(batch.card_no) !== batchKey || scannedRolls.size > 0) return;
 
                 loadedBatches.delete(batchKey);
-                completedBatches = completedBatches.filter(function(savedBatch) {
-                    return String(savedBatch.card_no) !== batchKey;
-                });
                 remarksByBatch.delete(batchKey);
-                if (batch && String(batch.card_no) === batchKey) {
-                    batch = null;
-                    scannedRolls.clear();
-                    batchAlreadyDelivered = false;
-                    alreadyDeliveredMessage = '';
-                }
+                batch = null;
+                scannedRolls.clear();
+                batchAlreadyDelivered = false;
+                alreadyDeliveredMessage = '';
                 renderBatchSelection();
                 renderScannedRows();
                 showMessage('Batch Card ' + batchKey + ' and its scanned rolls were removed. Scan its Batch Card QR again to add it back.', 'info');
@@ -932,8 +945,21 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
 
                 Promise.resolve().then(function() {
                     if (delivered) return;
-                    if (!loadedBatches.size) {
-                        showScanPopup('Scan one or more Batch Card QRs before scanning a roll.', 'Batch Card Required', 'warning');
+                    if (!batch || !loadedBatches.has(String(batch.card_no))) {
+                        showScanPopup('Scan a Batch Card QR before scanning its rolls.', 'Batch Card Required', 'warning');
+                        return;
+                    }
+                    if (batchAlreadyDelivered) {
+                        showScanPopup(alreadyDeliveredMessage, 'Batch Already Delivered', 'error');
+                        return;
+                    }
+                    if (isCurrentBatchComplete()) {
+                        showScanPopup(
+                            'All remaining quantity for Batch Card ' + batch.card_no +
+                                ' is fulfilled. Scan the next Batch Card QR.',
+                            'Batch Quantity Fulfilled',
+                            'success'
+                        );
                         return;
                     }
                     var duplicateRoll = scannedRolls.has(roll) || completedBatches.some(function(savedBatch) {
@@ -945,66 +971,36 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                         showScanPopup('Roll ' + roll + ' has already been scanned for this challan.');
                         return;
                     }
-                    var cardNos = Array.from(loadedBatches.keys());
-                    if (batch) {
-                        cardNos = [String(batch.card_no)].concat(cardNos.filter(function(cardNo) {
-                            return String(cardNo) !== String(batch.card_no);
-                        }));
-                    }
-                    return api('load_batch_by_roll', {card_nos: cardNos, roll: roll}).then(function(response) {
-                        var deliveryGroups = getDeliveryGroups();
-                        var selectedCandidate = null;
-                        var bestOverQuantity = null;
-                        response.candidates.some(function(candidate) {
-                            var candidateBatch = loadedBatches.get(String(candidate.card_no));
-                            if (!candidateBatch) return false;
-                            var currentGroup = deliveryGroups.find(function(group) {
-                                return String(group.card_no) === String(candidate.card_no);
-                            });
-                            var pendingByGroup = currentGroup
-                                ? getPendingQtyByGroup(currentGroup.rows)
-                                : new Map();
-                            var allocations = allocatePendingRoll(candidateBatch.groups, pendingByGroup, candidate.roll);
-                            if (!allocations) {
-                                var availableQty = matchingDeliveryGroups(candidateBatch.groups, candidate.roll)
-                                    .reduce(function(total, group) {
-                                        var groupId = String(group.GROUP_ID);
-                                        return total + Math.max(
-                                            0,
-                                            Number(group.REMAINING_QTY) - (pendingByGroup.get(groupId) || 0)
-                                        );
-                                    }, 0);
-                                var overQty = Number(candidate.roll.QTY) - availableQty;
-                                if (!bestOverQuantity || overQty < bestOverQuantity.overQty) {
-                                    bestOverQuantity = {
-                                        cardNo: candidate.card_no,
-                                        availableQty: availableQty,
-                                        overQty: overQty
-                                    };
-                                }
-                                return false;
-                            }
-                            candidate.roll.allocations = allocations;
-                            selectedCandidate = candidate;
-                            return true;
+                    return api('load_batch_by_roll', {
+                        card_nos: [String(batch.card_no)],
+                        roll: roll
+                    }).then(function(response) {
+                        var candidate = response.candidates.find(function(item) {
+                            return String(item.card_no) === String(batch.card_no);
                         });
+                        if (!candidate) throw new Error('This roll does not match the active Batch Card.');
 
-                        if (!selectedCandidate) {
-                            if (bestOverQuantity) {
-                                throw new Error(
-                                    'OVER QUANTITY: Roll ' + roll + ' exceeds the remaining ' +
-                                    formatQty(bestOverQuantity.availableQty) +                                     ' KG across its F/T lines in Batch Card ' +
-                                    bestOverQuantity.cardNo + ' by ' + formatQty(bestOverQuantity.overQty) +
-                                    ' KG. The roll was not added.'
-                                );
-                            }
-                            throw new Error('This roll does not match any available scanned batch.');
+                        var row = candidate.roll;
+                        var pendingByGroup = getPendingQtyByGroup(Array.from(scannedRolls.values()));
+                        var allocations = allocatePendingRoll(batch.groups, pendingByGroup, row);
+                        if (!allocations) {
+                            var availableQty = matchingDeliveryGroups(batch.groups, row)
+                                .reduce(function(total, group) {
+                                    var groupId = String(group.GROUP_ID);
+                                    return total + Math.max(
+                                        0,
+                                        Number(group.REMAINING_QTY) - (pendingByGroup.get(groupId) || 0)
+                                    );
+                                }, 0);
+                            var overQty = Number(row.QTY) - availableQty;
+                            throw new Error(
+                                'OVER QUANTITY: Roll ' + roll + ' exceeds the remaining ' +
+                                formatQty(availableQty) + ' KG across its F/T lines in Batch Card ' +
+                                batch.card_no + ' by ' + formatQty(overQty) + ' KG. The roll was not added.'
+                            );
                         }
-
-                        var selectedBatch = loadedBatches.get(String(selectedCandidate.card_no));
-                        activateBatch(selectedBatch);
-                        var row = selectedCandidate.roll;
-                        row.card_no = selectedCandidate.card_no;
+                        row.allocations = allocations;
+                        row.card_no = batch.card_no;
                         scannedRolls.set(roll, row);
                         scannedPanel.classList.remove('is-hidden');
                         renderScannedRows();
@@ -1121,7 +1117,10 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                     function(decodedText) { handleScannedCode(decodedText, false); },
                     function() {}
                 ).then(function() {
-                    showMessage('Camera scanner is ready. First scan a Batch Card QR, then scan rolls from that batch.', 'info');
+                    showMessage(
+                        'Camera scanner is ready. Complete one Batch Card quantity before scanning the next batch.',
+                        'info'
+                    );
                 }).catch(function(error) {
                     showScanPopup('Camera unavailable: ' + error + '. You can enter a batch card or roll number manually.', 'Camera Unavailable', 'error');
                 });

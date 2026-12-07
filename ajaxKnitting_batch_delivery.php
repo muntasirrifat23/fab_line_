@@ -854,6 +854,19 @@ try {
                     409
                 );
             }
+            if (count($validatedBatches) < count($batchesInput) - 1) {
+                foreach ($batch['groups'] as $group) {
+                    $groupId = (string)$group['GROUP_ID'];
+                    $fulfilledQty = (float)($pendingQtyByGroup[$groupId] ?? 0);
+                    if ($fulfilledQty + 0.0005 < (float)$group['REMAINING_QTY']) {
+                        throw new DeliveryRequestException(
+                            'Batch Card ' . $cardNo .
+                                ' must be fully fulfilled before the next batch can be delivered.',
+                            409
+                        );
+                    }
+                }
+            }
             $totalQty += $batchQty;
             $validatedBatches[] = [
                 'card_no' => $cardNo,
