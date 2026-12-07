@@ -2389,9 +2389,9 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
             var printDocument = printWindow.document;
             printDocument.open();
             printDocument.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Knitting Production</title><style>' +
-              '@page{size:6in 6in;margin:0;}' +
-              'html,body{width:6in;height:6in;margin:0;padding:0;overflow:hidden;background:#fff;}' +
-              'img{display:block;width:6in;height:6in;margin:0;padding:0;border:0;}' +
+              '@page{size:A4 portrait;margin:0;}' +
+              'html,body{margin:0;padding:0;background:#fff;}' +
+              'img{position:absolute;left:1cm;top:1cm;width:6cm;height:6cm;}' +
               '</style></head><body><img src="' + imgData + '" alt=""></body></html>');
             printDocument.close();
 
