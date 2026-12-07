@@ -810,7 +810,6 @@ if (isset($db) && $db) {
                             <th>REJECT QTY</th>
                             <th>UPDATE QTY</th>
                             <th>PO NO</th>
-                            <th>QTY</th>
                             <th>SONO</th>
                             <th>BUYER</th>
                             <th>STYLE</th>
@@ -855,7 +854,7 @@ if (isset($db) && $db) {
                     </thead>
                     <tbody id="tableBody">
                         <tr>
-                            <td colspan="48" class="loading-cell">Loading inspection data...</td>
+                            <td colspan="47" class="loading-cell">Loading inspection data...</td>
                         </tr>
                     </tbody>
                 </table>
@@ -877,7 +876,6 @@ if (isset($db) && $db) {
             { key: 'RQTY', label: 'REJECT QTY'  },
             { key: 'UQTY', label: 'UPDATE QTY'  },
             { key: 'PO_NUMBER', label: 'PO_NUMBER' },
-            { key: 'QTY', label: 'QTY' },
             { key: 'SONO', label: 'SONO' },
             { key: 'BUYER', label: 'BUYER' },
             { key: 'STYLE', label: 'STYLE' },
@@ -975,7 +973,7 @@ if (isset($db) && $db) {
                 '<td style="width:20%;border:1px solid #000000;"><b>Production Order :</b> ' + esc(row.PO_NUMBER || row.KPTID) + '</td>' +
                 '<td style="width:20%;border:1px solid #000000;"><b>Sales Order :</b> ' + esc(row.SONO) + '</td>' +
                 '<td style="width:14%;border:1px solid #000000;"><b>Shift :</b> ' + esc(row.SHIFT) + '</td>' +
-                '<td style="width:14%;border:1px solid #000000;"><b>Quantity :</b> ' + esc(row.QTY) + '</td>' +
+                '<td style="width:14%;border:1px solid #000000;"><b>Quantity :</b> ' + esc(row.UPDATE_QTY || row.UQTY || '') + '</td>' +
                 '</tr>' +
                 '<tr>' +
                 '<td style="border:1px solid #000000;"><b>F/Name :</b> ' + esc(row.FTYPE || row.FABRICS_TYPE) + '</td>' +
@@ -1062,7 +1060,7 @@ if (isset($db) && $db) {
                 '</tbody>' +
                 '<tfoot>' +
                 '<tr style="font-weight:bold;background:#ffffff;color:#000000;">' +
-                '<td colspan="2" style="border:1px solid #000000;text-align:left;padding-left:4px;">Total Qty : ' + esc(row.QTY) + '</td>' +
+                '<td colspan="2" style="border:1px solid #000000;text-align:left;padding-left:4px;">Total Qty : ' + esc(row.UPDATE_QTY || row.UQTY || '') + '</td>' +
                 '<td colspan="13" style="border:1px solid #000000;"></td>' +
                 '<td colspan="10" style="border:1px solid #000000;text-align:left;padding-left:4px;">Total Points = ' + esc(row.TPOINT) + '</td>' +
                 '</tr>' +
@@ -1556,7 +1554,7 @@ if (isset($db) && $db) {
             tbody.empty();
             currentData = data || [];
             if (!currentData.length) {
-                tbody.append('<tr class="empty-row"><td colspan="48"><i class="fa-regular fa-folder-open me-2"></i>No inspection records found for the selected filters</td></tr>');
+                tbody.append('<tr class="empty-row"><td colspan="47"><i class="fa-regular fa-folder-open me-2"></i>No inspection records found for the selected filters</td></tr>');
                 return;
             }
             currentData.forEach(function(row) {
@@ -1628,7 +1626,7 @@ if (isset($db) && $db) {
 
         function loadInspectionData(silent) {
             if (!silent) {
-                $('#tableBody').html('<tr><td colspan="48" class="loading-cell"><i class="fa-solid fa-spinner fa-spin me-2"></i>Loading inspection report data...</td></tr>');
+                $('#tableBody').html('<tr><td colspan="47" class="loading-cell"><i class="fa-solid fa-spinner fa-spin me-2"></i>Loading inspection report data...</td></tr>');
             }
             var payload = getFilterPayload();
             $.ajax({
@@ -1642,12 +1640,12 @@ if (isset($db) && $db) {
                     renderTableRows(resp.data);
                     updateStatsBar(resp.stats);
                 } else if (!silent) {
-                    $('#tableBody').html('<tr class="empty-row"><td colspan="48">No data returned from server</td></tr>');
+                    $('#tableBody').html('<tr class="empty-row"><td colspan="47">No data returned from server</td></tr>');
                 }
             })
             .fail(function() {
                 if (!silent) {
-                    $('#tableBody').html('<tr class="empty-row"><td colspan="48" style="color:#dc2626;"><i class="fa-solid fa-triangle-exclamation me-2"></i>Error loading inspection data</td></tr>');
+                    $('#tableBody').html('<tr class="empty-row"><td colspan="47" style="color:#dc2626;"><i class="fa-solid fa-triangle-exclamation me-2"></i>Error loading inspection data</td></tr>');
                 }
             })
             .always(function() {
