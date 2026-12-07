@@ -2307,7 +2307,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
         }).join('');
 
         var content = '' +
-          '<div id="rowPdfCard" style="width:700px;height:700px;padding:4px;background: white;font-family:Arial,Helvetica,sans-serif;color:#000000;box-sizing:border-box;border:0;font-weight:800;text-transform:uppercase;display:flex;flex-direction:column;">' +
+          '<div id="rowPdfCard" style="width:700px;height:700px;padding:4px;background: white;font-family:Arial,Helvetica,sans-serif;color:#000000;box-sizing:border-box;border:2px solid #000000;font-weight:800;text-transform:uppercase;display:flex;flex-direction:column;">' +
           '<div style="display:flex;gap:4px;align-items:stretch;margin-bottom:4px;">' +
           '<div style="flex:1;min-height:215px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#ffffff;border:2px solid #000000;padding:6px;box-sizing:border-box;">' +
           '<div style="background:white;color:#000000;text-align:center;font-size:30px;font-weight:800;padding:2px 0;margin-bottom:8px;letter-spacing:0;white-space:nowrap;display:inline-block;">' +
@@ -2388,10 +2388,10 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
             var printWindow = printFrame.contentWindow;
             var printDocument = printWindow.document;
             printDocument.open();
-            printDocument.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title></title><style>' +
-              '@page{size:1.8in 2in;margin:0;}' +
-              'html,body{width:1.8in;height:2in;margin:0;padding:0;overflow:hidden;background:#fff;}' +
-              'img{display:block;width:1.8in;height:2in;margin:0;padding:0;border:0;}' +
+            printDocument.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Knitting Production</title><style>' +
+              '@page{size:6in 6in;margin:0;}' +
+              'html,body{width:6in;height:6in;margin:0;padding:0;overflow:hidden;background:#fff;}' +
+              'img{display:block;width:6in;height:6in;margin:0;padding:0;border:0;}' +
               '</style></head><body><img src="' + imgData + '" alt=""></body></html>');
             printDocument.close();
 
