@@ -674,7 +674,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
 
     .scale-qty-controls {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: minmax(0, 1fr);
       gap: 6px;
       align-items: center;
     }
@@ -683,46 +683,6 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
     .scale-qty-controls button {
       min-width: 0;
       min-height: 44px;
-    }
-
-    .scale-qty-controls input[readonly] {
-      cursor: text;
-      caret-color: #0f172a;
-    }
-
-    .scale-qty-controls .scale-qty-password {
-      padding: 9px 10px;
-      border: 1px solid #afc8c4;
-      border-radius: 8px;
-      font-size: 0.95rem;
-    }
-
-    .scale-qty-controls .scale-qty-unlock {
-      border: 0;
-      border-radius: 8px;
-      background: #087f70;
-      color: #fff;
-      padding: 9px 14px;
-      font-weight: 800;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-
-    .scale-qty-controls .scale-qty-unlock:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
-
-    .scale-qty-unlock-message {
-      grid-column: 1 / -1;
-      color: #b91c1c;
-      font-size: 0.8rem;
-      font-weight: 700;
-      line-height: 1.3;
-    }
-
-    .scale-qty-unlock-message[hidden] {
-      display: none;
     }
 
     @keyframes scale-qty-attention {
@@ -1174,8 +1134,6 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
 
   <!-- Knit Card Print Area -->
   <style>
-    #knitCardPrintArea { display: none; }
-
     .kc-card {
       font-family: 'Segoe UI', Arial, sans-serif;
       color: #111827;
@@ -1244,43 +1202,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
     .kc-field.kc-highlight { background: #eff6ff; }
     .kc-highlight .kc-value { font-weight: 800; font-size: 13.5px; color: #1d4ed8; }
 
-    @media print {
-      @page { size: A4 portrait; margin: 0; }
-      html, body {
-        margin: 0 !important;
-        padding: 0 !important;
-      }
-      body * { visibility: hidden !important; }
-      #knitCardPrintArea {
-        display: block !important;
-        visibility: visible !important;
-        position: fixed;
-        left: 1cm; top: 1cm;
-        width: 6cm;
-        height: 6cm;
-        overflow: hidden;
-        background: #ffffff;
-        margin: 0 !important;
-        padding: 0 !important;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-      }
-      #knitCardPrintArea * { visibility: visible !important; }
-      /* rendered label image -> exact 6cm x 6cm at top-left of A4 */
-      #knitCardPrintArea img {
-        width: 6cm !important;
-        height: 6cm !important;
-        display: block;
-        margin: 0 !important;
-        padding: 0 !important;
-        position: relative;
-        top: 0; left: 0;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-      }
-    }
   </style>
-  <div id="knitCardPrintArea"></div>
 
   <script>
     (function() {
@@ -1352,6 +1274,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
       let operatorInfo = null;
       let currentFacingMode = 'environment';
       let manualEntryAuthorized = false;
+      let productionSaveInProgress = false;
       let errorAlertOpen = false;
       let lastRejectedOperatorId = '';
       let lastRejectedRollCode = '';
@@ -1370,8 +1293,6 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
         const operatorButton = document.getElementById('manualOperatorBtn');
         const rollInput = document.getElementById('manualRollInput');
         const rollButton = document.getElementById('manualRollBtn');
-        const scaleQtyInput = document.getElementById('scaleQtyInput');
-
         [operatorInput, rollInput].forEach(input => {
           if (!input) return;
           input.readOnly = !manualEntryAuthorized;
@@ -1384,10 +1305,6 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
           button.disabled = false;
           button.classList.toggle('manual-locked-button', !manualEntryAuthorized);
         });
-        if (scaleQtyInput) {
-          scaleQtyInput.readOnly = !manualEntryAuthorized;
-          scaleQtyInput.setAttribute('aria-readonly', manualEntryAuthorized ? 'false' : 'true');
-        }
       }
 
       function showManualEntryLocked() {
@@ -1403,11 +1320,6 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
       function unlockManualEntry(passwordInput = manualPassword, unlockButton = unlockManualButton, focusInput = null) {
         const password = passwordInput.value;
         if (!password) {
-          if (passwordInput.id === 'scaleQtyManualPassword') {
-            showScaleQtyMessage('Enter the password before selecting Unlock.', 'scaleQtyManualPassword');
-            passwordInput.focus();
-            return;
-          }
           if (typeof Swal !== 'undefined') {
             Swal.fire({ icon: 'warning', title: 'Password Required', text: 'Enter the password to unlock manual entry.' });
           } else {
@@ -1434,9 +1346,13 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
           manualEntryAuthorized = true;
           syncManualEntryControls();
           if (typeof Swal !== 'undefined') {
-            Swal.fire({ icon: 'success', title: 'Manual Entry Unlocked', timer: 1600, showConfirmButton: false });
+            Swal.fire({ icon: 'success', title: 'Manual Entry Unlocked', timer: 1600, showConfirmButton: false })
+              .then(() => {
+                if (focusInput) focusInput.focus();
+              });
+          } else if (focusInput) {
+            focusInput.focus();
           }
-          if (focusInput) focusInput.focus();
         })).catch(error => {
           if (typeof Swal !== 'undefined') {
             Swal.fire({ icon: 'error', title: 'Manual Entry Locked', text: error.message });
@@ -1776,10 +1692,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
             <div class="field-block">
               <span class="field-label">Scale QTY</span>
               <div class="scale-qty-controls">
-                <input type="number" id="scaleQtyInput" class="field-input" min="0.01" max="${remaining}" step="0.01" placeholder="Max ${remaining}" readonly aria-readonly="true">
-                <input type="password" id="scaleQtyManualPassword" class="scale-qty-password" autocomplete="off" placeholder="Pass For Entry" aria-label="Password to unlock Scale QTY">
-                <button type="button" id="unlockScaleQtyButton" class="scale-qty-unlock">Unlock</button>
-                <div id="scaleQtyUnlockMessage" class="scale-qty-unlock-message" role="status" aria-live="polite" hidden></div>
+                <input type="number" id="scaleQtyInput" class="field-input" min="0.01" max="${remaining}" step="0.01" placeholder="Max ${remaining}">
               </div>
             </div>
           </div>
@@ -2125,8 +2038,6 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
       function setupScaleQtyInput() {
         const scaleQtyInput = document.getElementById('scaleQtyInput');
         if (!scaleQtyInput) return;
-        const scaleQtyManualPassword = document.getElementById('scaleQtyManualPassword');
-        const unlockScaleQtyButton = document.getElementById('unlockScaleQtyButton');
 
         const updatePendingState = () => {
           const qty = Number(scaleQtyInput.value);
@@ -2138,32 +2049,10 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
 
         syncManualEntryControls();
         scaleQtyInput.addEventListener('input', updatePendingState);
-        scaleQtyInput.addEventListener('click', function() {
-          if (!manualEntryAuthorized) showScaleQtyMessage(undefined, 'scaleQtyManualPassword');
-        });
         scaleQtyInput.addEventListener('keydown', function(event) {
-          if (!manualEntryAuthorized) {
-            if (event.key.length === 1 || ['Backspace', 'Delete', 'Enter', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
-              event.preventDefault();
-              showScaleQtyMessage(undefined, 'scaleQtyManualPassword');
-            }
-            return;
-          }
           if (event.key === 'Enter') {
             event.preventDefault();
             handleProductionSave();
-          }
-        });
-        scaleQtyInput.addEventListener('beforeinput', function(event) {
-          if (!manualEntryAuthorized) event.preventDefault();
-        });
-        unlockScaleQtyButton.addEventListener('click', function() {
-          unlockManualEntry(scaleQtyManualPassword, unlockScaleQtyButton, scaleQtyInput);
-        });
-        scaleQtyManualPassword.addEventListener('keydown', function(event) {
-          if (event.key === 'Enter') {
-            event.preventDefault();
-            unlockManualEntry(scaleQtyManualPassword, unlockScaleQtyButton, scaleQtyInput);
           }
         });
         updatePendingState();
@@ -2171,21 +2060,8 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
       }
 
       function showScaleQtyMessage(
-        message = 'Enter the password and select Unlock before entering Scale QTY.',
-        focusTargetId = 'scaleQtyInput'
+        message = 'Please enter a valid Scale QTY.'
       ) {
-        const messageElement = document.getElementById('scaleQtyUnlockMessage');
-        const clearScaleQty = function() {
-          const scaleQtyInput = document.getElementById('scaleQtyInput');
-          if (scaleQtyInput) {
-            scaleQtyInput.value = '';
-            scaleQtyInput.dispatchEvent(new Event('input', { bubbles: true }));
-          }
-          if (messageElement) messageElement.hidden = true;
-          const focusTarget = document.getElementById(focusTargetId);
-          if (focusTarget) focusTarget.focus();
-        };
-
         if (typeof Swal !== 'undefined') {
           Swal.fire({
             icon: 'error',
@@ -2193,20 +2069,10 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
             showConfirmButton: false,
             timer: 2000,
             timerProgressBar: true
-          }).then(clearScaleQty);
+          });
           return;
         }
-
-        if (!messageElement) {
-          clearScaleQty();
-          return;
-        }
-        messageElement.textContent = message;
-        messageElement.hidden = false;
-        window.clearTimeout(messageElement.hideTimer);
-        messageElement.hideTimer = window.setTimeout(function() {
-          clearScaleQty();
-        }, 2000);
+        alert(message);
       }
 
       function hideActionContent() {
@@ -2215,13 +2081,9 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
 
       function handleProductionSave() {
 
+        if (productionSaveInProgress) return;
         if (!scannedInfo || !scannedInfo.parsed) {
           alert("No QR Data");
-          return;
-        }
-
-        if (!manualEntryAuthorized) {
-          showScaleQtyMessage('Enter the password and select Unlock before saving Scale QTY.', 'scaleQtyManualPassword');
           return;
         }
 
@@ -2275,12 +2137,13 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
           knit_m_desc: scannedInfo.KNIT_M_DESCRIPTION || "",
           uid: operatorInfo && operatorInfo.OPERATOR_ID ? operatorInfo.OPERATOR_ID : "",
           uname: operatorInfo && operatorInfo.OPERATOR_NAME ? operatorInfo.OPERATOR_NAME : "",
-
+          scale_source: true,
           pqty: pqty
 
         };
 
         console.log(payload);
+        productionSaveInProgress = true;
 
         fetch("ajaxKnittingProductionInsert.php", {
 
@@ -2316,33 +2179,10 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
               const prodBtn = document.getElementById("productionBtn");
               if (prodBtn) prodBtn.disabled = true;
 
-              if (typeof Swal === "undefined") {
-                renderResultMessage(data.message, "success");
-                return;
-              }
-
-              Swal.fire({
-                icon: "success",
-                title: "Successfully Saved!",
-                text: "Roll No: " + (window.__kpSavedRoll || "-"),
-                showCancelButton: true,
-                confirmButtonText: '<i class="fas fa-print"></i> Print Knit Card',
-                cancelButtonText: "Close",
-                confirmButtonColor: "#1d4ed8",
-                cancelButtonColor: "#6b7280",
-                allowOutsideClick: false,
-                allowEscapeKey: false
-              }).then((result) => {
-                if (result.isConfirmed) {
-                  printKnitCard();
-                } else {
-                  window.location.reload();
-                }
-              }).catch(() => {
-                window.location.reload();
-              });
+              printKnitCard();
 
             } else {
+              productionSaveInProgress = false;
 
               renderResultMessage(
                 data.message,
@@ -2356,6 +2196,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
           .catch(err => {
 
             console.error(err);
+            productionSaveInProgress = false;
 
             renderResultMessage(
               err.message,
@@ -2445,7 +2286,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
 
         var fieldHTML = [
           ['Shift', row.SHIFT],
-          ['OPNAME', row.UNAME],
+          ['OP NAME', row.UNAME],
           ['SONO', row.SONO],
           ['BUYER', row.BUYER],
           ['Style', row.STYLE],
@@ -2466,7 +2307,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
         }).join('');
 
         var content = '' +
-          '<div id="rowPdfCard" style="width:700px;height:700px;padding:4px;background: white;font-family:Arial,Helvetica,sans-serif;color:#000000;box-sizing:border-box;border:2px solid #000000;font-weight:800;text-transform:uppercase;display:flex;flex-direction:column;">' +
+          '<div id="rowPdfCard" style="width:700px;height:700px;padding:4px;background: white;font-family:Arial,Helvetica,sans-serif;color:#000000;box-sizing:border-box;border:0;font-weight:800;text-transform:uppercase;display:flex;flex-direction:column;">' +
           '<div style="display:flex;gap:4px;align-items:stretch;margin-bottom:4px;">' +
           '<div style="flex:1;min-height:215px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#ffffff;border:2px solid #000000;padding:6px;box-sizing:border-box;">' +
           '<div style="background:white;color:#000000;text-align:center;font-size:30px;font-weight:800;padding:2px 0;margin-bottom:8px;letter-spacing:0;white-space:nowrap;display:inline-block;">' +
@@ -2477,7 +2318,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
           '<div style="font-size:26px;">ROLL: ' + escHtml(roll) + '</div>' +
           '<div style="font-size:25px;">QTY: ' + escHtml(row.PQTY || '') + '</div>' +
           '<div style="font-size:24px;">PO NO: ' + escHtml(row.PO_NUMBER || '') + '</div>' +
-          '<div style="font-size:22px;">Date: ' + escHtml(row.BUDAT || '') + '</div>' +
+          '<div style="font-size:22px;">DATE: ' + escHtml(row.BUDAT || '') + '</div>' +
           '</div>' +
           '</div>' +
           '<div id="rowQrBoxRight" style="flex:none;width:200px;min-height:200px;height:auto;align-self:stretch;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border:2px solid #000000;background:#ffffff;"></div>' +
@@ -2502,6 +2343,16 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
             colorLight: "#ffffff",
             correctLevel: QRCode.CorrectLevel.H
           });
+
+          var canvas = qrBox.querySelector('canvas');
+          if (canvas) {
+            var qrImage = document.createElement('img');
+            qrImage.src = canvas.toDataURL('image/png');
+            qrImage.width = 194;
+            qrImage.height = 194;
+            qrBox.innerHTML = '';
+            qrBox.appendChild(qrImage);
+          }
         }
 
         var style = document.createElement('style');
@@ -2524,15 +2375,53 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
             document.body.removeChild(tempDiv);
             document.body.removeChild(style);
 
-            var area = document.getElementById('knitCardPrintArea');
-            area.innerHTML = '<img src="' + imgData + '" alt="Knit Card" />';
+            var printFrame = document.createElement('iframe');
+            printFrame.setAttribute('aria-hidden', 'true');
+            printFrame.style.position = 'fixed';
+            printFrame.style.right = '0';
+            printFrame.style.bottom = '0';
+            printFrame.style.width = '0';
+            printFrame.style.height = '0';
+            printFrame.style.border = '0';
+            document.body.appendChild(printFrame);
 
+            var printWindow = printFrame.contentWindow;
+            var printDocument = printWindow.document;
+            printDocument.open();
+            printDocument.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title></title><style>' +
+              '@page{size:1.8in 2in;margin:0;}' +
+              'html,body{width:1.8in;height:2in;margin:0;padding:0;overflow:hidden;background:#fff;}' +
+              'img{display:block;width:1.8in;height:2in;margin:0;padding:0;border:0;}' +
+              '</style></head><body><img src="' + imgData + '" alt=""></body></html>');
+            printDocument.close();
+
+            var printStarted = false;
+            var doPrint = function() {
+              if (printStarted) return;
+              printStarted = true;
+              printWindow.focus();
+              printWindow.print();
+            };
+            printWindow.addEventListener('afterprint', function() {
+              if (printFrame.parentNode) printFrame.parentNode.removeChild(printFrame);
+              window.location.reload();
+            }, { once: true });
+
+            var printImg = printDocument.querySelector('img');
+            if (printImg && !printImg.complete) {
+              printImg.onload = function() {
+                setTimeout(doPrint, 150);
+              };
+              printImg.onerror = function() {
+                if (printFrame.parentNode) printFrame.parentNode.removeChild(printFrame);
+                alert('Could not load the label image for printing.');
+              };
+            } else {
+              setTimeout(doPrint, 300);
+            }
             setTimeout(function() {
-              window.print();
-              setTimeout(function() {
-                window.location.reload();
-              }, 300);
-            }, 200);
+              if (printFrame.parentNode) printFrame.parentNode.removeChild(printFrame);
+            }, 60000);
           }).catch(function(err) {
             console.error('Render error:', err);
             alert('Error preparing print. Please try again.');
@@ -2652,6 +2541,21 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
                (val.startsWith('{') && val.endsWith('}'));
       }
 
+      function handleScaleQtyScan(text) {
+        const scaleQtyInput = document.getElementById('scaleQtyInput');
+        if (!scaleQtyInput || !scannedInfo || !scannedInfo.parsed) return false;
+
+        const normalizedQty = String(text || '').trim().replace(/,/, '.').replace(/\s*KG$/i, '').trim();
+        if (!/^\+?\d+(?:\.\d{1,3})?$/.test(normalizedQty)) return false;
+        const quantity = Number(normalizedQty);
+        if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1000000) return false;
+
+        scaleQtyInput.value = normalizedQty;
+        scaleQtyInput.dispatchEvent(new Event('input', { bubbles: true }));
+        handleProductionSave();
+        return true;
+      }
+
       function processScannedKnitCard(text, isManualEntry) {
         renderScannedData(text, isManualEntry);
       }
@@ -2659,6 +2563,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
       function onScanSuccess(decodedText, decodedResult) {
         const val = String(decodedText).trim();
         if (!val || verifying || processingRoll || errorAlertOpen) return;
+        if (handleScaleQtyScan(val)) return;
 
         if (val === lastRejectedOperatorId || val === lastRejectedRollCode) {
           scheduleRejectedScanReset(true);

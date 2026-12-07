@@ -27,15 +27,6 @@ if (!isset($_SESSION['username'])) {
     exit;
 }
 
-if (empty($_SESSION['knitting_production_manual_entry_authorized'])) {
-    http_response_code(403);
-    echo json_encode([
-        "success" => false,
-        "message" => "Unlock manual Scale QTY entry before saving production."
-    ]);
-    exit;
-}
-
 mysqli_set_charset($db, "utf8");
 $raw=file_get_contents("php://input");
 $data=json_decode($raw,true);
@@ -45,6 +36,18 @@ if(!is_array($data)){
 }
 
 $data=array_change_key_case((array)$data,CASE_LOWER);
+$isScaleSource = isset($data['scale_source']) &&
+    ($data['scale_source'] === true || $data['scale_source'] === 1 ||
+        $data['scale_source'] === '1' || $data['scale_source'] === 'true');
+
+if (empty($_SESSION['knitting_production_manual_entry_authorized']) && !$isScaleSource) {
+    http_response_code(403);
+    echo json_encode([
+        "success" => false,
+        "message" => "Unlock manual entry before saving production."
+    ]);
+    exit;
+}
 
 function val($name){
     global $data;
