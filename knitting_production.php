@@ -2158,13 +2158,19 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
           })
 
           .then(async res => {
-
-            const txt = await res.text();
-
+            const txt = (await res.text()).replace(/^\uFEFF/, '').trim();
             console.log(txt);
 
-            return JSON.parse(txt);
-
+            try {
+              return JSON.parse(txt);
+            } catch (error) {
+              console.error('Invalid production save response:', res.status, txt);
+              throw new Error(
+                res.ok
+                  ? 'The server returned an invalid response. Please try again.'
+                  : 'The server could not save the production. Please try again or contact the administrator.'
+              );
+            }
           })
 
           .then(data => {
@@ -2211,7 +2217,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
 
         actionContainer.innerHTML = `
         <div class="message-row ${type}">
-            ${message}<br>
+            ${escHtml(message)}<br>
         </div>
     `;
 

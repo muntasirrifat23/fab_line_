@@ -6,6 +6,18 @@ ini_set('log_errors', 1);
 
 header('Content-Type: application/json; charset=utf-8');
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+set_exception_handler(function (Throwable $exception) {
+    error_log('Knitting production save failed: ' . $exception);
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+    http_response_code(500);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode([
+        "success" => false,
+        "message" => "Production could not be saved because of a server or database error. Please try again or contact the administrator."
+    ]);
+});
 session_start();
 
 require_once "config.php";

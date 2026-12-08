@@ -20,9 +20,18 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_status') {
                  p.FGSM, p.FDIA, p.O_T, p.FTYPE, p.YTYPE, p.CUSTOMER, p.YCOUNT, p.YBRAND, p.SL,
                  p.MCDIA, p.FEEDER_PLAN, p.LOT, p.SHIFT,
                  CAST(p.QTY AS DECIMAL(10,2)) AS QTY,
-                 (SELECT CAST(i.QTY AS DECIMAL(10,2)) FROM knitting_input i WHERE i.PO_NUMBER = p.PO_NUMBER LIMIT 1) AS INPUT_QTY,
-                 (SELECT CAST(i.QTY AS DECIMAL(10,2)) FROM knitting_input i WHERE i.PO_NUMBER = p.PO_NUMBER LIMIT 1)
-                 - (SELECT COALESCE(SUM(CAST(p2.QTY AS DECIMAL(10,2))), 0) FROM knitting_program p2 WHERE p2.PO_NUMBER = p.PO_NUMBER) AS REMAINING_QTY
+                 (SELECT COALESCE(SUM(CAST(i.QTY AS DECIMAL(10,2))), 0)
+                    FROM knitting_input i
+                   WHERE i.PO_NUMBER = p.PO_NUMBER
+                     AND UPPER(TRIM(COALESCE(i.COLOR, ''))) = UPPER(TRIM(COALESCE(p.COLOR, '')))) AS INPUT_QTY,
+                 (SELECT COALESCE(SUM(CAST(i.QTY AS DECIMAL(10,2))), 0)
+                    FROM knitting_input i
+                   WHERE i.PO_NUMBER = p.PO_NUMBER
+                     AND UPPER(TRIM(COALESCE(i.COLOR, ''))) = UPPER(TRIM(COALESCE(p.COLOR, ''))))
+                 - (SELECT COALESCE(SUM(CAST(p2.QTY AS DECIMAL(10,2))), 0)
+                      FROM knitting_program p2
+                     WHERE p2.PO_NUMBER = p.PO_NUMBER
+                       AND UPPER(TRIM(COALESCE(p2.COLOR, ''))) = UPPER(TRIM(COALESCE(p.COLOR, '')))) AS REMAINING_QTY
            FROM knitting_program p
            $where
            ORDER BY p.KPTID DESC";
@@ -189,7 +198,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_status') {
                 }
 
                 var rows = resp.data;
-                var tInput = 0, tProg = 0, totalRows = rows.length;
+                var tInput = 0, tProg = 0, tRemaining = 0, totalRows = rows.length;
                 var inputAdded = {};
 
                 var tbody = '';
@@ -197,9 +206,15 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_status') {
                     var qty = r.QTY || 0;
                     var input = r.INPUT_QTY || 0;
                     var rem = r.REMAINING_QTY || 0;
+                    var colorKey = String(r.COLOR || '').trim().toUpperCase();
+                    var groupKey = String(r.PO_NUMBER || '').trim() + '|' + colorKey;
 
                     tProg += qty;
-                    if (!inputAdded[r.PO_NUMBER]) { inputAdded[r.PO_NUMBER] = true; tInput += input; }
+                    if (!inputAdded[groupKey]) {
+                        inputAdded[groupKey] = true;
+                        tInput += input;
+                        tRemaining += rem;
+                    }
 
                     tbody += '<tr>' +
                         '<td>' + esc(r.BUDAT) + '</td>' +
@@ -229,15 +244,15 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_status') {
                         '</tr>';
                 });
 
-                renderStats(totalRows, tInput, tProg);
+                renderStats(totalRows, tInput, tProg, tRemaining);
                 $('#tableBody').html(tbody);
             }, 'json').fail(function() {
                     $('#tableBody').html('<tr><td colspan="25" class="text-center text-danger small-muted">Error loading data</td></tr>');
             });
         }
 
-        function renderStats(totalPO, totalInput, totalProg) {
-            var totalRem = Math.max(totalInput - totalProg, 0);
+        function renderStats(totalPO, totalInput, totalProg, totalRem) {
+            totalRem = totalRem || 0;
             $('#statCards').html(
                 '<div class="stat-card blue"><div class="stat-label">Total PO</div><div class="stat-value">' + totalPO + '</div></div>' +
                 '<div class="stat-card gray"><div class="stat-label">Total Input QTY</div><div class="stat-value">' + totalInput.toFixed(2) + '</div></div>' +
