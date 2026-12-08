@@ -7,7 +7,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_status') {
     header('Cache-Control: no-store, no-cache, must-revalidate');
 
     $search = isset($_GET['search']) ? trim($_GET['search']) : '';
-    $conditions = [];
+    $conditions = []; 
 
     if ($search !== '') {
         $s = mysqli_real_escape_string($db, $search);
