@@ -1028,6 +1028,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
       justify-self: start;
       display: inline-flex;
       align-items: center;
+      gap: 6px;
       padding: 9px 14px;
       border: 2px solid #000;
       border-radius: 8px;
@@ -1089,7 +1090,9 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
 <body>
   <div class="card" id="mainCard">
     <div class="knitting-page-header production-page-header">
-      <a class="knitting-header-back" href="initialPage.php">← Back</a>
+      <a class="knitting-header-back" href="initialPage.php">
+        <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back
+      </a>
       <h1>Knitting Production</h1>
       <button type="button" class="knitting-header-refresh" id="cameraRefreshBtn" title="Reload the full page">
         <i class="fa-solid fa-rotate-right"></i> Refresh
@@ -1429,7 +1432,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
           parts.pop();
         }
 
-        console.log('Ã¢Å“â€œ Parsed parts count:', parts.length, 'Parts:', parts);
+        console.log('ÃƒÂ¢Ã…â€œÃ¢â‚¬Å“ Parsed parts count:', parts.length, 'Parts:', parts);
 
         const format16WithCustomer = [
           'KNITCARD', 'MCNO', 'BUYER', 'CUSTOMER', 'BOOKING', 'SONO', 'STYLE',
@@ -1483,12 +1486,12 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
             (looksLikeMachineNo(mcno) ? 1 : 0);
 
           if (keyFieldsValid >= 2 || (booking && sono)) {
-            console.log('Ã¢Å“â€œ Detected format17 (17 fields from QR Report), valid fields:', keyFieldsValid);
+            console.log('ÃƒÂ¢Ã…â€œÃ¢â‚¬Å“ Detected format17 (17 fields from QR Report), valid fields:', keyFieldsValid);
             return buildData(format17);
           }
 
           // Even if validation is weak, if length matches exactly, parse as format17
-          console.log('Ã¢Å¡Â  Format17 length match, accepting as fallback (valid fields:', keyFieldsValid, ')');
+          console.log('ÃƒÂ¢Ã…Â¡Ã‚Â  Format17 length match, accepting as fallback (valid fields:', keyFieldsValid, ')');
           return buildData(format17);
         }
 
@@ -1499,12 +1502,12 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
           const sono = parts[5];
 
           if ((looksLikeMachineNo(mcno) || mcno) && looksLikeBooking(booking) && looksLikeSono(sono)) {
-            console.log('Ã¢Å“â€œ Detected format16WithCustomer');
+            console.log('ÃƒÂ¢Ã…â€œÃ¢â‚¬Å“ Detected format16WithCustomer');
             return buildData(format16WithCustomer);
           }
           // If customer is blank, still try to parse
           if (parts[3] === '' && booking && sono) {
-            console.log('Ã¢Å“â€œ Detected format16WithCustomer (empty customer)');
+            console.log('ÃƒÂ¢Ã…â€œÃ¢â‚¬Å“ Detected format16WithCustomer (empty customer)');
             return buildData(format16WithCustomer);
           }
         }
@@ -1516,14 +1519,14 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
           const sono = parts[4];
 
           if ((looksLikeMachineNo(mcno) || mcno) && booking && sono) {
-            console.log('Ã¢Å“â€œ Detected format16WithoutCustomer');
+            console.log('ÃƒÂ¢Ã…â€œÃ¢â‚¬Å“ Detected format16WithoutCustomer');
             return buildData(format16WithoutCustomer);
           }
         }
 
         // Priority 4: Check if length matches QR_FIELDS exactly
         if (parts.length === QR_FIELDS.length) {
-          console.log('Ã¢Å“â€œ Detected QR_FIELDS format (length match)');
+          console.log('ÃƒÂ¢Ã…â€œÃ¢â‚¬Å“ Detected QR_FIELDS format (length match)');
           return buildData(QR_FIELDS);
         }
 
@@ -1532,7 +1535,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
           // If we have at least 10 parts that look semi-reasonable, try format17
           const hasGoodData = parts.filter(p => p && p.length > 0).length >= 8;
           if (hasGoodData) {
-            console.log('Ã¢Å¡Â  Partial data detected, attempting format17 interpretation');
+            console.log('ÃƒÂ¢Ã…Â¡Ã‚Â  Partial data detected, attempting format17 interpretation');
             if (parts.length <= 17) {
               return buildData(format17.slice(0, parts.length).concat(format17.slice(parts.length)));
             }
@@ -2158,19 +2161,13 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
           })
 
           .then(async res => {
-            const txt = (await res.text()).replace(/^\uFEFF/, '').trim();
+
+            const txt = await res.text();
+
             console.log(txt);
 
-            try {
-              return JSON.parse(txt);
-            } catch (error) {
-              console.error('Invalid production save response:', res.status, txt);
-              throw new Error(
-                res.ok
-                  ? 'The server returned an invalid response. Please try again.'
-                  : 'The server could not save the production. Please try again or contact the administrator.'
-              );
-            }
+            return JSON.parse(txt);
+
           })
 
           .then(data => {
@@ -2217,7 +2214,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
 
         actionContainer.innerHTML = `
         <div class="message-row ${type}">
-            ${escHtml(message)}<br>
+            ${message}<br>
         </div>
     `;
 
@@ -2395,9 +2392,9 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
             var printDocument = printWindow.document;
             printDocument.open();
             printDocument.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Knitting Production</title><style>' +
-              '@page{size:A4 portrait;margin:0;}' +
-              'html,body{margin:0;padding:0;background:#fff;}' +
-              'img{position:absolute;left:1cm;top:1cm;width:6cm;height:6cm;}' +
+              '@page{size:6in 6in;margin:0;}' +
+              'html,body{width:6in;height:6in;margin:0;padding:0;overflow:hidden;background:#fff;}' +
+              'img{display:block;width:6in;height:6in;margin:0;padding:0;border:0;}' +
               '</style></head><body><img src="' + imgData + '" alt=""></body></html>');
             printDocument.close();
 
