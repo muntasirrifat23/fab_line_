@@ -182,6 +182,17 @@ if (!is_array($items) || !$items) {
     respondStoreZone(['success' => false, 'error' => 'At least one roll is required.'], 400);
 }
 
+$source = isset($input['source']) ? trim((string) $input['source']) : 'manual';
+if (!in_array($source, ['manual', 'scanner'], true)) {
+    respondStoreZone(['success' => false, 'error' => 'Invalid Knitting Store Common Zone save source.'], 400);
+}
+if ($source === 'manual' && empty($_SESSION['knitting_store_manual_entry_authorized'])) {
+    respondStoreZone(['success' => false, 'error' => 'Unlock manual entry before storing rolls manually.'], 403);
+}
+if ($source === 'scanner' && count($items) !== 1) {
+    respondStoreZone(['success' => false, 'error' => 'Scanner requests must store exactly one roll.'], 400);
+}
+
 $rolls = [];
 $seenRolls = [];
 foreach ($items as $index => $item) {

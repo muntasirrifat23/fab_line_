@@ -17,6 +17,8 @@ $action = isset($_GET['action']) ? $_GET['action'] : '';
 $TABLE = 'knitting_inspection';
 
 if ($action === 'available_rolls') {
+    header('Cache-Control: no-store, no-cache, must-revalidate');
+
     $search = isset($_GET['search']) ? trim($_GET['search']) : '';
     $date = isset($_GET['date']) ? trim($_GET['date']) : '';
     if ($date !== '') {

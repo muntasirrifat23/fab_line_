@@ -379,28 +379,11 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
       min-height: 46px;
       padding: 10px 12px;
       border: 1px solid #afc8c4;
-      border-radius: 8px 0 0 8px;
+      border-radius: 8px;
       font-size: 1rem;
     }
 
-    .compact-entry-container .manual-entry button {
-      flex: 0 0 auto;
-      min-height: 44px;
-      padding: 10px 16px;
-      border: 0;
-      border-radius: 0 8px 8px 0;
-      background: #087f70;
-      font-size: 0.98rem;
-      font-weight: 800;
-    }
-
-    .compact-entry-container .manual-entry button:disabled {
-      background: #94a3b8;
-      opacity: 1;
-    }
-
-    .camera-controls .camera-action-btn:hover,
-    .compact-entry-container .manual-entry button:hover {
+    .camera-controls .camera-action-btn:hover {
       filter: brightness(0.94);
     }
 
@@ -1557,8 +1540,7 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
     <div class="compact-entry-container" id="manualEntryContainer">
       <label for="manualRollInput">Roll Number</label>
       <div class="manual-entry">
-        <input type="text" id="manualRollInput" placeholder="Unlock to enter manually" autocomplete="off" readonly>
-        <button type="button" id="manualRollBtn">Add Roll</button>
+        <input type="text" id="manualRollInput" placeholder="Unlock to enter manually" autocomplete="off" readonly aria-label="Roll number; saves automatically after entry">
       </div>
     </div>
 
@@ -1613,8 +1595,8 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
           </button>
         </div>
       </div>
-      <div id="message"></div>
     </div>
+    <div id="message"></div>
     <?php endif; ?>
 
   </div>
@@ -1903,8 +1885,11 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
 
       const MESSAGE_DURATION_MS = 3000;
       const PREVIEW_NOTICE_DURATION_MS = 2000;
+      const AUTO_SAVE_NOTICE_DURATION_MS = 1000;
       let scannedRolls = [];
       let pendingRolls = new Set();
+      let storedZoneRolls = new Set();
+      let zoneInsertQueue = Promise.resolve();
       let rollRetryAfter = new Map();
       let rollDuplicateNoticeAfter = new Map();
       let messageTimeout = null;
@@ -1915,6 +1900,7 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
       let html5QrCode = null;
       let isScanning = false;
       let isSaving = false;
+      let manualRollAutoSubmitTimer = null;
       let hasLoadedData = false;
       let cameraStartFailed = false;
       let resumeScannerAfterVisibility = false;
@@ -1945,16 +1931,16 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
           : '<i class="fas fa-save"></i> Store All Rolls (' + (count || 0) + ')';
       }
 
-      function showMessage(msg, type) {
+      function showMessage(msg, type, durationOverride, forceCard) {
         if (messageTimeout) clearTimeout(messageTimeout);
         messageTimeout = null;
         messageContainer.replaceChildren();
 
         if (typeof Swal !== 'undefined') {
           if (Swal.isVisible()) Swal.close();
-          const isPreviewNotice = type === 'success' || type === 'duplicate';
+          const isPreviewNotice = !forceCard && (type === 'success' || type === 'duplicate' || type === 'saving');
           const messageId = String(++messageModalId);
-          const duration = type === 'duplicate' ? PREVIEW_NOTICE_DURATION_MS : MESSAGE_DURATION_MS;
+          const duration = durationOverride || (type === 'duplicate' ? PREVIEW_NOTICE_DURATION_MS : MESSAGE_DURATION_MS);
           const icon = type === 'duplicate' ? 'error' : (type === 'error' || type === 'warning' || type === 'success' ? type : 'info');
           const alertOptions = {
             toast: isPreviewNotice,
@@ -1987,7 +1973,7 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
         message.className = 'message-row ' + (type || '');
         message.textContent = msg;
         messageContainer.appendChild(message);
-        const duration = type === 'duplicate' ? PREVIEW_NOTICE_DURATION_MS : MESSAGE_DURATION_MS;
+        const duration = durationOverride || (type === 'duplicate' ? PREVIEW_NOTICE_DURATION_MS : MESSAGE_DURATION_MS);
         messageTimeout = setTimeout(function() {
           if (message.parentNode === messageContainer) {
             messageContainer.removeChild(message);
@@ -2325,17 +2311,12 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
 
       function syncManualEntryControls() {
         const manualRollInput = document.getElementById('manualRollInput');
-        const manualRollButton = document.getElementById('manualRollBtn');
         if (manualRollInput) {
           manualRollInput.disabled = isSaving;
           manualRollInput.readOnly = !manualEntryAuthorized;
           manualRollInput.placeholder = manualEntryAuthorized
-            ? 'ROLL number (e.g. 3000000001)'
+            ? 'Enter ROLL number — saves automatically'
             : 'Unlock to enter manually';
-        }
-        if (manualRollButton) {
-          manualRollButton.disabled = isSaving;
-          manualRollButton.classList.toggle('manual-locked-button', !manualEntryAuthorized);
         }
       }
 
@@ -2378,6 +2359,7 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
             manualPassword.value = '';
             manualEntryAuthorized = true;
             syncManualEntryControls();
+            document.getElementById('manualRollInput').focus();
             showMessage('Manual entry unlocked.', 'success');
           });
         }).catch(function(error) {
@@ -2412,12 +2394,12 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
         });
       }
 
-      function saveRackData(items, rackno, racklocation) {
+      function saveRackData(items, rackno, racklocation, source) {
         var endpoint = 'ajaxKnittingStore_Insert.php';
         var payload = { items: items, RACKNO: rackno, RACKLOCATION: racklocation };
         if (isZoneMode) {
           endpoint = 'ajaxKnitting_store_zone.php?action=insert_zone';
-          payload = { action: 'insert_zone', items: items };
+          payload = { action: 'insert_zone', source: source || 'manual', items: items };
         }
         return new Promise(function(resolve, reject) {
           fetch(endpoint, {
@@ -2449,6 +2431,10 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
         const inp = document.getElementById('manualRollInput');
         const roll = inp ? String(inp.value).trim() : '';
 
+        if (manualRollAutoSubmitTimer) {
+          clearTimeout(manualRollAutoSubmitTimer);
+          manualRollAutoSubmitTimer = null;
+        }
         if (!manualEntryAuthorized) {
           showManualEntryLocked();
           return;
@@ -2459,8 +2445,10 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
           return;
         }
 
-        addRollToPreview(roll, true);
-        inp.value = '';
+        storeScannedZoneRoll(roll, true).then(function(saved) {
+          if (saved && inp.value.trim() === roll) inp.value = '';
+          inp.focus();
+        });
       }
 
       function processScannedData(decodedText) {
@@ -2477,7 +2465,83 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
           return;
         }
 
-        addRollToPreview(roll, false);
+        storeScannedZoneRoll(roll, false);
+      }
+
+      function storeScannedZoneRoll(roll, isManualEntry) {
+        const normalizedRoll = normalizeProductionRoll(roll);
+        if (!normalizedRoll) {
+          showMessage('Invalid ROLL number. ' + (isManualEntry ? 'Enter' : 'Scan') + ' a valid knitting production roll.', 'error');
+          return Promise.resolve(false);
+        }
+        if (isManualEntry && !manualEntryAuthorized) {
+          showManualEntryLocked();
+          return Promise.resolve(false);
+        }
+
+        const rollKey = normalizedRoll.toUpperCase();
+        if (pendingRolls.has(rollKey)) return Promise.resolve(false);
+        if (storedZoneRolls.has(rollKey)) {
+          showDuplicateRollNotice(
+            rollKey,
+            'Roll ' + normalizedRoll + ' is already stored in Knitting Store Common Zone.'
+          );
+          return Promise.resolve(false);
+        }
+        if (Date.now() < (rollRetryAfter.get(rollKey) || 0)) return Promise.resolve(false);
+
+        pendingRolls.add(rollKey);
+        cameraStatus.innerText = 'Checking ' + normalizedRoll + '...';
+        cameraStatus.style.color = '#fbbf24';
+
+        return fetchDataByRoll(normalizedRoll, isManualEntry)
+          .then(function(row) {
+            const insertRequest = zoneInsertQueue.then(function() {
+              cameraStatus.innerText = 'Inserting ' + normalizedRoll + '...';
+              showMessage('Roll ' + normalizedRoll + ' is being inserted...', 'saving', AUTO_SAVE_NOTICE_DURATION_MS, true);
+              return saveRackData([row], '', '', isManualEntry ? 'manual' : 'scanner');
+            });
+            zoneInsertQueue = insertRequest.catch(function() {});
+            return insertRequest.then(function(resp) {
+              storedZoneRolls.add(rollKey);
+              rollRetryAfter.delete(rollKey);
+              rollDuplicateNoticeAfter.set(rollKey, Date.now() + AUTO_SAVE_NOTICE_DURATION_MS);
+              cameraStatus.innerText = 'Stored ' + normalizedRoll;
+              cameraStatus.style.color = '#10b981';
+              showMessage(resp.message || ('Roll ' + normalizedRoll + ' stored.'), 'success', AUTO_SAVE_NOTICE_DURATION_MS, true);
+              if (isManualEntry) {
+                setTimeout(function() {
+                  window.location.reload();
+                }, AUTO_SAVE_NOTICE_DURATION_MS);
+              }
+              return true;
+            });
+          })
+          .catch(function(error) {
+            cameraStatus.innerText = isScanning ? 'Scanning' : 'Ready';
+            cameraStatus.style.color = '#f7a1a1';
+            const errorMessage = typeof error === 'string'
+              ? error
+              : ((error && (error.error || error.message)) || 'Roll could not be stored.');
+            rollRetryAfter.set(rollKey, Date.now() + MESSAGE_DURATION_MS);
+            const isDuplicate = /already stored|already in/i.test(errorMessage);
+            if (isDuplicate) {
+              showDuplicateRollNotice(rollKey, errorMessage);
+            } else {
+              showMessage(errorMessage, 'error', undefined, true);
+            }
+            return false;
+          })
+          .finally(function() {
+            pendingRolls.delete(rollKey);
+          });
+      }
+
+      function showDuplicateRollNotice(rollKey, message) {
+        const now = Date.now();
+        if (now < (rollDuplicateNoticeAfter.get(rollKey) || 0)) return;
+        rollDuplicateNoticeAfter.set(rollKey, now + MESSAGE_DURATION_MS);
+        showMessage(message, 'duplicate', MESSAGE_DURATION_MS, true);
       }
 
       function addRollToPreview(roll, isManualEntry) {
@@ -2561,11 +2625,7 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
 
         const rollsToSave = scannedRolls.slice();
         const wasScanningBeforeSave = isScanning;
-        const manualRollInput = document.getElementById('manualRollInput');
-        const manualRollBtn = document.getElementById('manualRollBtn');
         isSaving = true;
-        if (manualRollInput) manualRollInput.disabled = true;
-        if (manualRollBtn) manualRollBtn.disabled = true;
         saveRackBtn.disabled = true;
         saveRackBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving ' + rollsToSave.length + ' rolls...';
 
@@ -2818,10 +2878,14 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
         });
 
         const mRollInput = document.getElementById('manualRollInput');
-        const mRollBtn = document.getElementById('manualRollBtn');
-        if (mRollBtn) mRollBtn.addEventListener('click', submitManualRoll);
         if (mRollInput) mRollInput.addEventListener('click', function() {
           if (!manualEntryAuthorized) showManualEntryLocked();
+        });
+        if (mRollInput) mRollInput.addEventListener('input', function() {
+          if (!manualEntryAuthorized) return;
+          if (manualRollAutoSubmitTimer) clearTimeout(manualRollAutoSubmitTimer);
+          if (!normalizeProductionRoll(mRollInput.value)) return;
+          manualRollAutoSubmitTimer = setTimeout(submitManualRoll, 1000);
         });
         if (mRollInput) mRollInput.addEventListener('keydown', function(e) {
           if (e.key === 'Enter') {
