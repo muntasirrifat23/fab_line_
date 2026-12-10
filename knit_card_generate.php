@@ -805,32 +805,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
             outline: 0 !important;
         }
 
-        /* Quantity Input Suffix */
-        .quantity-input-wrapper {
-            display: flex;
-        }
-        .quantity-input-wrapper .form-input-custom {
-            border-top-right-radius: 0 !important;
-            border-bottom-right-radius: 0 !important;
-            border-right: none !important;
-        }
-        .input-group-addon-custom {
-            background: #f1f5f9;
-            border: 1px solid #cbd5e1;
-            border-left: none;
-            color: #475569;
-            font-weight: 700;
-            font-size: 11px;
-            padding: 0 8px;
-            height: 30px;
-            border-top-right-radius: 6px;
-            border-bottom-right-radius: 6px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            user-select: none;
-        }
-
         .validation-msg {
             font-size: 11px;
             font-weight: 600;
@@ -1286,6 +1260,27 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
             .bottom-actions { position: static; flex-direction: column-reverse; }
             .btn-cancel, .btn-submit { width: 100%; }
         }
+
+        .allocation-grid .form-label-custom {
+            margin: 0;
+            padding: 6px 8px;
+            border: 1px solid #000000;
+            border-bottom: 0;
+            border-radius: 8px 8px 0 0;
+            background: #000000;
+            color: #ffffff;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.10);
+        }
+
+        .allocation-grid .form-select-custom,
+        .allocation-grid .form-input-custom {
+            border: 1px solid #000000 !important;
+            border-radius: 0 0 8px 8px !important;
+            background: #ffffff !important;
+            color: #000000 !important;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.10) !important;
+        }
+
     </style>
 </head>
 
@@ -1495,10 +1490,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
                             </div>
                             <div>
                                 <label class="form-label-custom required-label">Card Quantity (KG)</label>
-                                <div class="quantity-input-wrapper">
-                                    <input type="number" step="0.001" min="0.001" max="<?php echo htmlspecialchars($remaining_qty); ?>" name="required_qty[]" class="form-input-custom row-qty" value="" required placeholder="Enter QTY">
-                                    <span class="input-group-addon-custom">KG</span>
-                                </div>
+                                <input type="text" inputmode="decimal" pattern="[0-9]+([.][0-9]{1,3})?" name="required_qty[]" class="form-input-custom row-qty" value="" required placeholder="Enter QTY">
                             </div>
                         </div>
                     </div>
@@ -1545,6 +1537,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
             `;
 
             function updateCalculations() {
+                liveValidationMessage.hidden = true;
+                liveValidationMessage.textContent = "";
                 const rows = container.querySelectorAll(".allocation-card");
                 let totalAllocated = 0;
                 let hasIncompleteRows = rows.length === 0;
@@ -1566,15 +1560,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
 
                 // Validation messaging & Submit button enabling
                 if (!operatorAvailable) {
+                    liveValidationMessage.hidden = false;
                     liveValidationMessage.className = "validation-msg allocation-validation text-danger";
                     liveValidationMessage.textContent = "Return to Knit Card and scan a valid operator before generating a card.";
                     if (submitBtn) submitBtn.disabled = true;
                 } else if (initialRemaining <= 0) {
+                    liveValidationMessage.hidden = false;
                     liveValidationMessage.className = "validation-msg allocation-validation text-danger";
                     liveValidationMessage.textContent = "Program quantity is already 100% carded.";
                     if (submitBtn) submitBtn.disabled = true;
                 } else if (isExceeded) {
                     const exceedDiff = (totalAllocated - initialRemaining).toFixed(3);
+                    liveValidationMessage.hidden = false;
                     liveValidationMessage.className = "validation-msg allocation-validation text-danger";
                     liveValidationMessage.textContent = "Exceeds available program capacity by " + exceedDiff + " KG";
                     if (submitBtn) submitBtn.disabled = true;
@@ -1582,6 +1579,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
                     liveValidationMessage.className = "validation-msg allocation-validation text-primary";
                     if (submitBtn) submitBtn.disabled = true;
                 } else if (isEmptyOrZero) {
+                    liveValidationMessage.hidden = false;
                     liveValidationMessage.className = "validation-msg allocation-validation text-primary";
                     liveValidationMessage.textContent = "Enter any amount up to " + initialRemaining.toFixed(3) + " KG to generate this card.";
                     if (submitBtn) submitBtn.disabled = true;
@@ -1597,6 +1595,17 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
                         removeBtn.style.display = rows.length > 1 ? "inline-flex" : "none";
                     }
                 });
+            }
+
+            function sanitizeQuantityInput(input) {
+                let value = input.value.replace(/[^0-9.]/g, "");
+                const decimalIndex = value.indexOf(".");
+                if (decimalIndex !== -1) {
+                    value = value.slice(0, decimalIndex + 1) + value.slice(decimalIndex + 1).replace(/\./g, "");
+                    const parts = value.split(".");
+                    value = parts[0] + "." + parts[1].slice(0, 3);
+                }
+                input.value = value;
             }
 
             function renumberRows() {
@@ -1642,10 +1651,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
                             </div>
                             <div>
                                 <label class="form-label-custom required-label">Card Quantity (KG)</label>
-                                <div class="quantity-input-wrapper">
-                                    <input type="number" step="0.001" min="0.001" max="${initialRemaining}" name="required_qty[]" class="form-input-custom row-qty" value="" required placeholder="Enter quantity">
-                                    <span class="input-group-addon-custom">KG</span>
-                                </div>
+                                <input type="text" inputmode="decimal" pattern="[0-9]+([.][0-9]{1,3})?" name="required_qty[]" class="form-input-custom row-qty" value="" required placeholder="Enter quantity">
                             </div>
                         </div>
                     `;
@@ -1673,7 +1679,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
             });
 
             // Input change delegation
-            container.addEventListener("input", updateCalculations);
+            container.addEventListener("input", function(event) {
+                if (event.target.classList.contains("row-qty")) {
+                    sanitizeQuantityInput(event.target);
+                }
+                updateCalculations();
+            });
             container.addEventListener("change", updateCalculations);
 
             // Initial calculation run
