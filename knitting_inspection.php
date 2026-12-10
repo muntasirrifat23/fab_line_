@@ -2,6 +2,7 @@
 // knitting_inspection.php - 2-Step Operator Authentication & Roll Scanner Fabric Inspection Module (knitting_production UI Match)
 session_start();
 include 'config.php';
+require_once 'quantity_precision.php';
 
 // Auto-migration: Ensure YBRAND column exists in knitting_inspection table
 if (isset($db) && $db) {
@@ -14,6 +15,12 @@ if (isset($db) && $db) {
 $inspection_schema_error = '';
 if (isset($db) && $db) {
     try {
+        ensureThreeDecimalQuantity($db, 'knitting_production', 'PQTY');
+        ensureThreeDecimalQuantity($db, 'knitting_inspection', 'OQTY');
+        ensureThreeDecimalQuantity($db, 'knitting_inspection', 'RQTY');
+        ensureThreeDecimalQuantity($db, 'knitting_inspection', 'UQTY');
+        ensureThreeDecimalQuantity($db, 'knitting_inspection', 'QTY');
+
         $category_col_check = mysqli_query($db, "SHOW COLUMNS FROM knitting_inspection LIKE 'CATEGORY'");
         if ($category_col_check === false) {
             throw new mysqli_sql_exception($db->error);
@@ -28,7 +35,7 @@ if (isset($db) && $db) {
         if (mysqli_num_rows($others_col_check) === 0 && !mysqli_query($db, "ALTER TABLE knitting_inspection ADD COLUMN OTHERS TEXT NULL AFTER CMARK")) {
             throw new mysqli_sql_exception($db->error);
         }
-    } catch (mysqli_sql_exception $e) {
+    } catch (Throwable $e) {
         $inspection_schema_error = 'Unable to initialize the inspection database fields. Please contact the database administrator.';
         error_log($inspection_schema_error . ' ' . $e->getMessage());
     }
@@ -354,9 +361,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_inspe
     } else {
         $production_id       = intval($_POST['PRODUCTION_ID'] ?? 0);
         $roll_no             = trim($_POST['ROLL_NO'] ?? '');
-        $main_qty            = floatval($_POST['MAIN_QTY'] ?? 0);
-        $reject_qty          = floatval($_POST['REJECT_QTY'] ?? 0);
-        $update_qty          = max(0, $main_qty - $reject_qty);
+        $main_qty_raw        = trim((string) ($_POST['MAIN_QTY'] ?? ''));
+        $reject_qty_raw      = trim((string) ($_POST['REJECT_QTY'] ?? ''));
+        $valid_quantity_pattern = '/^(?:\d+(?:\.\d{1,3})?|\.\d{1,3})$/';
+        $valid_main_qty      = preg_match($valid_quantity_pattern, $main_qty_raw) === 1;
+        $valid_reject_qty    = preg_match($valid_quantity_pattern, $reject_qty_raw) === 1;
+        $main_qty            = $valid_main_qty ? (float) $main_qty_raw : 0.0;
+        $reject_qty          = $valid_reject_qty ? (float) $reject_qty_raw : 0.0;
+        $update_qty          = round(max(0, $main_qty - $reject_qty), 3);
         $do_split            = isset($_POST['DO_SPLIT']) && ($_POST['DO_SPLIT'] === '1' || $_POST['DO_SPLIT'] === 'true');
         
         $card_meta = [];
@@ -435,7 +447,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_inspe
             $defect_oil_line || $defect_hole || $defect_loop || $defect_setup ||
             $defect_crease_mark || $defect_others;
 
-        if (!$has_selected_fault) {
+        if (!$valid_main_qty || !$valid_reject_qty) {
+            $error = 'Main and Reject quantities must be numeric and limited to 3 decimal places.';
+        } elseif (!$has_selected_fault) {
             $error = 'Select at least one fabric fault before saving inspection.';
         } elseif ($defect_others && $others === '') {
             $error = 'Enter a description for the selected Others fault.';
@@ -446,7 +460,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_inspe
         } elseif ($main_qty <= 0) {
             $error = "Main Quantity must be greater than 0.";
         } elseif ($reject_qty > $main_qty) {
-            $error = "Reject Quantity cannot exceed Main Quantity (" . number_format($main_qty, 2) . " KG).";
+            $error = "Reject Quantity cannot exceed Main Quantity (" . number_format($main_qty, 3) . " KG).";
         } else {
             // ── DUPLICATE ROLL GUARD (server-side safety net) ──
             $clean_base = preg_replace('/-(R|P)$/i', '', $roll_no);
@@ -569,7 +583,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_inspe
                         $v_zero_float   = 0.0;
                         $v_pass_grade   = 'Grade A';
                         $v_pass_status  = 'Passed';
-                        $v_pass_qty_str = strval($update_qty);
+                        $v_pass_qty_str = number_format($update_qty, 3, '.', '');
 
                         $stmt_pass->bind_param(
                             $types,
@@ -590,7 +604,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_inspe
 
                         $v_rej_grade   = 'Reject';
                         $v_rej_status  = 'Failed';
-                        $v_rej_qty_str = strval($reject_qty);
+                        $v_rej_qty_str = number_format($reject_qty, 3, '.', '');
 
                         $stmt_rej->bind_param(
                             $types,
@@ -607,7 +621,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_inspe
 
                         $db->commit();
 
-                        $msg = "Roll #$clean_base successfully split into Pass Roll #$pass_roll (" . number_format($update_qty, 2) . " KG) and Reject Roll #$rej_roll (" . number_format($reject_qty, 2) . " KG)!";
+                        $msg = "Roll #$clean_base successfully split into Pass Roll #$pass_roll (" . number_format($update_qty, 3) . " KG) and Reject Roll #$rej_roll (" . number_format($reject_qty, 3) . " KG)!";
                         $saved_inspection_data = [
                             'is_split'        => true,
                             'has_rejection'   => true,
@@ -615,10 +629,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_inspe
                             'pass_roll'       => $pass_roll,
                             'reject_roll'     => $rej_roll,
                             'single_roll'     => $clean_base,
-                            'pass_qty'        => number_format($update_qty, 2, '.', ''),
-                            'reject_qty'      => number_format($reject_qty, 2, '.', ''),
-                            'main_qty'        => number_format($main_qty, 2, '.', ''),
-                            'update_qty'      => number_format($update_qty, 2, '.', ''),
+                            'pass_qty'        => number_format($update_qty, 3, '.', ''),
+                            'reject_qty'      => number_format($reject_qty, 3, '.', ''),
+                            'main_qty'        => number_format($main_qty, 3, '.', ''),
+                            'update_qty'      => number_format($update_qty, 3, '.', ''),
                             'active_defects'  => $active_defects,
                             'total_points'    => $total_points,
                             'qc_grade'        => $qc_grade,
@@ -656,7 +670,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_inspe
                     $v_main_qty  = $main_qty;
                     $v_reject    = $reject_qty;
                     $v_update    = $update_qty;
-                    $qty         = strval($main_qty);
+                    $qty         = number_format($main_qty, 3, '.', '');
 
                     $stmt->bind_param(
                         $types,
@@ -682,11 +696,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_inspe
                         'pass_roll'       => $clean_base . '-P',
                         'reject_roll'     => $clean_base . '-R',
                         'single_roll'     => $roll_no,
-                        'single_qty'      => number_format($single_qty, 2, '.', ''),
-                        'pass_qty'        => number_format($update_qty, 2, '.', ''),
-                        'reject_qty'      => number_format($reject_qty, 2, '.', ''),
-                        'main_qty'        => number_format($main_qty, 2, '.', ''),
-                        'update_qty'      => number_format($update_qty, 2, '.', ''),
+                        'single_qty'      => number_format($single_qty, 3, '.', ''),
+                        'pass_qty'        => number_format($update_qty, 3, '.', ''),
+                        'reject_qty'      => number_format($reject_qty, 3, '.', ''),
+                        'main_qty'        => number_format($main_qty, 3, '.', ''),
+                        'update_qty'      => number_format($update_qty, 3, '.', ''),
                         'active_defects'  => $active_defects,
                         'total_points'    => $total_points,
                         'qc_grade'        => $qc_grade,
@@ -714,7 +728,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_inspe
                     $saved_rejection_data = $saved_inspection_data;
 
                     if ($reject_qty > 0) {
-                        $msg = "Inspection record for Roll #$roll_no saved successfully (Single Roll with " . number_format($reject_qty, 2) . " KG rejection)!";
+                        $msg = "Inspection record for Roll #$roll_no saved successfully (Single Roll with " . number_format($reject_qty, 3) . " KG rejection)!";
                     } else {
                         $msg = "Inspection record for Roll #$roll_no saved successfully (100% Pass)!";
                     }
@@ -2669,8 +2683,8 @@ if ($active_operator && ($active_operator['role'] ?? '') !== 'qc') {
               <div style="font-weight:800; font-size:0.78rem; color:#1d4ed8; margin-bottom:4px;">
                 <i class="fa-solid fa-weight-hanging me-1"></i> MAIN QTY (KG):
               </div>
-              <input type="number" step="0.01" min="0" id="mainQtyInput" class="field-input"
-                value="${parseFloat(d.suggested_weight).toFixed(2)}"
+              <input type="number" step="0.001" min="0.001" id="mainQtyInput" class="field-input"
+                value="${parseFloat(d.suggested_weight).toFixed(3)}"
                 style="font-weight:700; font-size:0.95rem; text-align:center;"
                 oninput="window.calcUpdateQty()">
             </div>
@@ -2678,8 +2692,8 @@ if ($active_operator && ($active_operator['role'] ?? '') !== 'qc') {
               <div style="font-weight:800; font-size:0.78rem; color:#b91c1c; margin-bottom:4px;">
                 <i class="fa-solid fa-ban me-1"></i> REJECT QTY (KG):
               </div>
-              <input type="number" step="0.01" min="0" id="rejectQtyInput" class="field-input"
-                value="0" placeholder="0.00"
+              <input type="number" step="0.001" min="0" id="rejectQtyInput" class="field-input"
+                value="0.000" placeholder="0.000"
                 style="font-weight:700; font-size:0.95rem; text-align:center; border-color:#fca5a5;"
                 oninput="window.calcUpdateQty()">
               <div id="rejectQtyError" role="alert" style="display:none; margin-top:5px; color:#b91c1c; font-size:0.75rem; font-weight:700;"></div>
@@ -2688,8 +2702,8 @@ if ($active_operator && ($active_operator['role'] ?? '') !== 'qc') {
               <div style="font-weight:800; font-size:0.78rem; color:#166534; margin-bottom:4px;">
                 <i class="fa-solid fa-circle-check me-1"></i> NET GOOD QTY (KG):
               </div>
-              <input type="number" step="0.01" id="updateQtyInput" class="field-input"
-                value="${parseFloat(d.suggested_weight).toFixed(2)}"
+              <input type="number" step="0.001" id="updateQtyInput" class="field-input"
+                value="${parseFloat(d.suggested_weight).toFixed(3)}"
                 readonly tabindex="-1"
                 style="font-weight:800; font-size:0.95rem; text-align:center; background:#f0fdf4; border-color:#86efac; color:#166534; cursor:not-allowed;">
             </div>
@@ -2755,7 +2769,7 @@ if ($active_operator && ($active_operator['role'] ?? '') !== 'qc') {
             // Restore previous reject qty before Lycra Out was selected
             const rejInput = document.getElementById('rejectQtyInput');
             if (rejInput) {
-              rejInput.value = (preLycraRejectQty !== null) ? preLycraRejectQty : '0.00';
+              rejInput.value = (preLycraRejectQty !== null) ? preLycraRejectQty : '0.000';
               preLycraRejectQty = null;
             }
             window.calcUpdateQty();
@@ -2773,7 +2787,7 @@ if ($active_operator && ($active_operator['role'] ?? '') !== 'qc') {
                 preLycraRejectQty = rejInput.value;
               }
               const mainVal = parseFloat(mainInput.value) || 0;
-              rejInput.value = mainVal.toFixed(2);
+              rejInput.value = mainVal.toFixed(3);
             }
             window.calcUpdateQty();
           }
@@ -2903,33 +2917,43 @@ if ($active_operator && ($active_operator['role'] ?? '') !== 'qc') {
 
         if (selectedFaults['LYCOUT'] && rejInput) {
           // If Lycra Out is selected, rest of item remains rejected
-          rejInput.value = mainQty.toFixed(2);
+          rejInput.value = mainQty.toFixed(3);
         }
 
         const rejectQty = parseFloat(rejInput?.value) || 0;
         const rejectExceedsMain = rejectQty > mainQty;
         const rejectQtyError = document.getElementById('rejectQtyError');
         if (rejInput) {
-          rejInput.max = mainQty.toFixed(2);
+          rejInput.max = mainQty.toFixed(3);
           rejInput.setAttribute('aria-invalid', rejectExceedsMain ? 'true' : 'false');
         }
         if (rejectQtyError) {
           rejectQtyError.textContent = rejectExceedsMain
-            ? `Main QTY is ${mainQty.toFixed(2)} KG. Reject QTY cannot exceed Main QTY.`
+            ? `Main QTY is ${mainQty.toFixed(3)} KG. Reject QTY cannot exceed Main QTY.`
             : '';
           rejectQtyError.style.display = rejectExceedsMain ? 'block' : 'none';
         }
 
-        const updateQty = Math.max(0, mainQty - rejectQty);
-        if (updateEl) updateEl.value = updateQty.toFixed(2);
+        const updateQty = Math.round(Math.max(0, mainQty - rejectQty) * 1000) / 1000;
+        if (updateEl) updateEl.value = updateQty.toFixed(3);
 
         window.updateActionButtons();
       };
 
       window.saveInspectionRecord = function(doSplit) {
         if (!rollData) return;
-        const mainQty   = parseFloat(document.getElementById('mainQtyInput')?.value)   || 0;
-        const rejectQty = parseFloat(document.getElementById('rejectQtyInput')?.value) || 0;
+        const mainInput = document.getElementById('mainQtyInput');
+        const rejectInput = document.getElementById('rejectQtyInput');
+        const quantityPattern = /^(?:\d+(?:\.\d{1,3})?|\.\d{1,3})$/;
+        const mainQtyRaw = String(mainInput?.value || '').trim();
+        const rejectQtyRaw = String(rejectInput?.value || '').trim();
+        if (!quantityPattern.test(mainQtyRaw) || !quantityPattern.test(rejectQtyRaw) ||
+            mainInput?.validity.stepMismatch || rejectInput?.validity.stepMismatch) {
+          showInspectionError('Main and Reject quantities can have up to 3 decimal places.', 'mainQtyInput');
+          return;
+        }
+        const mainQty   = parseFloat(mainInput?.value)   || 0;
+        const rejectQty = parseFloat(rejectInput?.value) || 0;
         const updateQty = Math.max(0, mainQty - rejectQty);
         const otherInput = document.getElementById('otherFaultInput');
         const otherDescription = String(otherInput?.value || '').trim();
@@ -2950,7 +2974,7 @@ if ($active_operator && ($active_operator['role'] ?? '') !== 'qc') {
           return;
         }
         if (rejectQty > mainQty) {
-          showInspectionError(`Main QTY is ${mainQty.toFixed(2)} KG. Reject QTY cannot exceed Main QTY.`, 'rejectQtyInput');
+          showInspectionError(`Main QTY is ${mainQty.toFixed(3)} KG. Reject QTY cannot exceed Main QTY.`, 'rejectQtyInput');
           document.getElementById('rejectQtyInput')?.focus();
           return;
         }
@@ -2987,9 +3011,9 @@ if ($active_operator && ($active_operator['role'] ?? '') !== 'qc') {
         addField('DO_SPLIT', shouldSplit ? '1' : '0');
         addField('PRODUCTION_ID', rollData.production_id || 0);
         addField('ROLL_NO', rollData.suggested_roll);
-        addField('MAIN_QTY',   mainQty.toFixed(2));
-        addField('REJECT_QTY', rejectQty.toFixed(2));
-        addField('UPDATE_QTY', updateQty.toFixed(2));
+        addField('MAIN_QTY',   mainQty.toFixed(3));
+        addField('REJECT_QTY', rejectQty.toFixed(3));
+        addField('UPDATE_QTY', updateQty.toFixed(3));
         if (hasOtherFault) {
           addField('DEFECT_OTHERS', '1');
           addField('OTHERS', otherDescription);

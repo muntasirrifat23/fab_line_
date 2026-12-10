@@ -9,6 +9,7 @@ mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 session_start();
 
 require_once "config.php";
+require_once "quantity_precision.php";
 
 if (!$db) {
     echo json_encode([
@@ -23,6 +24,18 @@ if (!isset($_SESSION['username'])) {
     echo json_encode([
         "success" => false,
         "message" => "Unauthorized. Please login."
+    ]);
+    exit;
+}
+
+try {
+    ensureThreeDecimalQuantity($db, 'knitting_production', 'PQTY');
+} catch (Throwable $error) {
+    error_log('Unable to prepare knitting production quantity precision: ' . $error->getMessage());
+    http_response_code(500);
+    echo json_encode([
+        "success" => false,
+        "message" => "Unable to prepare production quantity storage."
     ]);
     exit;
 }
@@ -77,15 +90,17 @@ $feeder_plan  = val("feeder_plan");
 $category     = val("category");
 $knit_material_code = val("knit_material_code");
 $knit_m_des   = val("knit_m_desc") ? val("knit_m_desc") : val("knit_m_description");
-$pqty         = floatval(val("pqty"));
+$pqtyRaw      = val("pqty");
+$pqty         = is_numeric($pqtyRaw) ? (float) $pqtyRaw : 0.0;
 
-if ($pqty <= 0) {
+if ($pqty <= 0 || !is_finite($pqty) || !preg_match('/^(?:\d+(?:\.\d{1,3})?|\.\d{1,3})$/', $pqtyRaw)) {
     echo json_encode([
         "success" => false,
-        "message" => "Production Qty missing."
+        "message" => "Production Qty must be a positive number with up to 3 decimal places."
     ]);
     exit;
 }
+$pqtyForInsert = number_format($pqty, 3, '.', '');
 
 $rollRes = mysqli_query($db, "SELECT COALESCE(MAX(CAST(ROLL AS UNSIGNED)), 3000000000) AS max_roll FROM knitting_production");
 $rollRow = mysqli_fetch_assoc($rollRes);
@@ -119,7 +134,7 @@ if ($knitcard !== '') {
         $prodRow = mysqli_fetch_assoc($prodRes);
         mysqli_stmt_close($prodStmt);
 
-        $remaining = $origQty - floatval($prodRow['produced']);
+        $remaining = round($origQty - (float) $prodRow['produced'], 3);
 
         if ($remaining <= 0) {
             echo json_encode([
@@ -133,7 +148,7 @@ if ($knitcard !== '') {
         if ($pqty > $remaining) {
             echo json_encode([
                 "success" => false,
-                "message" => "Scale QTY (" . $pqty . ") exceeds remaining QTY (" . $remaining . ").",
+                "message" => "Scale QTY (" . number_format($pqty, 3, '.', '') . ") exceeds remaining QTY (" . number_format($remaining, 3, '.', '') . ").",
                 "exceeds_remaining" => true
             ]);
             exit;
@@ -264,7 +279,7 @@ mysqli_stmt_bind_param(
     $roll,
     $knitcard,
     $booking,
-    $pqty,
+    $pqtyForInsert,
     $sono,
     $buyer,
     $style,

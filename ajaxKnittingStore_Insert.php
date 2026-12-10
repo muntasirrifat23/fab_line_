@@ -1,5 +1,6 @@
 <?php
 include 'config.php';
+require_once 'quantity_precision.php';
 
 header('Content-Type: application/json');
 
@@ -102,6 +103,14 @@ if (!isset($db) || !$db) {
 
 if (empty($_SESSION['username'])) {
     respond(['success' => false, 'error' => 'Login required.'], 401);
+}
+
+try {
+    ensureThreeDecimalQuantity($db, 'knitting_store_zone');
+    ensureThreeDecimalQuantity($db, 'knitting_store');
+} catch (Throwable $error) {
+    error_log('Unable to prepare Knitting Store quantity precision: ' . $error->getMessage());
+    respond(['success' => false, 'error' => 'Unable to prepare quantity storage.'], 500);
 }
 
 $input = json_decode(file_get_contents('php://input'), true);

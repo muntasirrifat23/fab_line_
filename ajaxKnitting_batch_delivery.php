@@ -2,6 +2,7 @@
 session_start();
 require_once 'config.php';
 require_once 'dyeing_process_fields.php';
+require_once 'quantity_precision.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -18,8 +19,7 @@ function formatDeliveryQuantity($value)
         throw new InvalidArgumentException('A delivery line has an invalid quantity.');
     }
 
-    $formatted = rtrim(rtrim(number_format((float)$value, 3, '.', ''), '0'), '.');
-    return $formatted === '' || $formatted === '-0' ? '0' : $formatted;
+    return number_format((float)$value, 3, '.', '');
 }
 
 function ensureDeliveryColumnAfter($db, &$columns, $name, $definition, $after)
@@ -68,6 +68,7 @@ if (!isset($_SESSION['username'])) {
 }
 
 try {
+    ensureThreeDecimalQuantity($db, 'knitting_store');
     ensureDyeingBatchQuantityColumns($db);
     if (!$db->query(
         "CREATE TABLE IF NOT EXISTS knitting_batch_delivery (

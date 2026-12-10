@@ -333,7 +333,7 @@ function dyeingReportEscape($value)
 
         function formatQty(value) {
             var quantity = Number(value);
-            return Number.isFinite(quantity) ? quantity.toFixed(3).replace(/\.?0+$/, '') : '0';
+            return Number.isFinite(quantity) ? quantity.toFixed(3) : '0.000';
         }
 
         function numberToWords(value) {

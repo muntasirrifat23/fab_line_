@@ -1,21 +1,29 @@
 <?php
 
 if (!function_exists('ensureThreeDecimalQuantity')) {
-    function ensureThreeDecimalQuantity(mysqli $db, string $tableName): void
+    function ensureThreeDecimalQuantity(mysqli $db, string $tableName, string $columnName = 'QTY'): void
     {
-        if (!in_array($tableName, ['knitting_program', 'knit_card'], true)) {
+        $allowedColumns = [
+            'knitting_program' => ['QTY'],
+            'knit_card' => ['QTY'],
+            'knitting_production' => ['PQTY'],
+            'knitting_inspection' => ['OQTY', 'RQTY', 'UQTY', 'QTY'],
+            'knitting_store' => ['QTY'],
+            'knitting_store_zone' => ['QTY'],
+        ];
+        if (!isset($allowedColumns[$tableName]) || !in_array($columnName, $allowedColumns[$tableName], true)) {
             throw new InvalidArgumentException('Unsupported quantity table.');
         }
 
-        $result = $db->query("SHOW COLUMNS FROM `{$tableName}` LIKE 'QTY'");
+        $result = $db->query("SHOW COLUMNS FROM `{$tableName}` LIKE '{$columnName}'");
         if (!$result) {
-            throw new RuntimeException('Unable to inspect ' . $tableName . '.QTY: ' . $db->error);
+            throw new RuntimeException('Unable to inspect ' . $tableName . '.' . $columnName . ': ' . $db->error);
         }
 
         $column = $result->fetch_assoc();
         $result->free();
         if (!$column) {
-            throw new RuntimeException('Required column ' . $tableName . '.QTY was not found.');
+            throw new RuntimeException('Required column ' . $tableName . '.' . $columnName . ' was not found.');
         }
 
         $type = strtolower((string)($column['Type'] ?? ''));
@@ -46,9 +54,9 @@ if (!function_exists('ensureThreeDecimalQuantity')) {
             }
         }
 
-        $sql = "ALTER TABLE `{$tableName}` MODIFY COLUMN QTY DECIMAL({$precision},3){$unsigned}{$nullClause}{$defaultClause}";
+        $sql = "ALTER TABLE `{$tableName}` MODIFY COLUMN `{$columnName}` DECIMAL({$precision},3){$unsigned}{$nullClause}{$defaultClause}";
         if (!$db->query($sql)) {
-            throw new RuntimeException('Unable to set ' . $tableName . '.QTY precision to 3 decimals: ' . $db->error);
+            throw new RuntimeException('Unable to set ' . $tableName . '.' . $columnName . ' precision to 3 decimals: ' . $db->error);
         }
     }
 }

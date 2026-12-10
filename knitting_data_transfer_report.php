@@ -756,7 +756,7 @@ if (!$db) {
                                 </td>
 
                                 <td class="text-end">
-                                    <?php echo knittingRackReportEscape($row['QTY']); ?>
+                                    <?php echo knittingRackReportEscape(is_numeric($row['QTY']) ? number_format((float) $row['QTY'], 3, '.', '') : $row['QTY']); ?>
                                 </td>
 
                                 <td>

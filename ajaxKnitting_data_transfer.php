@@ -5,6 +5,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 
 require_once 'config.php';
+require_once 'quantity_precision.php';
 
 if (!$db) {
     echo json_encode(['success' => false, 'message' => 'Database connection failed.']);
@@ -14,6 +15,7 @@ if (!$db) {
 $action = trim($_REQUEST['action'] ?? '');
 
 try {
+    ensureThreeDecimalQuantity($db, 'knitting_store');
     ensureKnittingDataTransferTable($db);
 } catch (Throwable $e) {
     error_log('Store Rack Transfer schema setup failed: ' . $e->getMessage());
@@ -50,7 +52,7 @@ if ($action === 'get_inventory') {
 
     $whereSql = !empty($where) ? 'WHERE ' . implode(' AND ', $where) : '';
     $sql = "SELECT KSTID, BUDAT, RACKNO, RACKLOCATION, ROLL, PO_NUMBER, 
-                   CAST(QTY AS DECIMAL(10,2)) AS QTY, SONO, SHIFT, BUYER, STYLE, 
+                   CAST(QTY AS DECIMAL(12,3)) AS QTY, SONO, SHIFT, BUYER, STYLE,
                    COLOR, MCNO, MCDIA, FTYPE, FGSM, FDIA, LOT_NO, CREATED_DATE, UNAME 
             FROM knitting_store 
             $whereSql 
@@ -722,7 +724,7 @@ if ($action === 'get_logs') {
                    s.ROLL AS roll,
                    l.FRACK AS from_rack, l.TORACK AS to_rack,
            l.FROM_PO_NO AS from_po_number, l.TO_PO_NO AS to_po_number,
-           s.BUYER, s.STYLE, s.COLOR, CAST(s.QTY AS DECIMAL(10,2)) AS QTY, s.PO_NUMBER
+           s.BUYER, s.STYLE, s.COLOR, CAST(s.QTY AS DECIMAL(12,3)) AS QTY, s.PO_NUMBER
             FROM knitting_data_transfer l
             INNER JOIN knitting_store s ON s.KSTID = l.KSTID
             ORDER BY l.KRTID DESC
@@ -749,7 +751,7 @@ if ($action === 'get_logs') {
 // -------------------------------------------------------------
 if ($action === 'get_stats') {
     // Total rolls & weight in store
-    $stRow = mysqli_fetch_assoc(mysqli_query($db, "SELECT COUNT(*) as total_rolls, COALESCE(SUM(CAST(QTY AS DECIMAL(10,2))),0) as total_qty, COUNT(DISTINCT RACKNO) as active_racks FROM knitting_store"));
+    $stRow = mysqli_fetch_assoc(mysqli_query($db, "SELECT COUNT(*) as total_rolls, COALESCE(SUM(CAST(QTY AS DECIMAL(12,3))),0) as total_qty, COUNT(DISTINCT RACKNO) as active_racks FROM knitting_store"));
     
     // Transfers today
     $trRow = mysqli_fetch_assoc(mysqli_query($db, "SELECT COUNT(*) as transfers_today FROM knitting_data_transfer WHERE DATE(TBUDATE) = CURDATE()"));
@@ -764,7 +766,7 @@ if ($action === 'get_stats') {
     echo json_encode([
         'success' => true,
         'total_rolls' => intval($stRow['total_rolls'] ?? 0),
-        'total_qty' => round(floatval($stRow['total_qty'] ?? 0), 2),
+        'total_qty' => round(floatval($stRow['total_qty'] ?? 0), 3),
         'active_racks' => intval($stRow['active_racks'] ?? 0),
         'transfers_today' => intval($trRow['transfers_today'] ?? 0),
         'racks_in_use' => $racks

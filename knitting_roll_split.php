@@ -1,5 +1,6 @@
 <?php
 include 'config.php';
+require_once 'quantity_precision.php';
 
 // Match the dashboard's role restrictions while keeping direct requests protected.
 $isAjaxAction = (
@@ -77,15 +78,26 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_roll') {
 if (isset($_POST['action']) && $_POST['action'] === 'split') {
     header('Content-Type: application/json');
 
+    try {
+        ensureThreeDecimalQuantity($db, 'knitting_store');
+    } catch (Throwable $error) {
+        error_log('Unable to prepare Knitting Store split quantity precision: ' . $error->getMessage());
+        http_response_code(500);
+        echo json_encode(['success' => false, 'error' => 'Unable to prepare quantity storage.']);
+        exit();
+    }
+
     $roll = isset($_POST['roll']) ? trim($_POST['roll']) : '';
-    $splitQty = isset($_POST['split_qty']) ? floatval($_POST['split_qty']) : 0;
+    $splitQtyRaw = isset($_POST['split_qty']) ? trim((string) $_POST['split_qty']) : '';
+    $splitQty = is_numeric($splitQtyRaw) ? (float) $splitQtyRaw : 0.0;
 
     if ($roll === '') {
         echo json_encode(['success' => false, 'error' => 'Roll No is required']);
         exit();
     }
-    if ($splitQty <= 0) {
-        echo json_encode(['success' => false, 'error' => 'Split QTY must be greater than 0']);
+    if ($splitQty <= 0 || !is_finite($splitQty) ||
+        !preg_match('/^(?:\d+(?:\.\d{1,3})?|\.\d{1,3})$/', $splitQtyRaw)) {
+        echo json_encode(['success' => false, 'error' => 'Split QTY must be greater than 0 and limited to 3 decimal places.']);
         exit();
     }
 
@@ -105,7 +117,7 @@ if (isset($_POST['action']) && $_POST['action'] === 'split') {
         echo json_encode(['success' => false, 'error' => 'Main roll QTY (' . $splitQty . ') must be less than current Store QTY (' . $qty . ')']);
         exit();
     }
-    $remainingQty = round($qty - $splitQty, 2);
+    $remainingQty = round($qty - $splitQty, 3);
 
     $lastDashPos = strrpos($roll, '-');
     $lastSegment = $lastDashPos === false ? '' : substr($roll, $lastDashPos + 1);
@@ -242,9 +254,9 @@ if (isset($_POST['action']) && $_POST['action'] === 'split') {
         'success' => true,
         'message' => 'Roll split successfully',
         'original_roll' => $roll,
-        'original_qty' => $splitQty,
+        'original_qty' => number_format($splitQty, 3, '.', ''),
         'new_roll' => $newRoll,
-        'new_qty' => $remainingQty
+        'new_qty' => number_format($remainingQty, 3, '.', '')
     ]);
     exit();
 }
@@ -1074,7 +1086,7 @@ if (isset($_POST['action']) && $_POST['action'] === 'split') {
                 '</div>' +
                 '<div class="info-grid mb-3">' +
                 infoItem('Roll No', d.ROLL, true) +
-                infoItem('Current QTY', d.QTY) +
+                infoItem('Current QTY', Number(d.QTY).toFixed(3)) +
                 infoItem('Rack', String(d.RACKNO || '') + String(d.RACKLOCATION || '')) +
                 infoItem('PO Number', d.PO_NUMBER) +
                 infoItem('SO No', d.SONO) +
@@ -1102,7 +1114,7 @@ if (isset($_POST['action']) && $_POST['action'] === 'split') {
                 '<div class="split-form-row">' +
                 '<div class="split-qty-field">' +
                 '<label class="form-label fw-semibold" style="color:black;">Main Roll QTY</label>' +
-                '<input type="number" id="splitQtyInput" class="form-control" min="0.01" step="0.01" placeholder="Enter main roll QTY">' +
+                '<input type="number" id="splitQtyInput" class="form-control" min="0.001" step="0.001" placeholder="Enter main roll QTY">' +
                 '</div>' +
                 '<div class="split-action">' +
                 '<button class="btn" id="splitBtn" style="background:#dc2626;border:1px solid #dc2626;color:#fff;border-radius:8px;">' +
@@ -1123,10 +1135,13 @@ if (isset($_POST['action']) && $_POST['action'] === 'split') {
         function doSplit() {
             if (!currentRoll) return;
 
-            var splitQty = parseFloat($('#splitQtyInput').val());
+            var splitQtyRaw = String($('#splitQtyInput').val() || '').trim();
+            var splitQty = Number(splitQtyRaw);
             var qty = parseFloat(currentRoll.QTY);
 
-            if (isNaN(splitQty) || splitQty <= 0) {
+            if (!Number.isFinite(splitQty) || splitQty <= 0 ||
+                !/^(?:\d+(?:\.\d{1,3})?|\.\d{1,3})$/.test(splitQtyRaw) ||
+                document.getElementById('splitQtyInput').validity.stepMismatch) {
                 Swal.fire({
                     icon: 'warning',
                     title: 'Invalid QTY',
@@ -1139,16 +1154,16 @@ if (isset($_POST['action']) && $_POST['action'] === 'split') {
                 Swal.fire({
                     icon: 'error',
                     title: 'QTY not valid!',
-                    text: 'Main roll QTY must be less than current Store QTY (' + qty + ')',
+                    text: 'Main roll QTY must be less than current Store QTY (' + qty.toFixed(3) + ')',
                     confirmButtonColor: '#2563eb'
                 });
                 return;
             }
-            var remainingQty = Math.round((qty - splitQty) * 100) / 100;
+            var remainingQty = Math.round((qty - splitQty) * 1000) / 1000;
 
             Swal.fire({
                 title: 'Split this store roll?',
-                html: 'Original roll <b>' + esc(currentRoll.ROLL) + '</b> QTY: <b>' + splitQty + '</b>.<br>New roll QTY: <b>' + remainingQty + '</b>',
+                html: 'Original roll <b>' + esc(currentRoll.ROLL) + '</b> QTY: <b>' + splitQty.toFixed(3) + '</b>.<br>New roll QTY: <b>' + remainingQty.toFixed(3) + '</b>',
                 icon: 'question',
                 showCancelButton: true,
                 confirmButtonColor: '#dc2626',

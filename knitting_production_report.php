@@ -552,7 +552,7 @@
                 '</div>' +
                 '<div style="font-weight:800;color:#000000;line-height:1.3;word-break:break-word;">' +
                 '<div style="font-size:26px;">ROLL: ' + escapeLabelValue(row.ROLL || '') + '</div>' +
-                '<div style="font-size:25px;">QTY: ' + escapeLabelValue(row.PQTY || '') + '</div>' +
+                '<div style="font-size:25px;">QTY: ' + escapeLabelValue(Number(row.PQTY || 0).toFixed(3)) + '</div>' +
                 '<div style="font-size:24px;">PO NO: ' + escapeLabelValue(row.PO_NUMBER || '') + '</div>' +
                 '<div style="font-size:22px;">DATE: ' + escapeLabelValue(row.BUDAT || '') + '</div>' +
                 '</div>' +
@@ -728,7 +728,7 @@
                 tr.append($('<td>').text(row.BUDAT || ''));
                 tr.append($('<td>').text(row.ROLL || ''));
                 tr.append($('<td>').text(row.PO_NUMBER || ''));
-                tr.append($('<td>').text(row.PQTY || ''));
+                tr.append($('<td>').text(Number(row.PQTY || 0).toFixed(3)));
                 tr.append($('<td>').text(row.SONO || ''));
                 tr.append($('<td>').text(row.BUYER || ''));
                 tr.append($('<td>').text(row.STYLE || ''));

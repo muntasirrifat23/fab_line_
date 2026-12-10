@@ -446,7 +446,7 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
 
             function formatQty(value) {
                 var qty = Number(value);
-                return Number.isFinite(qty) ? qty.toFixed(3).replace(/\.?0+$/, '') : '0';
+                return Number.isFinite(qty) ? qty.toFixed(3) : '0.000';
             }
 
             function uppercaseInputValue(input) {

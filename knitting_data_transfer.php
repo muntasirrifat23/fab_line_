@@ -2280,7 +2280,10 @@ for ($r = 1; $r <= 50; $r++) {
           const safeCurrentPO = $('<div>').text(currentPO).html().replace(/"/g, '&quot;');
           const safeColor = $('<div>').text(row.COLOR || '-').html();
           const qtyText = String(row.QTY == null ? '' : row.QTY).trim();
-          const safeQty = /^-?\d+\.0+$/.test(qtyText) ? qtyText.replace(/\.0+$/, '') : $('<div>').text(qtyText || '-').html();
+          const qtyValue = Number(qtyText);
+          const safeQty = qtyText !== '' && Number.isFinite(qtyValue)
+            ? qtyValue.toFixed(3)
+            : $('<div>').text(qtyText || '-').html();
           const safeFabric = $('<div>').text(row.FTYPE || '-').html();
 
           // Build row

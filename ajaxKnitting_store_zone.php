@@ -1,5 +1,6 @@
 <?php
 include 'config.php';
+require_once 'quantity_precision.php';
 
 header('Content-Type: application/json');
 
@@ -16,6 +17,16 @@ if (!isset($db) || !$db) {
 
 if (empty($_SESSION['username'])) {
     respondStoreZone(['success' => false, 'error' => 'Login required.'], 401);
+}
+
+try {
+    foreach (['OQTY', 'RQTY', 'UQTY', 'QTY'] as $quantityColumn) {
+        ensureThreeDecimalQuantity($db, 'knitting_inspection', $quantityColumn);
+    }
+    ensureThreeDecimalQuantity($db, 'knitting_store_zone');
+} catch (Throwable $error) {
+    error_log('Unable to prepare Store Common Zone quantity precision: ' . $error->getMessage());
+    respondStoreZone(['success' => false, 'error' => 'Unable to prepare quantity storage.'], 500);
 }
 
 function getInspectionRollForZone($db, $roll)

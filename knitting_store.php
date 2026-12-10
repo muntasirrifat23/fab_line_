@@ -1677,7 +1677,10 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
           const roll = String(row.ROLL || '');
           const cells = columns.map(function(column) {
             const value = row[column[0]];
-            return '<td>' + escapeHtml(value === null || value === undefined || value === '' ? '-' : value) + '</td>';
+            const displayValue = column[0] === 'QTY' && value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value))
+              ? Number(value).toFixed(3)
+              : value;
+            return '<td>' + escapeHtml(displayValue === null || displayValue === undefined || displayValue === '' ? '-' : displayValue) + '</td>';
           }).join('');
           return '<tr><td><input type="checkbox" class="store-row-checkbox" data-roll="' + escapeHtml(roll) + '"' +
             (selectedRolls.has(roll) ? ' checked' : '') +
@@ -2085,7 +2088,10 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
           html += '<td><button type="button" class="rescan-btn remove-roll-btn" data-roll-index="' + rowIndex + '" title="Remove roll" aria-label="Remove roll"><i class="fas fa-trash" aria-hidden="true"></i></button></td>';
           PREVIEW_COLUMNS.forEach(function(column) {
             const value = getPreviewValue(info, column.key);
-            html += '<td>' + escapeHtml(value === '' || value === null || value === undefined ? '-' : value) + '</td>';
+            const displayValue = column.key === 'QTY' && value !== '' && value !== null && value !== undefined && Number.isFinite(Number(value))
+              ? Number(value).toFixed(3)
+              : value;
+            html += '<td>' + escapeHtml(displayValue === '' || displayValue === null || displayValue === undefined ? '-' : displayValue) + '</td>';
           });
           html += '</tr>';
         });

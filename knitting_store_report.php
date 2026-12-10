@@ -883,6 +883,13 @@ $storeReportTitle = $isStoreZoneReport ? 'Store Common Zone Report' : 'Knitting 
             });
         }
 
+        function formatStoreQuantity(value) {
+            var quantity = Number(value);
+            return value !== null && value !== undefined && value !== '' && Number.isFinite(quantity)
+                ? quantity.toFixed(3)
+                : '';
+        }
+
         function colValue(row, c) {
             if (c.key === 'RACK') {
                 if (currentTab !== 'receive') return '';
@@ -895,12 +902,12 @@ $storeReportTitle = $isStoreZoneReport ? 'Store Common Zone Report' : 'Knitting 
             if (currentTab === 'hold' && c.key === 'QTY') {
                 var qcStatus = String(row.QC_STATUS || '').trim().toUpperCase();
                 var qtyField = qcStatus === 'PASSES' || qcStatus === 'PASSED' ? 'UQTY' : 'RQTY';
-                return row[qtyField] === null || row[qtyField] === undefined ? '' : row[qtyField];
+                return formatStoreQuantity(row[qtyField]);
             }
             var fields = TAB_CONFIG[currentTab].fields[c.key] || [c.key];
             for (var i = 0; i < fields.length; i++) {
                 if (row[fields[i]] !== null && row[fields[i]] !== undefined) {
-                    return row[fields[i]];
+                    return c.key === 'QTY' ? formatStoreQuantity(row[fields[i]]) : row[fields[i]];
                 }
             }
             return '';

@@ -926,6 +926,13 @@ if (isset($db) && $db) {
             return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         }
 
+        function formatInspectionQuantity(value) {
+            var quantity = Number(value);
+            return value !== null && value !== undefined && value !== '' && Number.isFinite(quantity)
+                ? quantity.toFixed(3)
+                : '';
+        }
+
         function renderReportHTML(row) {
             var isPass = (String(row.INSPECTION_CATEGORY || '').toLowerCase() === 'pass');
             var isReject = (String(row.INSPECTION_CATEGORY || '').toLowerCase() === 'rejection');
@@ -933,6 +940,7 @@ if (isset($db) && $db) {
             var reportQuantity = isReject
                 ? (row.REJECT_QTY || row.RQTY || '')
                 : (row.UPDATE_QTY || row.UQTY || '');
+            reportQuantity = formatInspectionQuantity(reportQuantity);
 
             return '' +
                 '<div id="rowPdfCard" style="position:relative;width:1100px;margin:0 auto;padding:18px 20px 16px 20px;background:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#000000;font-size:9.5px;box-sizing:border-box;">' +
@@ -1030,7 +1038,7 @@ if (isset($db) && $db) {
                 '<tbody>' +
                 '<tr style="background:#ffffff;color:#000000;">' +
                 '<td style="border:1px solid #000000;word-break:break-all;padding:3px 1px;font-weight:bold;">' + esc(row.ROLL) + '</td>' +
-                '<td style="border:1px solid #000000;padding:3px 1px;">' + esc(row.MAIN_QTY || row.QTY) + '</td>' +
+                '<td style="border:1px solid #000000;padding:3px 1px;">' + esc(formatInspectionQuantity(row.MAIN_QTY || row.QTY)) + '</td>' +
                 '<td style="border:1px solid #000000;padding:3px 1px;">' + esc(row.O_T) + '</td>' +
                 '<td style="border:1px solid #000000;padding:3px 1px;">' + esc(row.TT) + '</td>' +
                 '<td style="border:1px solid #000000;padding:3px 1px;">' + esc(row.PATTA) + '</td>' +
@@ -1063,7 +1071,7 @@ if (isset($db) && $db) {
                 '</tbody>' +
                 '<tfoot>' +
                 '<tr style="font-weight:bold;background:#ffffff;color:#000000;">' +
-                '<td colspan="2" style="border:1px solid #000000;text-align:left;padding-left:4px;">Total Qty : ' + esc(row.UPDATE_QTY || row.UQTY || '') + '</td>' +
+                '<td colspan="2" style="border:1px solid #000000;text-align:left;padding-left:4px;">Total Qty : ' + esc(formatInspectionQuantity(row.UPDATE_QTY || row.UQTY || '')) + '</td>' +
                 '<td colspan="13" style="border:1px solid #000000;"></td>' +
                 '<td colspan="10" style="border:1px solid #000000;text-align:left;padding-left:4px;">Total Points = ' + esc(row.TPOINT) + '</td>' +
                 '</tr>' +
@@ -1299,7 +1307,7 @@ if (isset($db) && $db) {
             activeRejectionCardRow = row;
 
             var rollCode = row.ROLL || row.RAW_ROLL || '';
-            var rejectQty = row.REJECT_QTY || row.RQTY || row.QTY || '0.00';
+            var rejectQty = formatInspectionQuantity(row.REJECT_QTY || row.RQTY || row.QTY || 0);
 
             $('#repModalBadge').html('<i class="fa-solid fa-triangle-exclamation me-1"></i> KNITTING REJECTION QR LABEL (KNITTING PRODUCTION FORMAT)').css('background', '#fee2e2').css('color', '#b91c1c');
             $('#repRejModalTitle').text('Roll #' + rollCode + ' (' + rejectQty + ' KG)');
@@ -1335,7 +1343,7 @@ if (isset($db) && $db) {
             activeRejectionCardRow = row;
 
             var rollCode = row.ROLL || row.RAW_ROLL || '';
-            var goodQty = row.UPDATE_QTY || row.UQTY || row.MAIN_QTY || row.QTY || '0.00';
+            var goodQty = formatInspectionQuantity(row.UPDATE_QTY || row.UQTY || row.MAIN_QTY || row.QTY || 0);
 
             $('#repModalBadge').html('<i class="fa-solid fa-circle-check me-1"></i> KNITTING PASS QR LABEL (KNITTING PRODUCTION FORMAT)').css('background', '#dcfce7').css('color', '#166534');
             $('#repRejModalTitle').text('Roll #' + rollCode + ' (' + goodQty + ' KG)');
@@ -1593,10 +1601,12 @@ if (isset($db) && $db) {
                         // Highlight non-zero rejection qty
                         var numRqty = parseFloat(val) || 0;
                         if (numRqty > 0) {
-                            tr.append($('<td>').html('<span class="text-reject-qty">' + esc(val) + '</span>'));
+                            tr.append($('<td>').html('<span class="text-reject-qty">' + esc(formatInspectionQuantity(val)) + '</span>'));
                         } else {
-                            tr.append($('<td>').text(val));
+                            tr.append($('<td>').text(formatInspectionQuantity(val)));
                         }
+                    } else if (c.key === 'OQTY' || c.key === 'UQTY') {
+                        tr.append($('<td>').text(formatInspectionQuantity(val)));
                     } else {
                         tr.append($('<td>').text(val));
                     }

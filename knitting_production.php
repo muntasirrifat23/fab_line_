@@ -8,8 +8,18 @@ if (!isset($_GET['action'])) {
 
 if (isset($_GET['action']) && $_GET['action'] === 'get_roll') {
   require_once 'config.php';
+  require_once 'quantity_precision.php';
   header('Content-Type: application/json');
   header('X-Content-Type-Options: nosniff');
+
+  try {
+    ensureThreeDecimalQuantity($db, 'knitting_production', 'PQTY');
+  } catch (Throwable $error) {
+    error_log('Unable to prepare knitting production quantity precision: ' . $error->getMessage());
+    http_response_code(500);
+    echo json_encode(['success' => false, 'error' => 'Unable to prepare production quantity storage.']);
+    exit();
+  }
 
   if (isset($_GET['manual']) && $_GET['manual'] === '1' && empty($_SESSION['knitting_production_manual_entry_authorized'])) {
     http_response_code(403);
@@ -49,9 +59,9 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_roll') {
       mysqli_stmt_close($pStmt);
     }
 
-    $data['ORIGINAL_QTY'] = $origQty;
-    $data['PRODUCED_QTY'] = round($produced, 2);
-    $data['REMAINING_QTY'] = round(max($origQty - $produced, 0), 2);
+    $data['ORIGINAL_QTY'] = round($origQty, 3);
+    $data['PRODUCED_QTY'] = round($produced, 3);
+    $data['REMAINING_QTY'] = round(max($origQty - $produced, 0), 3);
 
     echo json_encode(['success' => true, 'data' => $data]);
   } else {
@@ -1627,7 +1637,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
             ${fields.map(field => `
               <div class="field-block">
                 <span class="field-label">${FIELD_LABELS[field] || field}</span>
-                <span class="field-value">${scannedInfo[field] || '-'}</span>
+                <span class="field-value">${field === 'QTY' ? (Number(scannedInfo[field]) || 0).toFixed(3) : (scannedInfo[field] || '-')}</span>
               </div>
             `).join('')}
           </div>
@@ -1648,7 +1658,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
               'FEEDER_PLAN', 'CATEGORY'].map(field => `
               <div class="field-block">
                 <span class="field-label">${FIELD_LABELS[field] || field}</span>
-                <span class="field-value">${scannedInfo[field] || '-'}</span>
+                <span class="field-value">${field === 'QTY' ? (Number(scannedInfo[field]) || 0).toFixed(3) : (scannedInfo[field] || '-')}</span>
               </div>
             `).join('')}
           </div>
@@ -1661,15 +1671,15 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
           <div class="data-row default-row quantity-summary-row" style="border-left-color:${remaining <= 0 ? '#ef4444' : '#10b981'}; background:${remaining <= 0 ? '#fef2f2' : '#f0fdf4'};">
             <div class="field-block">
               <span class="field-label">Original QTY (KG)</span>
-              <span class="field-value">${origQty || '-'}</span>
+              <span class="field-value">${origQty.toFixed(3)}</span>
             </div>
             <div class="field-block">
               <span class="field-label">Produced QTY (KG)</span>
-              <span class="field-value">${producedQty || 0}</span>
+              <span class="field-value">${producedQty.toFixed(3)}</span>
             </div>
             <div class="field-block">
               <span class="field-label">Remaining QTY (KG)</span>
-              <span class="field-value" style="font-weight:800;color:${qtyColor};">${remaining}</span>
+              <span class="field-value" style="font-weight:800;color:${qtyColor};">${remaining.toFixed(3)}</span>
             </div>
           </div>
         `;
@@ -1695,7 +1705,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
             <div class="field-block">
               <span class="field-label">Scale QTY</span>
               <div class="scale-qty-controls">
-                <input type="number" id="scaleQtyInput" class="field-input" min="0.01" max="${remaining}" step="0.01" placeholder="Max ${remaining}">
+                <input type="number" id="scaleQtyInput" class="field-input" min="0.001" max="${remaining}" step="0.001" placeholder="Max ${remaining.toFixed(3)}">
               </div>
             </div>
           </div>
@@ -1987,7 +1997,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
             ${fields.map(field => `
               <div class="field-block">
                 <span class="field-label">${FIELD_LABELS[field] || field}</span>
-                <span class="field-value">${scannedInfo[field] || '-'}</span>
+                <span class="field-value">${field === 'QTY' ? (Number(scannedInfo[field]) || 0).toFixed(3) : (scannedInfo[field] || '-')}</span>
               </div>
             `).join('')}
           </div>
@@ -2091,10 +2101,13 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
         }
 
         const scaleQtyInput = document.getElementById('scaleQtyInput');
-        const pqty = scaleQtyInput ? parseFloat(scaleQtyInput.value) : 0;
+        const pqtyRaw = scaleQtyInput ? scaleQtyInput.value.trim() : '';
+        const pqty = scaleQtyInput ? Number(pqtyRaw) : 0;
 
-        if (!Number.isFinite(pqty) || pqty <= 0) {
-          showScaleQtyMessage('Please enter a valid Scale QTY.');
+        if (!Number.isFinite(pqty) || pqty <= 0 ||
+            !/^(?:\d+(?:\.\d{1,3})?|\.\d{1,3})$/.test(pqtyRaw) ||
+            (scaleQtyInput && scaleQtyInput.validity.stepMismatch)) {
+          showScaleQtyMessage('Please enter a valid Scale QTY with up to 3 decimal places.');
           return;
         }
 
@@ -2107,7 +2120,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
           }
           if (pqty > remainingQty) {
             showScaleQtyMessage(
-              'Scale QTY (' + pqty + ') exceeds Remaining QTY (' + remainingQty + '). Original - Produced = ' + remainingQty
+              'Scale QTY (' + pqty.toFixed(3) + ') exceeds Remaining QTY (' + remainingQty.toFixed(3) + '). Original - Produced = ' + remainingQty.toFixed(3)
             );
             return;
           }
@@ -2319,7 +2332,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
           '</div>' +
           '<div style="font-weight:800;color:#000000;line-height:1.3;word-break:break-word;">' +
           '<div style="font-size:26px;">ROLL: ' + escHtml(roll) + '</div>' +
-          '<div style="font-size:25px;">QTY: ' + escHtml(row.PQTY || '') + '</div>' +
+          '<div style="font-size:25px;">QTY: ' + escHtml(Number(row.PQTY || 0).toFixed(3)) + '</div>' +
           '<div style="font-size:24px;">PO NO: ' + escHtml(row.PO_NUMBER || '') + '</div>' +
           '<div style="font-size:22px;">DATE: ' + escHtml(row.BUDAT || '') + '</div>' +
           '</div>' +
