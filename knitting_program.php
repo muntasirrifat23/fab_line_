@@ -257,7 +257,7 @@
             margin-top: 0;
         }
 
-        .fabric-type-toggle {
+        .po-option-toggle {
             flex: 0 0 42px;
             height: 42px;
             border: 1px solid #cbd5e1;
@@ -266,7 +266,7 @@
             color: #334155;
         }
 
-        .fabric-type-toggle:hover {
+        .po-option-toggle:hover {
             background: #e2e8f0;
         }
 
@@ -1139,13 +1139,29 @@
                         <div class="info-item"><label>CUSTOMER</label><span id="display_customer">-</span><input type="hidden" id="customer"></div>
                         <div class="info-item"><label>Yarn Type</label><span id="display_yarn_type">-</span><input type="hidden" id="yarn_type"></div>
                         <div class="info-item"><label>Finish GSM</label><select id="finish_gsm"></select></div>
-                        <div class="info-item"><label>Finish DIA</label><input type="text" id="finish_dia" placeholder="Finish DIA"></div>
-                        <div class="info-item"><label>Open / Tube</label><input type="text" id="open_tube" placeholder="Open / Tube"></div>
+                        <div class="info-item">
+                            <label for="finish_dia">Finish DIA</label>
+                            <div class="info-dropdown-control">
+                                <input type="text" id="finish_dia" placeholder="Finish DIA" autocomplete="off">
+                                <button type="button" class="po-option-toggle" id="finishDiaToggle" title="Browse Finish DIA options" aria-label="Browse Finish DIA options">
+                                    <i class="fa-solid fa-chevron-down"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="info-item">
+                            <label for="open_tube">Open / Tube</label>
+                            <div class="info-dropdown-control">
+                                <input type="text" id="open_tube" placeholder="Open / Tube" autocomplete="off">
+                                <button type="button" class="po-option-toggle" id="openTubeToggle" title="Browse Open / Tube options" aria-label="Browse Open / Tube options">
+                                    <i class="fa-solid fa-chevron-down"></i>
+                                </button>
+                            </div>
+                        </div>
                         <div class="info-item">
                             <label for="fabrics_type">Fabric Type</label>
                             <div class="info-dropdown-control">
                                 <input type="text" id="fabrics_type" placeholder="Fabric Type" autocomplete="off">
-                                <button type="button" class="fabric-type-toggle" id="fabricTypeToggle" title="Browse fabric types" aria-label="Browse fabric types">
+                                <button type="button" class="po-option-toggle" id="fabricTypeToggle" title="Browse fabric types" aria-label="Browse fabric types">
                                     <i class="fa-solid fa-chevron-down"></i>
                                 </button>
                             </div>
@@ -1882,8 +1898,7 @@ $('#mc_dia').val('');
                     '#open_tube',
                     '#fabrics_type',
                     '#sl_vdq',
-                    '#mc_dia',
-                    '#feeder_plan'
+                    '#mc_dia'
                 ];
                 for (var i = 0; i < requiredFields.length; i++) {
                     var value = $(requiredFields[i]).val();
@@ -2008,40 +2023,38 @@ $('#mc_dia').val('');
             $(function() {
                 sessionStorage.removeItem('kp_booking');
 
-                var $fabricTypeField = $('#fabrics_type');
-                $fabricTypeField.autocomplete({
-                    minLength: 0,
-                    delay: 180,
-                    source: function(request, response) {
-                        $fabricTypeField.autocomplete('widget').empty();
-                        $.ajax({
-                            url: 'ajaxKnittingProgram.php',
-                            method: 'GET',
-                            dataType: 'json',
-                            data: {
-                                action: 'fabric_type_list',
-                                search: request.term
-                            }
-                        }).done(function(resp) {
-                            if (resp && resp.success && Array.isArray(resp.data)) {
-                                response(resp.data);
-                            } else {
-                                response([]);
-                                showPageAlert('Unable to load fabric types.', 'error', 3000);
-                            }
-                        }).fail(function(xhr, status) {
-                            response([]);
-                            if (status !== 'abort') {
-                                showPageAlert('Unable to load fabric types.', 'error', 3000);
-                            }
-                        });
-                    }
-                });
+                function bookingFieldOptions(column, term) {
+                    var search = $.trim(String(term || '')).toLowerCase();
+                    var seen = {};
+                    return (allRowsData || []).reduce(function(options, row) {
+                        var value = $.trim(String((row && row[column]) || ''));
+                        var key = value.toLowerCase();
+                        if (value && key.indexOf(search) !== -1 && !seen[key]) {
+                            seen[key] = true;
+                            options.push(value);
+                        }
+                        return options;
+                    }, []);
+                }
 
-                $('#fabricTypeToggle').on('click', function() {
-                    $fabricTypeField.autocomplete('search', '');
-                    $fabricTypeField.trigger('focus');
-                });
+                function attachBookingFieldAutocomplete(fieldSelector, column, toggleSelector) {
+                    var $field = $(fieldSelector);
+                    $field.autocomplete({
+                        minLength: 0,
+                        delay: 100,
+                        source: function(request, response) {
+                            response(bookingFieldOptions(column, request.term));
+                        }
+                    });
+                    $(toggleSelector).on('click', function() {
+                        $field.trigger('focus');
+                        $field.autocomplete('search', '');
+                    });
+                }
+
+                attachBookingFieldAutocomplete('#fabrics_type', 'FABRICS_TYPE', '#fabricTypeToggle');
+                attachBookingFieldAutocomplete('#finish_dia', 'FINISH_DIA', '#finishDiaToggle');
+                attachBookingFieldAutocomplete('#open_tube', 'OPEN_TUBE', '#openTubeToggle');
 
                 // Load all Finish GSM options from database for dropdown
                 $.ajax({

@@ -5,11 +5,13 @@ ini_set('display_errors', '1');
 include 'config.php';
 date_default_timezone_set('Asia/Dhaka');
 
+/** @param mixed $value */
 function escapeCsvImportHtml($value)
 {
     return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
 }
 
+/** @param mixed $value */
 function normalizeCsvImportHeader($value)
 {
     $value = preg_replace('/^\xEF\xBB\xBF/', '', (string)$value);
@@ -18,7 +20,7 @@ function normalizeCsvImportHeader($value)
     return trim($value, '_');
 }
 
-function bindAndExecuteCsvRow($statement, array $values, $fileName, $rowNumber)
+function bindAndExecuteCsvRow(mysqli_stmt $statement, array $values, $fileName, $rowNumber)
 {
     $types = str_repeat('s', count($values));
     $parameters = [$types];
@@ -35,7 +37,7 @@ function bindAndExecuteCsvRow($statement, array $values, $fileName, $rowNumber)
     }
 }
 
-function renderCsvImportResult($success, array $messages, array $rowResults = [])
+function renderCsvImportResult(bool $success, array $messages, array $rowResults = [])
 {
     if (!$success) {
         http_response_code(500);
