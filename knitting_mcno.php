@@ -19,9 +19,13 @@ $purchaseDate = date('Y-m-d');
 $machineNo = '';
 $machineDia = '';
 $machineBrand = '';
+$machineModel = '';
 $machineType = '';
 $machineOt = '';
 $machineFloor = '';
+$machineCapacity = '';
+$machineOrigin = '';
+$machineSupplier = '';
 $databaseError = '';
 
 if (empty($_SESSION['knitting_mcno_csrf'])) {
@@ -39,9 +43,13 @@ if (!$db) {
                 MCNO VARCHAR(100) NOT NULL,
                 MCNODIA VARCHAR(50) NOT NULL,
                 MCNOBRAND VARCHAR(100) NOT NULL,
+                MCNOMODEL VARCHAR(100) NOT NULL DEFAULT '',
                 MNTYPE VARCHAR(100) NOT NULL,
                 MCNOOT VARCHAR(20) NOT NULL,
                 MCNOFLOOR VARCHAR(20) NOT NULL DEFAULT '',
+                MCNOCAPACITY VARCHAR(100) NOT NULL DEFAULT '',
+                MCNOORIGIN VARCHAR(100) NOT NULL DEFAULT '',
+                MCNOSUPPLIER VARCHAR(150) NOT NULL DEFAULT '',
                 CREATEDMCNO DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 PRIMARY KEY (MCNOTID)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
@@ -58,6 +66,25 @@ if (!$db) {
             throw new RuntimeException($db->error);
         }
         $floorColumnCheck->free();
+
+        $machineColumns = array(
+            'MCNOMODEL' => "VARCHAR(100) NOT NULL DEFAULT '' AFTER MCNOBRAND",
+            'MCNOCAPACITY' => "VARCHAR(100) NOT NULL DEFAULT '' AFTER MCNOFLOOR",
+            'MCNOORIGIN' => "VARCHAR(100) NOT NULL DEFAULT '' AFTER MCNOCAPACITY",
+            'MCNOSUPPLIER' => "VARCHAR(150) NOT NULL DEFAULT '' AFTER MCNOORIGIN",
+        );
+        foreach ($machineColumns as $columnName => $columnDefinition) {
+            $columnCheck = $db->query("SHOW COLUMNS FROM knitting_mcno LIKE '{$columnName}'");
+            if (!$columnCheck) {
+                throw new RuntimeException($db->error);
+            }
+            $columnMissing = $columnCheck->num_rows === 0;
+            $columnCheck->free();
+            if ($columnMissing &&
+                !$db->query("ALTER TABLE knitting_mcno ADD COLUMN {$columnName} {$columnDefinition}")) {
+                throw new RuntimeException($db->error);
+            }
+        }
     } catch (Throwable $error) {
         error_log('Knitting MC/NO table initialization failed: ' . $error->getMessage());
         $databaseError = 'Unable to initialize the knitting machine database table.';
@@ -69,9 +96,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $databaseError === '') {
     $machineNo = strtoupper(trim((string)($_POST['MCNO'] ?? '')));
     $machineDia = strtoupper(trim((string)($_POST['MCNODIA'] ?? '')));
     $machineBrand = strtoupper(trim((string)($_POST['MCNOBRAND'] ?? '')));
+    $machineModel = strtoupper(trim((string)($_POST['MCNOMODEL'] ?? '')));
     $machineType = strtoupper(trim((string)($_POST['MNTYPE'] ?? '')));
     $machineOt = strtoupper(trim((string)($_POST['MCNOOT'] ?? '')));
     $machineFloor = strtoupper(trim((string)($_POST['MCNOFLOOR'] ?? '')));
+    $machineCapacity = strtoupper(trim((string)($_POST['MCNOCAPACITY'] ?? '')));
+    $machineOrigin = strtoupper(trim((string)($_POST['MCNOORIGIN'] ?? '')));
+    $machineSupplier = strtoupper(trim((string)($_POST['MCNOSUPPLIER'] ?? '')));
     $csrfToken = (string)($_POST['csrf_token'] ?? '');
 
     if (!hash_equals($_SESSION['knitting_mcno_csrf'], $csrfToken)) {
@@ -93,6 +124,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $databaseError === '') {
     if ($machineBrand === '' || strlen($machineBrand) > 100) {
         $errors[] = 'Machine Brand is required and must be 100 characters or fewer.';
     }
+    if ($machineModel === '' || strlen($machineModel) > 100) {
+        $errors[] = 'Machine Model is required and must be 100 characters or fewer.';
+    }
     if ($machineType === '' || strlen($machineType) > 100) {
         $errors[] = 'Machine Type is required and must be 100 characters or fewer.';
     }
@@ -102,27 +136,35 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $databaseError === '') {
     if (!in_array($machineFloor, array('FLOOR-01', 'FLOOR-02', 'FLOOR-03'), true)) {
         $errors[] = 'Choose Floor-01, Floor-02, or Floor-03.';
     }
+    if ($machineCapacity === '' || strlen($machineCapacity) > 100) {
+        $errors[] = 'Machine Capacity is required and must be 100 characters or fewer.';
+    }
+    if ($machineOrigin === '' || strlen($machineOrigin) > 100) {
+        $errors[] = 'Machine Origin is required and must be 100 characters or fewer.';
+    }
+    if ($machineSupplier === '' || strlen($machineSupplier) > 150) {
+        $errors[] = 'Machine Supplier is required and must be 150 characters or fewer.';
+    }
 
     if (empty($errors)) {
         try {
             $stmt = $db->prepare(
-                'INSERT INTO knitting_mcno (PDATE, MCNO, MCNODIA, MCNOBRAND, MNTYPE, MCNOOT, MCNOFLOOR, CREATEDMCNO)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, NOW())'
+                'INSERT INTO knitting_mcno (PDATE, MCNO, MCNODIA, MCNOBRAND, MCNOMODEL, MNTYPE, MCNOOT, MCNOFLOOR, MCNOCAPACITY, MCNOORIGIN, MCNOSUPPLIER, CREATEDMCNO)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())'
             );
             if (!$stmt) {
                 throw new RuntimeException($db->error);
             }
-            if (!$stmt->bind_param('sssssss', $purchaseDate, $machineNo, $machineDia, $machineBrand, $machineType, $machineOt, $machineFloor)) {
+            if (!$stmt->bind_param('sssssssssss', $purchaseDate, $machineNo, $machineDia, $machineBrand, $machineModel, $machineType, $machineOt, $machineFloor, $machineCapacity, $machineOrigin, $machineSupplier)) {
                 throw new RuntimeException($stmt->error);
             }
             if (!$stmt->execute()) {
                 throw new RuntimeException($stmt->error);
             }
-            $newMachineId = $stmt->insert_id;
             $stmt->close();
 
             unset($_SESSION['knitting_mcno_csrf']);
-            $_SESSION['knitting_mcno_success'] = 'Machine details saved successfully. Record ID: ' . $newMachineId;
+            $_SESSION['knitting_mcno_success'] = 'Machine Added Successfully';
             header('Location: knitting_mcno.php');
             exit();
         } catch (Throwable $error) {
@@ -244,17 +286,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $databaseError === '') {
         .button.reset { background: #b91c1c; color: #fff; }
         .button.reset:hover { background: #991b1b; }
         .notice { margin-bottom: 18px; padding: 12px 14px; border-radius: 8px; }
-        .notice.success {
-            position: fixed;
-            top: 18px;
-            right: 18px;
-            z-index: 1000;
-            max-width: min(520px, calc(100vw - 36px));
-            border: 1px solid #86efac;
-            background: #dcfce7;
-            color: #166534;
-            box-shadow: 0 10px 24px rgba(15, 23, 42, .18);
-        }
         .notice.error { background: #fee2e2; color: #991b1b; }
         .notice ul { margin: 0; padding-left: 20px; }
         @media (max-width: 600px) {
@@ -275,12 +306,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $databaseError === '') {
         </div>
 
         <section class="card">
-            <?php if ($successMessage !== ''): ?>
-                <div class="notice success" id="successToast" role="status" aria-live="polite">
-                    <?= htmlspecialchars($successMessage, ENT_QUOTES, 'UTF-8') ?>
-                </div>
-            <?php endif; ?>
-
             <?php if ($databaseError !== ''): ?>
                 <div class="notice error"><?= htmlspecialchars($databaseError, ENT_QUOTES, 'UTF-8') ?></div>
             <?php endif; ?>
@@ -315,6 +340,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $databaseError === '') {
                         <input class="uppercase-field" type="text" id="MCNOBRAND" name="MCNOBRAND" maxlength="100" autocapitalize="characters" value="<?= htmlspecialchars($machineBrand, ENT_QUOTES, 'UTF-8') ?>" required>
                     </div>
                     <div>
+                        <label for="MCNOMODEL">Machine Model</label>
+                        <input class="uppercase-field" type="text" id="MCNOMODEL" name="MCNOMODEL" maxlength="100" autocapitalize="characters" value="<?= htmlspecialchars($machineModel, ENT_QUOTES, 'UTF-8') ?>" required>
+                    </div>
+                    <div>
                         <label for="MNTYPE">Machine Type</label>
                         <input class="uppercase-field" type="text" id="MNTYPE" name="MNTYPE" maxlength="100" autocapitalize="characters" value="<?= htmlspecialchars($machineType, ENT_QUOTES, 'UTF-8') ?>" required>
                     </div>
@@ -335,6 +364,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $databaseError === '') {
                             <option value="FLOOR-03" <?= $machineFloor === 'FLOOR-03' ? 'selected' : '' ?>>Floor-03</option>
                         </select>
                     </div>
+                    <div>
+                        <label for="MCNOCAPACITY">Machine Capacity</label>
+                        <input class="uppercase-field" type="text" id="MCNOCAPACITY" name="MCNOCAPACITY" maxlength="100" autocapitalize="characters" value="<?= htmlspecialchars($machineCapacity, ENT_QUOTES, 'UTF-8') ?>" required>
+                    </div>
+                    <div>
+                        <label for="MCNOORIGIN">Machine Origin of Country</label>
+                        <input class="uppercase-field" type="text" id="MCNOORIGIN" name="MCNOORIGIN" maxlength="100" autocapitalize="characters" value="<?= htmlspecialchars($machineOrigin, ENT_QUOTES, 'UTF-8') ?>" required>
+                    </div>
+                    <div>
+                        <label for="MCNOSUPPLIER">Machine Supplier</label>
+                        <input class="uppercase-field" type="text" id="MCNOSUPPLIER" name="MCNOSUPPLIER" maxlength="150" autocapitalize="characters" value="<?= htmlspecialchars($machineSupplier, ENT_QUOTES, 'UTF-8') ?>" required>
+                    </div>
                 </div>
                 <div class="actions">
                     <button class="button" id="addMachineButton" type="submit" disabled>Add Machine</button>
@@ -343,6 +384,22 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $databaseError === '') {
             </form>
         </section>
     </main>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <?php if ($successMessage !== ''): ?>
+        <script>
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Machine Added Successfully',
+                    showConfirmButton: false,
+                    timer: 2000,
+                    timerProgressBar: true
+                });
+            } else {
+                window.alert('Machine Added Successfully');
+            }
+        </script>
+    <?php endif; ?>
     <script>
         var machineForm = document.getElementById('machineForm');
         var addMachineButton = document.getElementById('addMachineButton');
@@ -366,13 +423,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $databaseError === '') {
         machineForm.addEventListener('input', updateAddMachineButton);
         machineForm.addEventListener('change', updateAddMachineButton);
         updateAddMachineButton();
-
-        var successToast = document.getElementById('successToast');
-        if (successToast) {
-            window.setTimeout(function () {
-                successToast.remove();
-            }, 3000);
-        }
     </script>
 </body>
 </html>

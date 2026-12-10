@@ -18,23 +18,6 @@ if (!$db) {
     $reportError = 'Database connection failed. Please try again or contact the administrator.';
 } else {
     try {
-        $createTableSql = "
-            CREATE TABLE IF NOT EXISTS knitting_mcno (
-                MCNOTID INT UNSIGNED NOT NULL AUTO_INCREMENT,
-                PDATE DATE NOT NULL,
-                MCNO VARCHAR(100) NOT NULL,
-                MCNODIA VARCHAR(50) NOT NULL,
-                MCNOBRAND VARCHAR(100) NOT NULL,
-                MNTYPE VARCHAR(100) NOT NULL,
-                MCNOOT VARCHAR(20) NOT NULL,
-                MCNOFLOOR VARCHAR(20) NOT NULL DEFAULT '',
-                CREATEDMCNO DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                PRIMARY KEY (MCNOTID)
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-        ";
-        if (!$db->query($createTableSql)) {
-            throw new RuntimeException($db->error);
-        }
         $floorColumnCheck = $db->query("SHOW COLUMNS FROM knitting_mcno LIKE 'MCNOFLOOR'");
         if (!$floorColumnCheck) {
             throw new RuntimeException($db->error);
@@ -45,8 +28,27 @@ if (!$db) {
         }
         $floorColumnCheck->free();
 
+        $machineColumns = array(
+            'MCNOMODEL' => "VARCHAR(100) NOT NULL DEFAULT '' AFTER MCNOBRAND",
+            'MCNOCAPACITY' => "VARCHAR(100) NOT NULL DEFAULT '' AFTER MCNOFLOOR",
+            'MCNOORIGIN' => "VARCHAR(100) NOT NULL DEFAULT '' AFTER MCNOCAPACITY",
+            'MCNOSUPPLIER' => "VARCHAR(150) NOT NULL DEFAULT '' AFTER MCNOORIGIN",
+        );
+        foreach ($machineColumns as $columnName => $columnDefinition) {
+            $columnCheck = $db->query("SHOW COLUMNS FROM knitting_mcno LIKE '{$columnName}'");
+            if (!$columnCheck) {
+                throw new RuntimeException($db->error);
+            }
+            $columnMissing = $columnCheck->num_rows === 0;
+            $columnCheck->free();
+            if ($columnMissing &&
+                !$db->query("ALTER TABLE knitting_mcno ADD COLUMN {$columnName} {$columnDefinition}")) {
+                throw new RuntimeException($db->error);
+            }
+        }
+
         $result = $db->query(
-            'SELECT MCNOTID, PDATE, MCNO, MCNODIA, MCNOBRAND, MNTYPE, MCNOOT, MCNOFLOOR, CREATEDMCNO
+            'SELECT MCNOTID, PDATE, MCNO, MCNODIA, MCNOBRAND, MCNOMODEL, MNTYPE, MCNOOT, MCNOFLOOR, MCNOCAPACITY, MCNOORIGIN, MCNOSUPPLIER, CREATEDMCNO
              FROM knitting_mcno
              ORDER BY PDATE DESC, MCNOTID DESC'
         );
@@ -90,7 +92,7 @@ function formatMachineReportDate($value, $format)
             color: #172033;
             font-family: "Segoe UI", Arial, sans-serif;
         }
-        .page { width: min(1200px, 100%); margin: 0 auto; }
+        .page { width: 100%; margin: 0; }
         .header {
             display: grid;
             grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -198,8 +200,8 @@ function formatMachineReportDate($value, $format)
                     class="search-input"
                     id="machineSearch"
                     type="search"
-                    placeholder="Search MCNO / Machine Dia / Machine Brand"
-                    aria-label="Search by machine number, machine dia, or machine brand">
+                    placeholder="Search MCNO / Dia / Brand / Model / Supplier"
+                    aria-label="Search by machine number, dia, brand, model, or supplier">
                 <p class="summary" id="reportSummary"><?= count($rows) ?> machine record(s)</p>
                 <div class="table-wrap">
                     <table id="machineReportTable">
@@ -209,34 +211,44 @@ function formatMachineReportDate($value, $format)
                                 <th>Machine NO</th>
                                 <th>Machine Dia</th>
                                 <th>Machine Brand</th>
+                                <th>Machine Model</th>
                                 <th>Machine Type</th>
                                 <th>Machine O/T</th>
                                 <th>Machine Floor No</th>
+                                <th>Machine Capacity</th>
+                                <th>Machine Origin</th>
+                                <th>Machine Supplier</th>
                                 <th>MCNO Adding Date</th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php if (empty($rows)): ?>
-                                <tr><td class="empty" colspan="8">No knitting machine records found.</td></tr>
+                                <tr><td class="empty" colspan="12">No knitting machine records found.</td></tr>
                             <?php else: ?>
                                 <?php foreach ($rows as $row): ?>
                                     <tr data-search="<?= h(strtoupper(
                                         (string)($row['MCNO'] ?? '') . ' ' .
                                         (string)($row['MCNODIA'] ?? '') . ' ' .
-                                        (string)($row['MCNOBRAND'] ?? '')
+                                        (string)($row['MCNOBRAND'] ?? '') . ' ' .
+                                        (string)($row['MCNOMODEL'] ?? '') . ' ' .
+                                        (string)($row['MCNOSUPPLIER'] ?? '')
                                     )) ?>">
                                         <td><?= h(formatMachineReportDate($row['PDATE'] ?? '', 'd-m-Y')) ?></td>
                                         <td><?= h($row['MCNO'] ?? '') ?></td>
                                         <td><?= h($row['MCNODIA'] ?? '') ?></td>
                                         <td><?= h($row['MCNOBRAND'] ?? '') ?></td>
+                                        <td><?= h($row['MCNOMODEL'] ?? '') ?></td>
                                         <td><?= h($row['MNTYPE'] ?? '') ?></td>
                                         <td><?= h($row['MCNOOT'] ?? '') ?></td>
                                         <td><?= h($row['MCNOFLOOR'] ?? '') ?></td>
+                                        <td><?= h($row['MCNOCAPACITY'] ?? '') ?></td>
+                                        <td><?= h($row['MCNOORIGIN'] ?? '') ?></td>
+                                        <td><?= h($row['MCNOSUPPLIER'] ?? '') ?></td>
                                         <td><?= h(formatMachineReportDate($row['CREATEDMCNO'] ?? '', 'd-m-Y h:i:s A')) ?></td>
                                     </tr>
                                 <?php endforeach; ?>
                                 <tr class="no-results" id="noSearchResults" hidden>
-                                    <td colspan="8">No matching machine records found.</td>
+                                    <td colspan="12">No matching machine records found.</td>
                                 </tr>
                             <?php endif; ?>
                         </tbody>
