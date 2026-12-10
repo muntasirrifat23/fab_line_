@@ -9,6 +9,7 @@ $user = strtolower(trim((string) ($_SESSION['username'] ?? '')));
 $userType = strtolower(trim((string) ($_SESSION['user_type'] ?? '')));
 $isDyeingUser = in_array($user, array('d01', 'd02', 'd03', 'd04'), true)
   || $userType === 'dyeing_operator';
+$isMachineReportUser = in_array($user, array('k01', 'admin'), true);
 $isKnittingUser = $user === 'k01' || in_array($userType, array('operator', 'qc'), true);
 $isFinishingUser = $user === 'f01' || $userType === 'finishing_operator';
 
@@ -553,6 +554,21 @@ $isFinishingUser = $user === 'f01' || $userType === 'finishing_operator';
               </form>
             </div>
           </div>
+
+          <?php if ($isMachineReportUser): ?>
+            <div class="col-6 col-md-4 mb-3 d-flex">
+              <div class="report-card w-100 knitting-report-card knitting-report-card--production">
+                <form method="GET" action="knitting_mcno_report.php" class="h-100 w-100">
+                  <button type="submit" class="btn btn-report">
+                    <i class="fa-solid fa-gears card-btn"></i>
+                    <span class="floor-text">
+                      <span>Knitting MC/NO Report</span>
+                    </span>
+                  </button>
+                </form>
+              </div>
+            </div>
+          <?php endif; ?>
         <?php endif; ?>
 
         <!-- Dyeing Part Start -->
@@ -598,7 +614,6 @@ $isFinishingUser = $user === 'f01' || $userType === 'finishing_operator';
             </div>
           <?php endforeach; ?>
         <?php endif; ?>
-
 
       </div>
 

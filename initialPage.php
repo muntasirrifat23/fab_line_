@@ -9,6 +9,7 @@ if (!isset($_SESSION['username'])) {
 
 $uname = $_SESSION['username'];
 $userId = strtolower(trim((string) $uname));
+$isKnittingMcnoAdmin = in_array($userId, array('k01', 'admin'), true);
 $userType = isset($_SESSION['user_type']) ? strtolower(trim((string) $_SESSION['user_type'])) : '';
 $isKnittingUser = $userId === 'k01' || in_array($userType, array('operator', 'qc'), true);
 $isDyeingUser = in_array($userId, array('d01', 'd02', 'd03', 'd04'), true)
@@ -76,6 +77,10 @@ if ($isKnittingUser) {
             exit('You are not authorized to access this action.');
         }
     }
+}
+if (isset($_POST['knitting_mcno']) && !$isKnittingMcnoAdmin) {
+    http_response_code(403);
+    exit('You are not authorized to access this action.');
 }
 if ($isDyeingUser) {
     $restrictedActions = array(
@@ -219,6 +224,10 @@ if (isset($_POST['report'])) {
         $_SESSION['lineNo'] = $_POST['option'];
     }
     header('location:report.php');
+    exit();
+}
+if (isset($_POST['knitting_mcno'])) {
+    header('Location: knitting_mcno.php');
     exit();
 }
 if (isset($_POST['users'])) {
@@ -669,6 +678,11 @@ mysqli_close($db);
                             <button class="w3-button w3-teal" name="knitting_batch_delivery" id="knitting_batch_delivery">
                                 <i class="fas fa-truck"></i> Batch Delivery
                             </button>
+                            <?php if ($isKnittingMcnoAdmin): ?>
+                                <button class="w3-button w3-teal" name="knitting_mcno" id="knitting_mcno">
+                                    <i class="fas fa-cogs"></i> Knitting MC/NO Add
+                                </button>
+                            <?php endif; ?>
                         <?php endif; ?>
                     <?php endif; ?>
 
