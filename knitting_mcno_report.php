@@ -67,6 +67,12 @@ function h($value)
 {
     return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
 }
+
+function formatMachineReportDate($value, $format)
+{
+    $timestamp = strtotime((string)$value);
+    return $timestamp === false ? '' : date($format, $timestamp);
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -219,14 +225,14 @@ function h($value)
                                         (string)($row['MCNODIA'] ?? '') . ' ' .
                                         (string)($row['MCNOBRAND'] ?? '')
                                     )) ?>">
-                                        <td><?= h($row['PDATE'] ?? '') ?></td>
+                                        <td><?= h(formatMachineReportDate($row['PDATE'] ?? '', 'd-m-Y')) ?></td>
                                         <td><?= h($row['MCNO'] ?? '') ?></td>
                                         <td><?= h($row['MCNODIA'] ?? '') ?></td>
                                         <td><?= h($row['MCNOBRAND'] ?? '') ?></td>
                                         <td><?= h($row['MNTYPE'] ?? '') ?></td>
                                         <td><?= h($row['MCNOOT'] ?? '') ?></td>
                                         <td><?= h($row['MCNOFLOOR'] ?? '') ?></td>
-                                        <td><?= h($row['CREATEDMCNO'] ?? '') ?></td>
+                                        <td><?= h(formatMachineReportDate($row['CREATEDMCNO'] ?? '', 'd-m-Y h:i:s A')) ?></td>
                                     </tr>
                                 <?php endforeach; ?>
                                 <tr class="no-results" id="noSearchResults" hidden>

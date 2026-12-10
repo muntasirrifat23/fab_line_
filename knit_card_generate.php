@@ -197,10 +197,24 @@ if ($remaining_qty <= 0) {
 // 4. Save Logic (Rule 6 & Rule 7 with Concurrency & Transaction Safety)
 // Fetch MCNO list for dropdown
 $mcno_list = [];
-$mcno_res = $db->query("SELECT MCNO FROM mcno ORDER BY MCNO ASC");
+$mcno_res = $db->query(
+    "SELECT DISTINCT TRIM(MCNO) AS MCNO
+     FROM knitting_mcno
+     WHERE MCNO IS NOT NULL AND TRIM(MCNO) <> ''
+     ORDER BY MCNO ASC"
+);
 if ($mcno_res) {
     while ($mcno_row = $mcno_res->fetch_assoc()) {
         $mcno_list[] = $mcno_row['MCNO'];
+    }
+    $mcno_res->free();
+    if (empty($mcno_list) && $error === '') {
+        $error = 'No machine numbers are available in knitting_mcno.';
+    }
+} else {
+    error_log('Knit card machine number lookup failed: ' . $db->error);
+    if ($error === '') {
+        $error = 'Unable to load machine numbers from knitting_mcno.';
     }
 }
 
@@ -220,6 +234,10 @@ if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST' &
 
         if (empty($mc)) {
             $error = "Row #" . ($i + 1) . ": Machine Number (M/C No) is required.";
+            break;
+        }
+        if (!in_array($mc, $mcno_list, true)) {
+            $error = "Row #" . ($i + 1) . ": Select a valid machine number from the list.";
             break;
         }
         if ($qty <= 0) {
@@ -858,6 +876,79 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
             grid-template-columns: repeat(3, 1fr);
             gap: 8px;
         }
+        .mcno-dropdown {
+            position: relative;
+            width: 100%;
+        }
+        .mcno-trigger {
+            width: 100%;
+            min-height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 8px 11px;
+            border: 1px solid #000;
+            border-radius: 0 0 8px 8px;
+            background: #fff;
+            color: #000;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.10);
+            font-size: 14px;
+            text-align: left;
+            cursor: pointer;
+        }
+        .mcno-trigger:focus,
+        .mcno-search:focus {
+            outline: 2px solid #60a5fa;
+            outline-offset: 1px;
+        }
+        .mcno-menu {
+            position: absolute;
+            top: calc(100% + 4px);
+            right: 0;
+            left: 0;
+            z-index: 1000;
+            padding: 7px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            background: #fff;
+            box-shadow: 0 8px 20px rgba(15, 23, 42, .18);
+        }
+        .mcno-menu[hidden] { display: none !important; }
+        .mcno-search {
+            width: 100%;
+            min-height: 36px;
+            margin-bottom: 6px;
+            padding: 7px 9px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font: inherit;
+        }
+        .mcno-options {
+            max-height: 190px;
+            overflow-y: auto;
+        }
+        .mcno-option {
+            display: block;
+            width: 100%;
+            padding: 8px 9px;
+            border: 0;
+            border-radius: 5px;
+            background: #fff;
+            color: #172033;
+            text-align: left;
+            cursor: pointer;
+        }
+        .mcno-option:hover,
+        .mcno-option:focus {
+            background: #eff6ff;
+            outline: none;
+        }
+        .mcno-no-results {
+            padding: 8px 9px;
+            color: #64748b;
+            font-size: 12px;
+        }
         @media (max-width: 768px) {
             .allocation-grid {
                 grid-template-columns: 1fr;
@@ -1471,14 +1562,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
                         <div class="allocation-grid">
                             <div>
                                 <label class="form-label-custom required-label">Machine (M/C NO)</label>
-                                <select name="machine_no[]" class="form-select-custom row-mcno" required>
-                                    <option value="">-- Select M/C --</option>
-                                    <?php foreach ($mcno_list as $mc): ?>
-                                        <option value="<?php echo htmlspecialchars($mc); ?>" <?php echo ($p_mcno === $mc) ? 'selected' : ''; ?>>
-                                            <?php echo htmlspecialchars($mc); ?>
-                                        </option>
-                                    <?php endforeach; ?>
-                                </select>
+                                <div class="mcno-dropdown-host"></div>
                             </div>
                             <div>
                                 <label class="form-label-custom">Shift</label>
@@ -1528,13 +1612,126 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
             const liveValidationMessage = document.getElementById("liveValidationMessage");
             const submitBtn             = document.querySelector(".btn-submit");
 
-            // Pre-built machine options HTML for newly added rows
-            const mcOptionsHtml = `
-                <option value="">-- Select M/C --</option>
-                <?php foreach ($mcno_list as $mc): ?>
-                    <option value="<?php echo htmlspecialchars($mc); ?>"><?php echo htmlspecialchars($mc); ?></option>
-                <?php endforeach; ?>
-            `;
+            const mcnoOptions = <?php echo json_encode($mcno_list, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?: '[]'; ?>;
+            const initialMachine = <?php echo json_encode((string)$p_mcno, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?: '""'; ?>;
+
+            function closeMachineDropdowns(exceptDropdown) {
+                container.querySelectorAll(".mcno-dropdown").forEach(function(dropdown) {
+                    if (dropdown === exceptDropdown) return;
+                    const menu = dropdown.querySelector(".mcno-menu");
+                    const trigger = dropdown.querySelector(".mcno-trigger");
+                    if (menu) menu.hidden = true;
+                    if (trigger) trigger.setAttribute("aria-expanded", "false");
+                });
+            }
+
+            function createMachineDropdown(defaultValue) {
+                const dropdown = document.createElement("div");
+                dropdown.className = "mcno-dropdown";
+                dropdown.innerHTML = `
+                    <input type="hidden" name="machine_no[]" class="row-mcno">
+                    <button type="button" class="mcno-trigger" aria-haspopup="listbox" aria-expanded="false">
+                        <span class="mcno-trigger-label">-- Select M/C --</span>
+                        <span aria-hidden="true">▾</span>
+                    </button>
+                    <div class="mcno-menu" hidden>
+                        <input type="search" class="mcno-search" placeholder="Search MCNO..." aria-label="Search machine numbers" autocomplete="off">
+                        <div class="mcno-options" role="listbox"></div>
+                        <div class="mcno-no-results" hidden>No matching machine numbers.</div>
+                    </div>
+                `;
+
+                const machineInput = dropdown.querySelector(".row-mcno");
+                const trigger = dropdown.querySelector(".mcno-trigger");
+                const triggerLabel = dropdown.querySelector(".mcno-trigger-label");
+                const menu = dropdown.querySelector(".mcno-menu");
+                const searchInput = dropdown.querySelector(".mcno-search");
+                const optionsContainer = dropdown.querySelector(".mcno-options");
+                const noResults = dropdown.querySelector(".mcno-no-results");
+
+                mcnoOptions.forEach(function(machine) {
+                    const machineValue = String(machine || "").trim();
+                    if (!machineValue) return;
+                    const option = document.createElement("button");
+                    option.type = "button";
+                    option.className = "mcno-option";
+                    option.setAttribute("role", "option");
+                    option.dataset.value = machineValue;
+                    option.textContent = machineValue;
+                    optionsContainer.appendChild(option);
+                });
+
+                const selectedMachine = mcnoOptions.find(function(machine) {
+                    return String(machine).toUpperCase() === String(defaultValue || "").trim().toUpperCase();
+                });
+                if (selectedMachine) {
+                    machineInput.value = selectedMachine;
+                    triggerLabel.textContent = selectedMachine;
+                }
+
+                function filterOptions() {
+                    const term = searchInput.value.trim().toUpperCase();
+                    let visibleCount = 0;
+                    optionsContainer.querySelectorAll(".mcno-option").forEach(function(option) {
+                        const matches = option.textContent.toUpperCase().indexOf(term) !== -1;
+                        option.hidden = !matches;
+                        if (matches) visibleCount += 1;
+                    });
+                    noResults.hidden = visibleCount > 0;
+                }
+
+                trigger.addEventListener("click", function() {
+                    const shouldOpen = menu.hidden;
+                    closeMachineDropdowns(dropdown);
+                    menu.hidden = !shouldOpen;
+                    trigger.setAttribute("aria-expanded", shouldOpen ? "true" : "false");
+                    if (shouldOpen) {
+                        searchInput.value = "";
+                        filterOptions();
+                        searchInput.focus();
+                    }
+                });
+
+                searchInput.addEventListener("input", filterOptions);
+                searchInput.addEventListener("keydown", function(event) {
+                    if (event.key === "Escape") {
+                        menu.hidden = true;
+                        trigger.setAttribute("aria-expanded", "false");
+                        trigger.focus();
+                    } else if (event.key === "ArrowDown") {
+                        const firstVisibleOption = optionsContainer.querySelector(".mcno-option:not([hidden])");
+                        if (firstVisibleOption) {
+                            event.preventDefault();
+                            firstVisibleOption.focus();
+                        }
+                    }
+                });
+
+                optionsContainer.addEventListener("click", function(event) {
+                    const option = event.target.closest(".mcno-option");
+                    if (!option) return;
+                    machineInput.value = option.dataset.value || "";
+                    triggerLabel.textContent = machineInput.value;
+                    menu.hidden = true;
+                    trigger.setAttribute("aria-expanded", "false");
+                    searchInput.value = "";
+                    machineInput.dispatchEvent(new Event("change", { bubbles: true }));
+                    updateCalculations();
+                });
+
+                return dropdown;
+            }
+
+            const initialMachineHost = container.querySelector(".mcno-dropdown-host");
+            if (initialMachineHost) {
+                initialMachineHost.replaceWith(createMachineDropdown(initialMachine));
+            }
+
+            document.addEventListener("click", function(event) {
+                if (!event.target.closest(".mcno-dropdown")) {
+                    closeMachineDropdowns(null);
+                }
+            });
 
             function updateCalculations() {
                 liveValidationMessage.hidden = true;
@@ -1637,9 +1834,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
                         <div class="allocation-grid">
                             <div>
                                 <label class="form-label-custom required-label">Machine (M/C NO)</label>
-                                <select name="machine_no[]" class="form-select-custom row-mcno" required>
-                                    ${mcOptionsHtml}
-                                </select>
+                                <div class="mcno-dropdown-host"></div>
                             </div>
                             <div>
                                 <label class="form-label-custom">Shift</label>
@@ -1657,11 +1852,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
                     `;
 
                     container.appendChild(newCard);
+                    const machineHost = newCard.querySelector(".mcno-dropdown-host");
+                    if (machineHost) {
+                        machineHost.replaceWith(createMachineDropdown(""));
+                    }
                     renumberRows();
                     updateCalculations();
 
-                    const newSelect = newCard.querySelector(".row-mcno");
-                    if (newSelect) newSelect.focus();
+                    const newTrigger = newCard.querySelector(".mcno-trigger");
+                    if (newTrigger) newTrigger.focus();
                 });
             }
 
