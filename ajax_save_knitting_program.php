@@ -31,6 +31,16 @@ if (!$db) {
 
 mysqli_set_charset($db, 'utf8mb4');
 
+try {
+    require_once __DIR__ . '/quantity_precision.php';
+    ensureThreeDecimalQuantity($db, 'knitting_program');
+} catch (RuntimeException $error) {
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => $error->getMessage()]);
+    mysqli_close($db);
+    exit();
+}
+
 // Decode JSON request body if needed
 $rawInput = file_get_contents('php://input');
 if ($rawInput !== false && strlen(trim($rawInput)) > 0) {
@@ -250,7 +260,7 @@ foreach ($requestedQtyByColor as $rowColor => $requestedQty) {
         http_response_code(409);
         echo json_encode([
             'success' => false,
-            'message' => 'QTY for color ' . $rowColor . ' exceeds its remaining color-wise target of ' . number_format(max(0, $availableQty), 2) . '.'
+            'message' => 'QTY for color ' . $rowColor . ' exceeds its remaining color-wise target of ' . number_format(max(0, $availableQty), 3) . '.'
         ]);
         mysqli_close($db);
         exit();

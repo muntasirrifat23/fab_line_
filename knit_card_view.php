@@ -244,7 +244,7 @@ foreach ($cards_list as $card) {
     $val_sl           = !empty($card['SL']) ? $card['SL'] : 'N/A';
     $val_mcdia        = !empty($card['MCDIA']) ? $card['MCDIA'] : (!empty($card['prog_mcdia']) ? $card['prog_mcdia'] : 'N/A');
     $val_feeder       = !empty($card['FEEDER_PLAN']) ? $card['FEEDER_PLAN'] : ($card['prog_feeder_plan'] ?? 'N/A');
-    $val_qty          = number_format(floatval($card['QTY'] ?? 0), 2) . ' KG';
+    $val_qty          = number_format(floatval($card['QTY'] ?? 0), 3) . ' KG';
     $val_category     = !empty($card['CATEGORY']) ? $card['CATEGORY'] : (!empty($card['prog_category']) ? $card['prog_category'] : 'N/A');
 
     $cards_data[] = [

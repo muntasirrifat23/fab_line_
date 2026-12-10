@@ -322,7 +322,7 @@ if ($prod_stmt) {
                 <th>SONO</th>
                 <td><?php echo htmlspecialchars($card['SONO'] ?? ''); ?></td>
                 <th>Req Quantity (KG)</th>
-                <td><strong style="font-size: 15px;"><?php echo number_format((float)($card['QTY'] ?? 0), 2); ?> KG</strong></td>
+                <td><strong style="font-size: 15px;"><?php echo number_format((float)($card['QTY'] ?? 0), 3); ?> KG</strong></td>
             </tr>
             <tr>
                 <th>Operator ID</th>

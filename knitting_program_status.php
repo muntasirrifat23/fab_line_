@@ -19,10 +19,10 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_status') {
     $q = "SELECT p.KPTID, p.PROGRAM_NO, p.CREATED_DATE AS BUDAT, p.PO_NUMBER, p.SONO, p.BUYER, p.STYLE, p.COLOR, p.CATEGORY,
                  p.FGSM, p.FDIA, p.O_T, p.FTYPE, p.YTYPE, p.CUSTOMER, p.YCOUNT, p.YBRAND, p.SL,
                  p.MCDIA, p.FEEDER_PLAN, p.LOT, p.SHIFT,
-                 CAST(p.QTY AS DECIMAL(10,2)) AS QTY,
-                 (SELECT CAST(i.QTY AS DECIMAL(10,2)) FROM knitting_input i WHERE i.PO_NUMBER = p.PO_NUMBER LIMIT 1) AS INPUT_QTY,
-                 (SELECT CAST(i.QTY AS DECIMAL(10,2)) FROM knitting_input i WHERE i.PO_NUMBER = p.PO_NUMBER LIMIT 1)
-                 - (SELECT COALESCE(SUM(CAST(p2.QTY AS DECIMAL(10,2))), 0) FROM knitting_program p2 WHERE p2.PO_NUMBER = p.PO_NUMBER) AS REMAINING_QTY
+                 CAST(p.QTY AS DECIMAL(12,3)) AS QTY,
+                 (SELECT CAST(i.QTY AS DECIMAL(12,3)) FROM knitting_input i WHERE i.PO_NUMBER = p.PO_NUMBER LIMIT 1) AS INPUT_QTY,
+                 (SELECT CAST(i.QTY AS DECIMAL(12,3)) FROM knitting_input i WHERE i.PO_NUMBER = p.PO_NUMBER LIMIT 1)
+                 - (SELECT COALESCE(SUM(CAST(p2.QTY AS DECIMAL(12,3))), 0) FROM knitting_program p2 WHERE p2.PO_NUMBER = p.PO_NUMBER) AS REMAINING_QTY
            FROM knitting_program p
            $where
            ORDER BY p.KPTID DESC";
@@ -36,9 +36,9 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_status') {
 
     $data = [];
     while ($row = mysqli_fetch_assoc($res)) {
-        $row['REMAINING_QTY'] = round(max(floatval($row['REMAINING_QTY']), 0), 2);
-        $row['INPUT_QTY'] = round(floatval($row['INPUT_QTY']), 2);
-        $row['QTY'] = round(floatval($row['QTY']), 2);
+        $row['REMAINING_QTY'] = round(max(floatval($row['REMAINING_QTY']), 0), 3);
+        $row['INPUT_QTY'] = round(floatval($row['INPUT_QTY']), 3);
+        $row['QTY'] = round(floatval($row['QTY']), 3);
         $data[] = $row;
     }
 
@@ -223,9 +223,9 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_status') {
                                                 '<td>' + esc(r.FEEDER_PLAN) + '</td>' +
                         '<td>' + esc(r.LOT) + '</td>' +
                         '<td>' + esc(r.SHIFT) + '</td>' +
-                        '<td class="text-center text-dark">' + input + '</td>' +
-                        '<td class="text-center fw-bold text-dark">' + qty + '</td>' +
-                        '<td class="text-center text-danger fw-bold">' + rem + '</td>' +
+                        '<td class="text-center text-dark">' + Number(input).toFixed(3) + '</td>' +
+                        '<td class="text-center fw-bold text-dark">' + Number(qty).toFixed(3) + '</td>' +
+                        '<td class="text-center text-danger fw-bold">' + Number(rem).toFixed(3) + '</td>' +
                         '</tr>';
                 });
 
@@ -240,9 +240,9 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_status') {
             var totalRem = Math.max(totalInput - totalProg, 0);
             $('#statCards').html(
                 '<div class="stat-card blue"><div class="stat-label">Total PO</div><div class="stat-value">' + totalPO + '</div></div>' +
-                '<div class="stat-card gray"><div class="stat-label">Total Input QTY</div><div class="stat-value">' + totalInput.toFixed(2) + '</div></div>' +
-                '<div class="stat-card green"><div class="stat-label">Total Program QTY</div><div class="stat-value">' + totalProg.toFixed(2) + '</div></div>' +
-                '<div class="stat-card red"><div class="stat-label">Total Remaining</div><div class="stat-value">' + totalRem.toFixed(2) + '</div></div>'
+                '<div class="stat-card gray"><div class="stat-label">Total Input QTY</div><div class="stat-value">' + totalInput.toFixed(3) + '</div></div>' +
+                '<div class="stat-card green"><div class="stat-label">Total Program QTY</div><div class="stat-value">' + totalProg.toFixed(3) + '</div></div>' +
+                '<div class="stat-card red"><div class="stat-label">Total Remaining</div><div class="stat-value">' + totalRem.toFixed(3) + '</div></div>'
             );
         }
 

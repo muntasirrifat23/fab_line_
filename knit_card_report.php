@@ -561,7 +561,7 @@ $page_rows = $rows_array;
                     <div class="stat-icon sky"><i class="fa-solid fa-weight-hanging"></i></div>
                     <div>
                         <p class="stat-label">Total Quantity</p>
-                        <p class="stat-value"><?php echo number_format($total_qty, 2); ?> <small style="font-size:13px;font-weight:500;color:#94a3b8;">KG</small></p>
+                        <p class="stat-value"><?php echo number_format($total_qty, 3); ?> <small style="font-size:13px;font-weight:500;color:#94a3b8;">KG</small></p>
                     </div>
                 </div>
             </div>
@@ -663,7 +663,7 @@ $page_rows = $rows_array;
                                     <td><strong><?php echo htmlspecialchars(!empty($row['KNITCARD']) ? $row['KNITCARD'] : ('KC-' . $row['KCTID'])); ?></strong></td>
                                     <td><strong><?php echo htmlspecialchars($row['PO_NUMBER'] ?? ''); ?></strong></td>
                                     <td><?php echo htmlspecialchars($row['COLOR'] ?? ''); ?></td>
-                                    <td><strong><?php echo number_format((float)($row['QTY'] ?? 0), 2); ?> KG</strong></td>
+                                    <td><strong><?php echo number_format((float)($row['QTY'] ?? 0), 3); ?> KG</strong></td>
                                     <td><?php echo htmlspecialchars($row['SONO'] ?? ''); ?></td>
                                     <td><?php echo htmlspecialchars($row['BUYER'] ?? ''); ?></td>
                                     <td><?php echo htmlspecialchars($row['CUSTOMER'] ?? ''); ?></td>

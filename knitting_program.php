@@ -1480,7 +1480,7 @@ $('#mc_dia').val('');
                 originalTargetQty = getDescriptionTargetQty(description, poTotal);
                 var allocated = getDescriptionAllocatedQty(description);
                 targetQty = originalTargetQty - allocated;
-                $('#display_target_qty').text(targetQty > 0 ? targetQty.toFixed(2) : '0.00');
+                $('#display_target_qty').text(targetQty > 0 ? targetQty.toFixed(3) : '0.000');
                 $('#knitting_target_qty').val(originalTargetQty);
                 $('#remarks').val('');
 
@@ -1585,7 +1585,7 @@ $('#mc_dia').val('');
                 populateColorSelect(colorSelect, pendingColor);
                 row.append($('<td>', { 'data-label': 'Color' }).append(colorSelect));
                 row.append($('<td>', { 'data-label': 'Lot No' }).html('<input type="text" class="lot_no_row" placeholder="Lot No">'));
-                row.append($('<td>', { 'data-label': 'QTY' }).html('<input type="number" class="qty-input" placeholder="QTY" step="0.01">'));
+                row.append($('<td>', { 'data-label': 'QTY' }).html('<input type="number" class="qty-input" placeholder="QTY" step="0.001">'));
                 row.append($('<td>', { 'data-label': 'Remaining' }).html('<input type="text" class="remaining-qty" readonly placeholder="Remaining">'));
                 row.append($('<td>', { 'data-label': 'Action' }).append(
                     $('<button>', {
@@ -1650,17 +1650,17 @@ $('#mc_dia').val('');
                     }
                     var availableBefore = Math.max(0, getColorRemainingQty(description, color) - (usedByColor[color] || 0));
                     if (!overAlertShown && rowQty > availableBefore) {
-                        showPageAlert('Over QTY for color ' + color + '. Remaining color quantity is ' + availableBefore.toFixed(2) + '.', 'error', 3000);
+                        showPageAlert('Over QTY for color ' + color + '. Remaining color quantity is ' + availableBefore.toFixed(3) + '.', 'error', 3000);
                         overAlertShown = true;
                     }
                     usedByColor[color] = (usedByColor[color] || 0) + rowQty;
                     totalQty += rowQty;
                     var newRemaining = getColorRemainingQty(description, color) - usedByColor[color];
-                    $(this).find('.remaining-qty').val(newRemaining >= 0 ? newRemaining.toFixed(2) : '0.00');
+                    $(this).find('.remaining-qty').val(newRemaining >= 0 ? newRemaining.toFixed(3) : '0.000');
                 });
-                $('#totalQtyDisplay').text(totalQty.toFixed(2));
+                $('#totalQtyDisplay').text(totalQty.toFixed(3));
                 var remainingTotal = targetQty - totalQty;
-                $('#totalRemainingDisplay').text(remainingTotal >= 0 ? remainingTotal.toFixed(2) : '0.00');
+                $('#totalRemainingDisplay').text(remainingTotal >= 0 ? remainingTotal.toFixed(3) : '0.000');
                 if (totalQty > targetQty && !overAlertShown) {
                     showAlert('Total QTY exceeds target. Available qty is 0.00.', 'error');
                 }

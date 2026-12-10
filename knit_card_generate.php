@@ -35,6 +35,13 @@ if (!isset($_SESSION['username'])) {
     exit();
 }
 ensure_knit_card_program_row_column($db);
+try {
+    ensureThreeDecimalQuantity($db, 'knitting_program');
+    ensureThreeDecimalQuantity($db, 'knit_card');
+} catch (RuntimeException $error) {
+    header('Location: knit_card.php?error=' . urlencode($error->getMessage()));
+    exit();
+}
 
 $program_id = isset($_GET['program_id']) ? intval($_GET['program_id']) : (isset($_POST['program_id']) ? intval($_POST['program_id']) : 0);
 
@@ -309,8 +316,8 @@ if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST' &
                 }
 
                 // Check if user required quantity exceeds remaining quantity
-                if ($total_user_req_qty > ($remaining_qty_locked + 0.0001)) {
-                    throw new Exception("Total required quantity (" . number_format($total_user_req_qty, 2) . " KG) exceeds the remaining program quantity (" . number_format($remaining_qty_locked, 2) . " KG).");
+                if ($total_user_req_qty > $remaining_qty_locked + 0.000001) {
+                    throw new Exception("Total required quantity (" . number_format($total_user_req_qty, 3) . " KG) exceeds the remaining program quantity (" . number_format($remaining_qty_locked, 3) . " KG).");
                 }
 
                 // Generate next KNITCARD number (always increments globally, even for the same PO)
@@ -346,7 +353,7 @@ if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST' &
                 foreach ($rows_data as $row_item) {
                     $r_mcno  = $row_item['mcno'];
                     $r_shift = $row_item['shift'];
-                    $r_qty   = round($row_item['qty']);
+                    $r_qty   = (float)$row_item['qty'];
 
                     $ins->bind_param(
                         'siisd' . str_repeat('s', 24),
@@ -1295,15 +1302,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
                 <div class="metrics-grid-container">
                     <div class="metric-box">
                         <span class="metric-lbl">Program Qty (KG)</span>
-                        <span class="metric-val-blue"><?php echo number_format($program_qty, 2); ?></span>
+                        <span class="metric-val-blue"><?php echo number_format($program_qty, 3); ?></span>
                     </div>
                     <div class="metric-box">
                         <span class="metric-lbl">Already Carded (KG)</span>
-                        <span class="metric-val-gray"><?php echo number_format($already_carded, 2); ?></span>
+                        <span class="metric-val-gray"><?php echo number_format($already_carded, 3); ?></span>
                     </div>
                     <div class="metric-box">
                         <span class="metric-lbl">Remaining (KG)</span>
-                        <span class="metric-val-green" id="metricRemainingQty"><?php echo number_format($remaining_qty, 2); ?></span>
+                        <span class="metric-val-green" id="metricRemainingQty"><?php echo number_format($remaining_qty, 3); ?></span>
                     </div>
                     <div class="metric-box">
                         <span class="metric-lbl">Rolls Complete</span>
@@ -1338,7 +1345,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
                     <div class="spec-item-box">
                         <div class="spec-box-head">QTY (KG)</div>
                         <div class="spec-box-value">
-                            <?php echo number_format($program_qty, 2); ?>
+                            <?php echo number_format($program_qty, 3); ?>
                         </div>
                     </div>
                     <div class="spec-item-box">
@@ -1467,7 +1474,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
                             <div>
                                 <label class="form-label-custom required-label">Card Quantity (KG)</label>
                                 <div class="quantity-input-wrapper">
-                                    <input type="number" step="0.01" min="0.01" max="<?php echo htmlspecialchars($remaining_qty); ?>" name="required_qty[]" class="form-input-custom row-qty" value="" required placeholder="Enter QTY">
+                                    <input type="number" step="0.001" min="0.001" max="<?php echo htmlspecialchars($remaining_qty); ?>" name="required_qty[]" class="form-input-custom row-qty" value="" required placeholder="Enter QTY">
                                     <span class="input-group-addon-custom">KG</span>
                                 </div>
                             </div>
@@ -1532,7 +1539,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
                 });
 
                 const netRemaining  = Math.max(0, initialRemaining - totalAllocated);
-                const isExceeded    = totalAllocated > (initialRemaining + 0.0001);
+                const isExceeded    = totalAllocated > (initialRemaining + 0.000001);
                 const isEmptyOrZero = totalAllocated <= 0;
 
                 // Validation messaging & Submit button enabling
@@ -1545,7 +1552,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
                     liveValidationMessage.textContent = "Program quantity is already 100% carded.";
                     if (submitBtn) submitBtn.disabled = true;
                 } else if (isExceeded) {
-                    const exceedDiff = (totalAllocated - initialRemaining).toFixed(2);
+                    const exceedDiff = (totalAllocated - initialRemaining).toFixed(3);
                     liveValidationMessage.className = "validation-msg allocation-validation text-danger";
                     liveValidationMessage.textContent = "Exceeds available program capacity by " + exceedDiff + " KG";
                     if (submitBtn) submitBtn.disabled = true;
@@ -1554,7 +1561,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
                     if (submitBtn) submitBtn.disabled = true;
                 } else if (isEmptyOrZero) {
                     liveValidationMessage.className = "validation-msg allocation-validation text-primary";
-                    liveValidationMessage.textContent = "Enter any amount up to " + initialRemaining.toFixed(2) + " KG to generate this card.";
+                    liveValidationMessage.textContent = "Enter any amount up to " + initialRemaining.toFixed(3) + " KG to generate this card.";
                     if (submitBtn) submitBtn.disabled = true;
                 } else {
                     liveValidationMessage.className = "validation-msg allocation-validation text-success";
@@ -1614,7 +1621,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
                             <div>
                                 <label class="form-label-custom required-label">Card Quantity (KG)</label>
                                 <div class="quantity-input-wrapper">
-                                    <input type="number" step="0.01" min="0.01" max="${initialRemaining}" name="required_qty[]" class="form-input-custom row-qty" value="" required placeholder="Enter quantity">
+                                    <input type="number" step="0.001" min="0.001" max="${initialRemaining}" name="required_qty[]" class="form-input-custom row-qty" value="" required placeholder="Enter quantity">
                                     <span class="input-group-addon-custom">KG</span>
                                 </div>
                             </div>

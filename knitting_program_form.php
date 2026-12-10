@@ -40,7 +40,7 @@ $style = '';
 $buyer = '';
 $customer = '';
 $knit_m_description = '';
-$qty = '0.00';
+$qty = '0.000';
 $shift = '';
 $yarn_type = '';
 $yarn_count = '';
@@ -82,7 +82,7 @@ if ($is_edit) {
             $buyer = $row['BUYER'] ?? '';
             $customer = $row['CUSTOMER'] ?? '';
             $knit_m_description = $row['KNIT_M_DESCRIPTION'] ?? '';
-            $qty = $row['QTY'] ?? '0.00';
+            $qty = $row['QTY'] ?? '0.000';
             $shift = $row['SHIFT'] ?? $auto_shift;
             $yarn_type = $row['YTYPE'] ?? '';
             $yarn_count = $row['YCOUNT'] ?? '';
@@ -122,6 +122,12 @@ if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST') 
     $mcno_id = intval($_POST['MCNO_ID'] ?? 0);
     $category = trim($_POST['CATEGORY'] ?? 'In House (Sample)');
     $program_no = trim($_POST['PROGRAM_NO'] ?? '');
+
+    try {
+        ensureThreeDecimalQuantity($db, 'knitting_program');
+    } catch (RuntimeException $error) {
+        $errors[] = $error->getMessage();
+    }
 
     // Auto-generate PROGRAM_NO if empty
     if (empty($program_no)) {
@@ -730,7 +736,7 @@ if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST') 
                     </div>
                     <div class="col-md-4">
                         <label class="form-label">Program QTY (KG) <span class="required-tag">*</span></label>
-                        <input type="number" step="0.01" min="0.01" name="QTY" class="form-control fw-bold text-success" placeholder="0.00" value="<?php echo htmlspecialchars($qty); ?>" required>
+                        <input type="number" step="0.001" min="0.001" name="QTY" class="form-control fw-bold text-success" placeholder="0.000" value="<?php echo htmlspecialchars($qty); ?>" required>
                     </div>
                     <div class="col-md-4">
                         <label class="form-label">Program No <small class="text-muted">(Auto-Generated)</small></label>

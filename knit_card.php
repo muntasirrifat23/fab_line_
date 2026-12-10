@@ -906,11 +906,11 @@ $rows_array = $all_rows;
                                 <tr>
                                     <td class="text-center text-nowrap">
                                         <div class="row-actions">
-                                            <?php if ($prog_rem > 0.001): ?>
+                                            <?php if ($prog_rem > 0.000001): ?>
                                                 <a href="knit_card.php?generate_program_id=<?php echo $p_id; ?>"
                                                    class="btn btn-sm btn-teal"
                                                    style="border-radius:10px; font-size:12.5px;"
-                                                   title="Generate Knit Card (Remaining: <?php echo number_format($prog_rem, 2); ?> KG)">
+                                                   title="Generate Knit Card (Remaining: <?php echo number_format($prog_rem, 3); ?> KG)">
                                                     <i class="fa-solid fa-file-circle-plus me-1"></i> Generate Card
                                                 </a>
                                             <?php endif; ?>
@@ -927,7 +927,7 @@ $rows_array = $all_rows;
                                     <td class="text-center">
                                         <?php if ($prog_carded <= 0): ?>
                                             <span class="badge-status badge-pending"><i class="fa-solid fa-clock"></i> Pending</span>
-                                        <?php elseif ($prog_rem > 0.001): ?>
+                                        <?php elseif ($prog_rem > 0.000001): ?>
                                             <span class="badge-status" style="background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd;"><i class="fa-solid fa-spinner"></i> Partial</span>
                                         <?php else: ?>
                                             <span class="badge-status badge-generated"><i class="fa-solid fa-circle-check"></i> Completed</span>
@@ -942,9 +942,9 @@ $rows_array = $all_rows;
                                     <td class="text-nowrap"><?php echo htmlspecialchars($p_color ?: 'N/A'); ?></td>
                                     <td class="text-nowrap">
                                         <div style="line-height:1.6; font-size:12.5px;">
-                                            <div><span style="color:#64748b; font-weight:600;">Req:</span> <strong><?php echo number_format($prog_total_qty, 0); ?> KG</strong></div>
-                                            <div><span style="color:#059669; font-weight:600;">Carded:</span> <strong style="color:#059669;"><?php echo number_format($prog_carded, 0); ?> KG</strong></div>
-                                            <div><span style="color:#d97706; font-weight:600;">Rem:</span> <strong style="color:#d97706;"><?php echo number_format($prog_rem, 0); ?> KG</strong></div>
+                                            <div><span style="color:#64748b; font-weight:600;">Req:</span> <strong><?php echo number_format($prog_total_qty, 3); ?> KG</strong></div>
+                                            <div><span style="color:#059669; font-weight:600;">Carded:</span> <strong style="color:#059669;"><?php echo number_format($prog_carded, 3); ?> KG</strong></div>
+                                            <div><span style="color:#d97706; font-weight:600;">Rem:</span> <strong style="color:#d97706;"><?php echo number_format($prog_rem, 3); ?> KG</strong></div>
                                         </div>
                                     </td>
                                     <td class="text-nowrap"><?php echo htmlspecialchars($p_sono ?: 'N/A'); ?></td>

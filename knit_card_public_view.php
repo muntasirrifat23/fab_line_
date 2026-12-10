@@ -161,7 +161,7 @@ if ($prod_result && $prod_result->num_rows > 0) {
                 <tr><td class="lbl">Yarn Type</td><td class="val">: <?php echo htmlspecialchars($card['YTYPE'] ?? ''); ?></td></tr>
                 <tr><td class="lbl">SONO</td><td class="val">: <?php echo htmlspecialchars($card['SONO'] ?? ''); ?></td></tr>
                 <tr><td class="lbl">Lot No.</td><td class="val">: <?php echo htmlspecialchars($card['LOT'] ?? ''); ?></td></tr>
-                <tr><td class="lbl">Req. Qty</td><td class="val">: <?php echo number_format((float)($card['QTY'] ?? 0), 2); ?> kg</td></tr>
+                <tr><td class="lbl">Req. Qty</td><td class="val">: <?php echo number_format((float)($card['QTY'] ?? 0), 3); ?> kg</td></tr>
                 <tr><td class="lbl">Operator Name</td><td class="val">: <?php echo htmlspecialchars(!empty($card['UID']) && !empty($card['UNAME']) ? $card['UNAME'] : 'N/A'); ?></td></tr>
             </table>
         </div>
