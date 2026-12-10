@@ -245,8 +245,6 @@ foreach ($cards_list as $card) {
     $val_mcdia        = !empty($card['MCDIA']) ? $card['MCDIA'] : (!empty($card['prog_mcdia']) ? $card['prog_mcdia'] : 'N/A');
     $val_feeder       = !empty($card['FEEDER_PLAN']) ? $card['FEEDER_PLAN'] : ($card['prog_feeder_plan'] ?? 'N/A');
     $val_qty          = number_format(floatval($card['QTY'] ?? 0), 2) . ' KG';
-    // Older cards without UID do not have a distinct operator name.
-    $val_uname        = !empty($card['UID']) ? (!empty($card['UNAME']) ? $card['UNAME'] : $card['UID']) : 'N/A';
     $val_category     = !empty($card['CATEGORY']) ? $card['CATEGORY'] : (!empty($card['prog_category']) ? $card['prog_category'] : 'N/A');
 
     $cards_data[] = [
@@ -277,7 +275,6 @@ foreach ($cards_list as $card) {
         'val_mcdia'     => $val_mcdia,
         'val_feeder'    => $val_feeder,
         'val_qty'       => $val_qty,
-        'val_uname'     => $val_uname,
         'val_category'  => $val_category,
     ];
 }
@@ -712,19 +709,18 @@ foreach ($cards_data as $fi => $fc) {
 
                 <div class="card-main-row">
                     <div class="col-qr-left">
-                        <div class="qty-line">
-                            <span class="lbl-roll-tag lbl-qty">QTY:</span>
-                            <span class="val-roll-num val-qty-num"><?php echo htmlspecialchars($c['val_qty']); ?></span>
-                        </div>
                         <div class="mcno-line">
                             <span class="mcno-label">M/C NO:</span>
                             <strong class="mcno-value"><?php echo htmlspecialchars($c['val_mcno']); ?></strong>
+                        </div>
+                        <div class="qty-line">
+                            <span class="lbl-roll-tag lbl-qty">QTY:</span>
+                            <span class="val-roll-num val-qty-num"><?php echo htmlspecialchars($c['val_qty']); ?></span>
                         </div>
                         <div class="qr-frame-box">
                             <div class="tag-qr" id="roll_qrcode_<?php echo $idx; ?>"></div>
                         </div>
                         <div class="qr-payload-lbl">
-                            Operator: <strong><?php echo htmlspecialchars($c['val_uname']); ?></strong><br>
                             Date: <strong><?php echo htmlspecialchars($c['val_date']); ?></strong>
                         </div>
                     </div>
@@ -732,7 +728,8 @@ foreach ($cards_data as $fi => $fc) {
                     <div class="col-specs-right">
                         <table class="tag-table">
                             <tr>
-                                <td colspan="2" class="knit-card-cell"><span class="tag-lbl">Knit Card:</span> <span class="tag-val"><?php echo htmlspecialchars($c['val_knitcard']); ?></span></td>
+                                <td class="knit-card-cell"><span class="tag-lbl">Knit Card:</span> <span class="tag-val"><?php echo htmlspecialchars($c['val_knitcard']); ?></span></td>
+                                <td><span class="tag-lbl">Category:</span> <span class="tag-val"><?php echo htmlspecialchars($c['val_category']); ?></span></td>
                             </tr>
                             <tr>
                                 <td><span class="tag-lbl">PO No:</span> <span class="tag-val"><?php echo htmlspecialchars($c['val_po']); ?></span></td>
@@ -771,7 +768,7 @@ foreach ($cards_data as $fi => $fc) {
                                 <td><span class="tag-lbl">Feeder:</span> <span class="tag-val"><?php echo htmlspecialchars($c['val_feeder']); ?></span></td>
                             </tr>
                             <tr>
-                                <td colspan="2"><span class="tag-lbl">Category:</span> <span class="tag-val"><?php echo htmlspecialchars($c['val_category']); ?></span></td>
+                                <td colspan="2"><span class="tag-lbl">Remarks:</span> <span class="tag-val"><?php echo htmlspecialchars($c['val_remarks']); ?></span></td>
                             </tr>
                         </table>
                     </div>

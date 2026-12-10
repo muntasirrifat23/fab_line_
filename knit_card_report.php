@@ -679,7 +679,7 @@ $page_rows = $rows_array;
                                     <td><?php echo htmlspecialchars($row['YCOUNT'] ?? ''); ?></td>
                                     <td><?php echo htmlspecialchars($row['YBRAND'] ?? ''); ?></td>
                                     <td><?php echo htmlspecialchars($row['LOT'] ?? ''); ?></td>
-                                    <td><?php echo htmlspecialchars($row['prog_remarks'] ?? ($row['REMARKS'] ?? '')); ?></td>
+                                    <td><?php echo htmlspecialchars(!empty($row['REMARKS']) ? $row['REMARKS'] : ($row['prog_remarks'] ?? '')); ?></td>
                                     <td>
                                         <?php
                                         $op_name  = trim((string)($row['UNAME'] ?? ''));

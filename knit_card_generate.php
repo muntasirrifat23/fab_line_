@@ -176,6 +176,13 @@ if ($uid_col_chk && $uid_col_chk->num_rows === 0) {
     @$db->query("ALTER TABLE knit_card ADD COLUMN UID varchar(100) DEFAULT NULL AFTER UNAME");
 }
 
+$remarks_col_chk = $db->query("SHOW COLUMNS FROM knit_card LIKE 'REMARKS'");
+if (!$remarks_col_chk) {
+    $error = "Unable to check the knit_card REMARKS column: " . $db->error;
+} elseif ($remarks_col_chk->num_rows === 0 && !$db->query("ALTER TABLE knit_card ADD COLUMN REMARKS text DEFAULT NULL AFTER CATEGORY")) {
+    $error = "Unable to add REMARKS to knit_card: " . $db->error;
+}
+
 if ($remaining_qty <= 0) {
     $error = "No remaining quantity is available for this program.";
 }
@@ -320,8 +327,8 @@ if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST' &
                         {$kc_prog_col}, PROGRAM_ROW_ID, KNITCARD, MCNO, QTY, PO_NUMBER, SONO, BUYER, STYLE, COLOR,
                         FGSM, FDIA, O_T, FTYPE, YTYPE, CUSTOMER, YCOUNT, SL, MCDIA,
                         FEEDER_PLAN, LOT, SHIFT, KNIT_MATERIAL_CODE, KNIT_M_DESCRIPTION, UNAME,
-                        UID, YBRAND, CATEGORY
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        UID, YBRAND, CATEGORY, REMARKS
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ");
 
                 if (!$ins) {
@@ -342,7 +349,7 @@ if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST' &
                     $r_qty   = round($row_item['qty']);
 
                     $ins->bind_param(
-                        'siisd' . str_repeat('s', 23),
+                        'siisd' . str_repeat('s', 24),
                         $p_prog_no,
                         $p_kptid,
                         $current_knitcard,
@@ -370,7 +377,8 @@ if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST' &
                         $p_uname,
                         $p_uid,
                         $p_yarn_brand,
-                        $p_category
+                        $p_category,
+                        $p_remarks
                     );
 
                     if (!$ins->execute()) {
