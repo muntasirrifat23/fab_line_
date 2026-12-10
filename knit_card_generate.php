@@ -726,17 +726,38 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
             transition: all 0.2s ease;
         }
 
+        .spec-item-box.remarks-spec-item {
+            grid-column: span 3;
+            align-items: flex-start;
+        }
+
+        .spec-item-box.color-spec-item-wide {
+            grid-column: span 2;
+        }
+
+        .remarks-spec-item .spec-box-value {
+            align-self: stretch;
+            text-align: left;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+
         .spec-item-box:hover {
-            border-color: #cbd5e1;
-            box-shadow: 0 2px 5px rgba(15, 23, 42, 0.04);
+            border-color: #000000;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
         }
 
         .spec-box-head {
             display: flex;
             align-items: center;
+            align-self: stretch;
             gap: 4px;
-            color: #64748b;
-            font-size: 9px;
+            margin: 0 -8px;
+            padding: 5px 8px;
+            border-radius: 7px 7px 0 0;
+            background: #000000;
+            color: #ffffff;
+            font-size: 10px;
             font-weight: 700;
             text-transform: uppercase;
             letter-spacing: 0.3px;
@@ -1107,19 +1128,24 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
             min-height: 64px;
             justify-content: flex-start;
             gap: 5px;
-            padding: 9px 10px;
-            border-color: #e5eaf2;
+            padding: 0 8px 8px;
+            border: 1px solid #000000;
             border-radius: 11px;
-            background: #fbfcfe;
-            box-shadow: none;
+            background: #ffffff;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.10);
         }
         .spec-box-head {
-            color: #64748b;
-            font-size: 9px;
+            align-self: stretch;
+            margin: 0 -8px;
+            padding: 6px 8px;
+            border-radius: 10px 10px 0 0;
+            background: #000000;
+            color: #ffffff;
+            font-size: 10px;
             letter-spacing: 0.45px;
         }
         .spec-box-value {
-            color: #1e293b;
+            color: #000000;
             font-size: 12px;
             font-weight: 700;
             line-height: 1.4;
@@ -1244,7 +1270,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
             .metric-lbl { font-size: 9px; }
             .metric-val-blue, .metric-val-gray, .metric-val-green { font-size: 18px; }
             .spec-grid-container { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
-            .spec-item-box { min-height: 58px; padding: 8px; }
+            .spec-item-box { min-height: 58px; padding: 0 8px 8px; }
             .workspace-card { padding: 12px; border-radius: 13px; }
             .card-header-custom { align-items: flex-start; }
             .allocation-grid { grid-template-columns: 1fr; gap: 12px; }
@@ -1255,6 +1281,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
         }
         @media (max-width: 380px) {
             .metrics-grid-container, .spec-grid-container { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .spec-item-box.remarks-spec-item { grid-column: span 2; }
             .spec-box-value { font-size: 11px; }
             .bottom-actions { position: static; flex-direction: column-reverse; }
             .btn-cancel, .btn-submit { width: 100%; }
@@ -1336,17 +1363,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
                             <?php echo htmlspecialchars($p_booking ?: 'N/A'); ?>
                         </div>
                     </div>
-                    <div class="spec-item-box">
+                    <div class="spec-item-box color-spec-item-wide">
                         <div class="spec-box-head">Color</div>
-                        <div class="spec-box-value">
-                            <?php echo htmlspecialchars($p_color ?: 'N/A'); ?>
-                        </div>
-                    </div>
-                    <div class="spec-item-box">
-                        <div class="spec-box-head">QTY (KG)</div>
-                        <div class="spec-box-value">
-                            <?php echo number_format($program_qty, 3); ?>
-                        </div>
+                        <div class="spec-box-value"><?php echo htmlspecialchars($p_color ?: 'N/A'); ?></div>
                     </div>
                     <div class="spec-item-box">
                         <div class="spec-box-head">SONO</div>
@@ -1426,7 +1445,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
                             <?php echo htmlspecialchars($p_yarn_brand ?: 'N/A'); ?>
                         </div>
                     </div>
-
+                    <div class="spec-item-box remarks-spec-item">
+                        <div class="spec-box-head">Remarks</div>
+                        <div class="spec-box-value"><?php echo htmlspecialchars(trim((string) $p_remarks) !== '' ? trim((string) $p_remarks) : 'N/A'); ?></div>
+                    </div>
                 </div>
             </div>
 
