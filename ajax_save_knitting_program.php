@@ -75,6 +75,29 @@ function uppercaseProgramValues($value)
     return is_string($value) ? strtoupper($value) : $value;
 }
 
+function ensureProgramNoColumnSupportsCategoryCode($db)
+{
+    $columnResult = mysqli_query($db, "SHOW COLUMNS FROM knitting_program LIKE 'PROGRAM_NO'");
+    if (!$columnResult) {
+        throw new RuntimeException('Unable to inspect PROGRAM_NO column: ' . mysqli_error($db));
+    }
+
+    $column = mysqli_fetch_assoc($columnResult);
+    mysqli_free_result($columnResult);
+    if (!$column) {
+        throw new RuntimeException('PROGRAM_NO column was not found.');
+    }
+
+    $columnType = strtolower((string)$column['Type']);
+    $isLongEnoughVarchar = preg_match('/^varchar\((\d+)\)$/', $columnType, $lengthMatch)
+        && (int)$lengthMatch[1] >= 10;
+    if (!$isLongEnoughVarchar) {
+        if (!mysqli_query($db, "ALTER TABLE knitting_program MODIFY COLUMN PROGRAM_NO VARCHAR(20) NOT NULL")) {
+            throw new RuntimeException('Unable to update PROGRAM_NO column: ' . mysqli_error($db));
+        }
+    }
+}
+
 $submittedCategory = isset($_POST['category']) && is_string($_POST['category'])
     ? trim($_POST['category'])
     : '';
@@ -140,6 +163,14 @@ if (!in_array($category, $categoryOptions, true)) {
     exit();
 }
 
+$categoryCodeMap = [
+    'In House (Bulk)' => 'IB',
+    'In House (Sample)' => 'IS',
+    'Knitting (Service)' => 'KS',
+    'Knitting (Outside)' => 'KO'
+];
+$categoryCode = $categoryCodeMap[$category];
+
 if (!is_array($mcnoQtyData) || empty($mcnoQtyData)) {
     http_response_code(400);
     echo json_encode(['success' => false, 'message' => 'At least one quantity row is required.']);
@@ -166,25 +197,14 @@ foreach ($mcnoQtyData as $row) {
     $requestedQtyByColor[$rowColor] = ($requestedQtyByColor[$rowColor] ?? 0) + $qty;
 }
 
-// Generate the next PROGRAM_NO (1000000000 format)
-$tidResult = mysqli_query($db, "SELECT COALESCE(MAX(PROGRAM_NO), 1000000000) AS max_program FROM knitting_program");
-
-if (!$tidResult) {
+try {
+    ensureProgramNoColumnSupportsCategoryCode($db);
+} catch (RuntimeException $error) {
     http_response_code(500);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Failed to determine PROGRAM_NO: ' . mysqli_error($db)
-    ]);
+    echo json_encode(['success' => false, 'message' => $error->getMessage()]);
     mysqli_close($db);
     exit();
 }
-
-$tidRow = mysqli_fetch_assoc($tidResult);
-$programNo = intval($tidRow['max_program']) + 1;
-if ($programNo < 1000000000) {
-    $programNo = 1000000000;
-}
-mysqli_free_result($tidResult);
 
 // Start transaction
 if (!mysqli_begin_transaction($db)) {
@@ -193,6 +213,65 @@ if (!mysqli_begin_transaction($db)) {
     mysqli_close($db);
     exit();
 }
+
+$programYear = date('y');
+$programPrefix = $programYear . $categoryCode;
+$lockName = 'fabline_knitting_program_' . $programPrefix;
+$lockStmt = mysqli_prepare($db, "SELECT GET_LOCK(?, 10) AS lock_acquired");
+if (!$lockStmt ||
+    !mysqli_stmt_bind_param($lockStmt, 's', $lockName) ||
+    !mysqli_stmt_execute($lockStmt)) {
+    $error = $lockStmt ? mysqli_stmt_error($lockStmt) : mysqli_error($db);
+    if ($lockStmt) mysqli_stmt_close($lockStmt);
+    mysqli_rollback($db);
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => 'Failed to lock PROGRAM_NO sequence: ' . $error]);
+    mysqli_close($db);
+    exit();
+}
+$lockResult = mysqli_stmt_get_result($lockStmt);
+$lockRow = $lockResult ? mysqli_fetch_assoc($lockResult) : null;
+if ($lockResult) mysqli_free_result($lockResult);
+mysqli_stmt_close($lockStmt);
+if (!$lockRow || (int)$lockRow['lock_acquired'] !== 1) {
+    mysqli_rollback($db);
+    http_response_code(503);
+    echo json_encode(['success' => false, 'message' => 'Could not obtain PROGRAM_NO sequence lock. Please try again.']);
+    mysqli_close($db);
+    exit();
+}
+
+$sequenceStmt = mysqli_prepare(
+    $db,
+    "SELECT COALESCE(MAX(CAST(SUBSTRING(PROGRAM_NO, 5, 6) AS UNSIGNED)), 0) AS max_sequence
+     FROM knitting_program
+     WHERE LEFT(PROGRAM_NO, 4) = ?"
+);
+if (!$sequenceStmt ||
+    !mysqli_stmt_bind_param($sequenceStmt, 's', $programPrefix) ||
+    !mysqli_stmt_execute($sequenceStmt)) {
+    $error = $sequenceStmt ? mysqli_stmt_error($sequenceStmt) : mysqli_error($db);
+    if ($sequenceStmt) mysqli_stmt_close($sequenceStmt);
+    mysqli_rollback($db);
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => 'Failed to determine PROGRAM_NO: ' . $error]);
+    mysqli_close($db);
+    exit();
+}
+$sequenceResult = mysqli_stmt_get_result($sequenceStmt);
+$sequenceRow = $sequenceResult ? mysqli_fetch_assoc($sequenceResult) : null;
+if ($sequenceResult) mysqli_free_result($sequenceResult);
+mysqli_stmt_close($sequenceStmt);
+
+$nextSequence = (int)($sequenceRow['max_sequence'] ?? 0) + 1;
+if ($nextSequence > 999999) {
+    mysqli_rollback($db);
+    http_response_code(409);
+    echo json_encode(['success' => false, 'message' => 'PROGRAM_NO sequence has reached its maximum for ' . $programPrefix . '.']);
+    mysqli_close($db);
+    exit();
+}
+$programNo = $programPrefix . str_pad((string)$nextSequence, 6, '0', STR_PAD_LEFT);
 
 $targetStmt = mysqli_prepare(
     $db,
@@ -328,7 +407,7 @@ foreach ($mcnoQtyData as $row) {
 
     mysqli_stmt_bind_param(
         $stmt,
-        "isssssdssssssssssssssssss",
+        "ssssssdssssssssssssssssss",
         $programNo,
         $booking,
         $sono,
