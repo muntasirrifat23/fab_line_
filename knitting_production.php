@@ -2314,33 +2314,34 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
           ['Color', row.COLOR, 'vertical'],
           ['F. TYPE', row.FABRICS_TYPE, 'vertical'],
           ['Y. COUNT', row.YARN_COUNT, 'vertical'],
-          ['Y. BRAND', row.YBRAND, 'vertical'],
+          ['Y. BRAND', row.YBRAND],
+          ['SL', row.SL_VDQ],
           ['Y. LOT', row.YARN_LOT, 'vertical'],
           ['CATEGORY', row.CATEGORY, 'vertical']
         ].map(function(f) {
-            var val = (f[1] === null || f[1] === undefined) ? '' : f[1];
+          var val = (f[1] === null || f[1] === undefined) ? '' : f[1];
           return '<div class="pdf-item' + (f[2] ? ' pdf-' + f[2] : '') + '"><span class="pdf-label">' + f[0] + ':</span> <span class="pdf-value">' + escHtml(val) + '</span></div>';
         }).join('');
 
         var content = '' +
-          '<div id="rowPdfCard" style="width:700px;height:700px;padding:4px;background: white;font-family:Arial,Helvetica,sans-serif;color:#000000;box-sizing:border-box;border:2px solid #000000;font-weight:800;text-transform:uppercase;display:flex;flex-direction:column;">' +
-          '<div style="display:flex;gap:4px;align-items:stretch;margin-bottom:4px;">' +
-          '<div style="flex:1;min-height:215px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#ffffff;border:2px solid #000000;padding:6px;box-sizing:border-box;">' +
-          '<div style="background:white;color:#000000;text-align:center;font-size:30px;font-weight:800;padding:2px 0;margin-bottom:8px;letter-spacing:0;white-space:nowrap;display:inline-block;">' +
+          '<div id="rowPdfCard" style="width:700px;height:700px;padding:0 3px;background: white;font-family:Arial,Helvetica,sans-serif;color:#000000;box-sizing:border-box;border:0;font-weight:800;text-transform:uppercase;display:flex;flex-direction:column;">' +
+          '<div style="display:flex;gap:0;align-items:stretch;margin-bottom:0;">' +
+          '<div style="flex:1;min-height:215px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#ffffff;border:0;padding:0;box-sizing:border-box;">' +
+          '<div style="background:white;color:#000000;text-align:center;font-size:26px;font-weight:800;padding:2px 0;margin-bottom:8px;letter-spacing:0;white-space:nowrap;display:inline-block;">' +
           '<span style="text-decoration:none;">PURBANI FABRICS LTD.</span>' +
           '<span style="display:block;width:100%;height:3px;background:#000000;margin-top:2px;"></span>' +
           '</div>' +
           '<div style="font-weight:800;color:#000000;line-height:1.3;word-break:break-word;">' +
-          '<div style="font-size:26px;">ROLL: ' + escHtml(roll) + '</div>' +
-          '<div style="font-size:25px;">QTY: ' + escHtml(Number(row.PQTY || 0).toFixed(3)) + '</div>' +
-          '<div style="font-size:24px;">PO NO: ' + escHtml(row.PO_NUMBER || '') + '</div>' +
-          '<div style="font-size:22px;">DATE: ' + escHtml(row.BUDAT || '') + '</div>' +
+          '<div class="pdf-top-detail" style="font-size:26px;">ROLL: ' + escHtml(roll) + '</div>' +
+          '<div class="pdf-top-detail" style="font-size:25px;">QTY: ' + escHtml(Number(row.PQTY || 0).toFixed(3)) + '</div>' +
+          '<div class="pdf-top-detail" style="font-size:24px;">PO NO: ' + escHtml(row.PO_NUMBER || '') + '</div>' +
+          '<div class="pdf-top-detail" style="font-size:22px;">DATE: ' + escHtml(row.BUDAT || '') + '</div>' +
           '</div>' +
           '</div>' +
-          '<div id="rowQrBoxRight" style="flex:none;width:200px;min-height:200px;height:auto;align-self:stretch;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border:2px solid #000000;background:#ffffff;"></div>' +
+          '<div id="rowQrBoxRight" style="flex:none;width:200px;min-height:200px;height:auto;align-self:stretch;box-sizing:border-box;display:flex;align-items:center;justify-content:flex-end;padding-right:2px;border:0;background:#ffffff;"></div>' +
           '</div>' +
-            '<div class="pdf-grid">' + fieldHTML + '</div>' +
-            '</div>';
+          '<div class="pdf-grid">' + fieldHTML + '</div>' +
+          '</div>';
 
         var tempDiv = document.createElement('div');
         tempDiv.innerHTML = content;
@@ -2366,6 +2367,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
             qrImage.src = canvas.toDataURL('image/png');
             qrImage.width = 194;
             qrImage.height = 194;
+            qrImage.style.transform = 'translateX(-2px)';
             qrBox.innerHTML = '';
             qrBox.appendChild(qrImage);
           }
@@ -2374,10 +2376,21 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
         var style = document.createElement('style');
         style.textContent = '' +
           '.pdf-grid{display:grid;grid-template-columns:repeat(4,1fr);column-gap:8px;row-gap:2px;background:#ffffff;}' +
-          '.pdf-item{grid-column:span 2;font-size:27px;font-weight:800;line-height:1.15;margin-left:3px; padding:3px 0;word-break:break-word;background:#ffffff;color:#000000;}' +
+          '.pdf-item{grid-column:span 2;font-size:26px;font-weight:800;line-height:1.15;margin-left:3px;padding:3px 0;word-break:break-word;background:#ffffff;color:#000000;white-space:nowrap;overflow:hidden;}' +
           '.pdf-item.pdf-vertical{grid-column:1 / -1;}' +
+          '.pdf-top-detail{max-width:100%;}' +
           '.pdf-label,.pdf-value{font-weight:800;color:#000000;text-transform:uppercase;}';
         document.body.appendChild(style);
+
+        tempDiv.querySelectorAll('.pdf-top-detail, .pdf-item').forEach(function(item) {
+          var fontSize = parseFloat(window.getComputedStyle(item).fontSize) || 26;
+          item.style.whiteSpace = 'nowrap';
+          item.style.overflow = 'hidden';
+          while (item.scrollWidth > item.clientWidth && fontSize > 12) {
+            fontSize -= 1;
+            item.style.fontSize = fontSize + 'px';
+          }
+        });
 
         // Render to canvas first -> guarantees identical look with the report PDF (colors included)
         setTimeout(function() {
@@ -2405,9 +2418,10 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
             var printDocument = printWindow.document;
             printDocument.open();
             printDocument.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Knitting Production</title><style>' +
-              '@page{size:6in 6in;margin:0;}' +
-              'html,body{width:6in;height:6in;margin:0;padding:0;overflow:hidden;background:#fff;}' +
-              'img{display:block;width:6in;height:6in;margin:0;padding:0;border:0;}' +
+              '@page{size:A4 portrait;margin:0;}' +
+              'html,body{margin:0;padding:0;background:#fff;width:100%;}' +
+              'body{text-align:center;padding-top:2mm;padding-bottom:0;}' +
+              'img{position:static;width:6cm;height:6cm;display:inline-block;border:0;margin:0;padding:0;vertical-align:top;}' +
               '</style></head><body><img src="' + imgData + '" alt=""></body></html>');
             printDocument.close();
 
