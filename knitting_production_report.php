@@ -177,7 +177,7 @@
 
         .pdf-item {
             grid-column: span 2;
-            font-size: 27px;
+            font-size: 30px;
             font-weight: 800;
             line-height: 1.15;
             margin-left: 3px;
@@ -185,10 +185,16 @@
             word-break: break-word;
             background: #ffffff;
             color: #000000;
+            white-space: nowrap;
+            overflow: hidden;
         }
 
         .pdf-item.pdf-vertical {
             grid-column: 1 / -1;
+        }
+
+        .pdf-top-detail {
+            max-width: 100%;
         }
 
         .pdf-label,
@@ -532,7 +538,8 @@
                 ['Color', row.COLOR, 'vertical'],
                 ['F. TYPE', row.FABRICS_TYPE, 'vertical'],
                 ['Y. COUNT', row.YARN_COUNT, 'vertical'],
-                ['Y. BRAND', row.YBRAND, 'vertical'],
+                ['Y. BRAND', row.YBRAND],
+                ['SL', row.SL_VDQ],
                 ['Y. LOT', row.YARN_LOT, 'vertical'],
                 ['CATEGORY', row.CATEGORY, 'vertical']
             ];
@@ -543,21 +550,21 @@
             }).join('');
 
             var content = '' +
-                '<div id="rowPdfCard" style="width:700px;height:700px;padding:4px;background: white;font-family:Arial,Helvetica,sans-serif;color:#000000;box-sizing:border-box;border:2px solid #000000;font-weight:800;text-transform:uppercase;display:flex;flex-direction:column;">' +
-                '<div style="display:flex;gap:4px;align-items:stretch;margin-bottom:4px;">' +
-                '<div style="flex:1;min-height:215px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#ffffff;border:2px solid #000000;padding:6px;box-sizing:border-box;">' +
+                '<div id="rowPdfCard" style="width:700px;height:700px;padding:0;background: white;font-family:Arial,Helvetica,sans-serif;color:#000000;box-sizing:border-box;border:2px solid #000000;font-weight:800;text-transform:uppercase;display:flex;flex-direction:column;">' +
+                '<div style="display:flex;gap:0;align-items:stretch;margin-bottom:0;">' +
+                '<div style="flex:1;min-height:215px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#ffffff;border:0;padding:0;box-sizing:border-box;">' +
                 '<div style="background:white;color:#000000;text-align:center;font-size:30px;font-weight:800;padding:2px 0;margin-bottom:8px;letter-spacing:0;white-space:nowrap;display:inline-block;">' +
                 '<span style="text-decoration:none;">PURBANI FABRICS LTD.</span>' +
                 '<span style="display:block;width:100%;height:3px;background:#000000;margin-top:2px;"></span>' +
                 '</div>' +
                 '<div style="font-weight:800;color:#000000;line-height:1.3;word-break:break-word;">' +
-                '<div style="font-size:26px;">ROLL: ' + escapeLabelValue(row.ROLL || '') + '</div>' +
-                '<div style="font-size:25px;">QTY: ' + escapeLabelValue(Number(row.PQTY || 0).toFixed(3)) + '</div>' +
-                '<div style="font-size:24px;">PO NO: ' + escapeLabelValue(row.PO_NUMBER || '') + '</div>' +
-                '<div style="font-size:22px;">DATE: ' + escapeLabelValue(row.BUDAT || '') + '</div>' +
+                '<div class="pdf-top-detail" style="font-size:30px;">ROLL: ' + escapeLabelValue(row.ROLL || '') + '</div>' +
+                '<div class="pdf-top-detail" style="font-size:29px;">QTY: ' + escapeLabelValue(Number(row.PQTY || 0).toFixed(3)) + '</div>' +
+                '<div class="pdf-top-detail" style="font-size:28px;">PO NO: ' + escapeLabelValue(row.PO_NUMBER || '') + '</div>' +
+                '<div class="pdf-top-detail" style="font-size:26px;">DATE: ' + escapeLabelValue(row.BUDAT || '') + '</div>' +
                 '</div>' +
                 '</div>' +
-                '<div id="rowQrBoxRight" style="flex:none;width:200px;min-height:200px;height:auto;align-self:stretch;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border:2px solid #000000;background:#ffffff;"></div>' +
+                '<div id="rowQrBoxRight" style="flex:none;width:200px;min-height:200px;height:auto;align-self:stretch;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border:0;background:#ffffff;"></div>' +
                 '</div>' +
                 '<div class="pdf-grid">' + rowsHTML + '</div>' +
                 '</div>';
@@ -597,8 +604,25 @@
             return tempDiv;
         }
 
+        function fitPrintableText(element, minimumFontSize) {
+            if (!element) return;
+
+            var fontSize = parseFloat(window.getComputedStyle(element).fontSize) || 30;
+            var minSize = minimumFontSize || 12;
+            element.style.whiteSpace = 'nowrap';
+            element.style.overflow = 'hidden';
+
+            while (element.scrollWidth > element.clientWidth && fontSize > minSize) {
+                fontSize -= 1;
+                element.style.fontSize = fontSize + 'px';
+            }
+        }
+
         function renderCardImage(row, done, fail) {
             var card = buildRowCardElement(row);
+            card.querySelectorAll('.pdf-top-detail, .pdf-item').forEach(function(item) {
+                fitPrintableText(item, 12);
+            });
 
             setTimeout(function() {
                 html2canvas(card, {
@@ -629,13 +653,14 @@
                 iframe.style.border = '0';
                 document.body.appendChild(iframe);
 
-                // Identical to the old PDF: A4 portrait, card image 6cm x 6cm at 1cm/1cm.
+                // A4 portrait, card image 6cm x 6cm at the top-left edge.
                 var doc = iframe.contentWindow.document;
                 doc.open();
                 doc.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Knitting Production</title><style>' +
                     '@page{size:A4 portrait;margin:0;}' +
-                    'html,body{margin:0;padding:0;background:#fff;}' +
-                    'img{position:absolute;left:1cm;top:1cm;width:6cm;height:6cm;}' +
+                    'html,body{margin:0;padding:0;background:#fff;width:100%;}' +
+                    'body{text-align:center;padding-top:2mm;padding-bottom:0;}' +
+                    'img{position:static;width:6cm;height:6cm;display:inline-block;border:0;margin:0;padding:0;vertical-align:top;}' +
                     '</style></head><body>' +
                     '<img src="' + imgData + '">' +
                     '</body></html>');
