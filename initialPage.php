@@ -589,11 +589,23 @@ mysqli_close($db);
             }
 
             .btn-grid .w3-button {
+                display: grid;
+                grid-template-columns: 1fr;
+                grid-template-rows: auto 1fr;
+                align-items: center;
+                justify-items: center;
                 font-size: 0.88rem;
                 padding: 10px 4px;
-                min-height: 48px;
+                min-height: 68px;
                 letter-spacing: 0;
-                gap: 6px;
+                gap: 4px;
+                line-height: 1.2;
+                white-space: normal;
+                overflow-wrap: anywhere;
+            }
+
+            .btn-grid .w3-button i {
+                align-self: end;
             }
         }
 

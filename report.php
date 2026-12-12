@@ -70,7 +70,7 @@ $isFinishingUser = $user === 'f01' || $userType === 'finishing_operator';
       box-shadow: 0 20px 40px rgba(27, 38, 76, 0.08);
       padding: 40px;
       background-color: white;
-      max-width: 780px;
+      max-width: 820px;
       width: 100%;
     }
 
@@ -82,15 +82,16 @@ $isFinishingUser = $user === 'f01' || $userType === 'finishing_operator';
     }
 
     .report-card {
-      border-radius: 16px;
+      border-radius: 28px;
       padding: 10px;
+      overflow: hidden;
       box-shadow: inset 0 0 0 1px rgba(90, 100, 255, 0.15),
         0 8px 20px rgba(0, 0, 0, 0.08);
       transition: all 0.3s ease;
       display: flex;
       align-items: center;
       justify-content: center;
-      height: 120px;
+      height: 128px;
     }
 
     .report-card:hover {
@@ -106,7 +107,7 @@ $isFinishingUser = $user === 'f01' || $userType === 'finishing_operator';
       padding: 12px;
       font-size: 16px;
       font-weight: 500;
-      border-radius: 14px;
+      border-radius: 22px;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -121,10 +122,17 @@ $isFinishingUser = $user === 'f01' || $userType === 'finishing_operator';
       font-size: 26px;
       width: 50px;
       height: 50px;
+      min-width: 50px;
+      min-height: 50px;
+      aspect-ratio: 1;
+      box-sizing: border-box;
       display: flex;
       align-items: center;
       justify-content: center;
-      border-radius: 50%;
+      border-radius: 50% !important;
+      overflow: hidden;
+      padding: 0;
+      line-height: 1;
       box-shadow: 0 6px 14px rgba(0, 0, 0, 0.25);
       transition: all 0.35s ease;
     }
@@ -170,6 +178,19 @@ $isFinishingUser = $user === 'f01' || $userType === 'finishing_operator';
     }
 
     @media (max-width: 576px) {
+      .report-card {
+        height: 145px;
+      }
+
+      .btn-report i {
+        width: 50px;
+        height: 50px;
+        min-width: 50px;
+        min-height: 50px;
+        border-radius: 50% !important;
+        flex: 0 0 50px;
+      }
+
       .floor-text {
         display: inline-block;
         white-space: normal;
