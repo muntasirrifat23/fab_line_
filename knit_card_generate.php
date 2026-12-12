@@ -1531,6 +1531,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
                             <?php echo htmlspecialchars($p_yarn_brand ?: 'N/A'); ?>
                         </div>
                     </div>
+                    <div class="spec-item-box">
+                        <div class="spec-box-head">Category</div>
+                        <div class="spec-box-value">
+                            <?php echo htmlspecialchars($p_category ?: 'N/A'); ?>
+                        </div>
+                    </div>
                     <div class="spec-item-box remarks-spec-item">
                         <div class="spec-box-head">Remarks</div>
                         <div class="spec-box-value"><?php echo htmlspecialchars(trim((string) $p_remarks) !== '' ? trim((string) $p_remarks) : 'N/A'); ?></div>
