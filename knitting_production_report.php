@@ -550,7 +550,7 @@
             }).join('');
 
             var content = '' +
-                '<div id="rowPdfCard" style="width:700px;height:700px;padding:0;background: white;font-family:Arial,Helvetica,sans-serif;color:#000000;box-sizing:border-box;border:2px solid #000000;font-weight:800;text-transform:uppercase;display:flex;flex-direction:column;">' +
+                '<div id="rowPdfCard" style="width:700px;height:700px;padding:0;background: white;font-family:Arial,Helvetica,sans-serif;color:#000000;box-sizing:border-box;border:0;font-weight:800;text-transform:uppercase;display:flex;flex-direction:column;">' +
                 '<div style="display:flex;gap:0;align-items:stretch;margin-bottom:0;">' +
                 '<div style="flex:1;min-height:215px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#ffffff;border:0;padding:0;box-sizing:border-box;">' +
                 '<div style="background:white;color:#000000;text-align:center;font-size:30px;font-weight:800;padding:2px 0;margin-bottom:8px;letter-spacing:0;white-space:nowrap;display:inline-block;">' +
