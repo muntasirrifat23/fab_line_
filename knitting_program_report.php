@@ -843,21 +843,6 @@
             return dateValue;
         }
 
-        function groupProgramRows(data) {
-            var groups = [];
-            var groupMap = {};
-            (data || []).forEach(function(row, index) {
-                var programNo = $.trim(String(row.PROGRAM_NO || ''));
-                var key = programNo ? 'program:' + programNo : 'row:' + String(row.KPTID || index);
-                if (!groupMap[key]) {
-                    groupMap[key] = { key: key, rows: [] };
-                    groups.push(groupMap[key]);
-                }
-                groupMap[key].rows.push(row);
-            });
-            return groups;
-        }
-
         function shiftChip(val) {
             var v = (val || '').toString().trim().toUpperCase();
             if (v === 'A' || v === 'B' || v === 'C') {
@@ -878,51 +863,48 @@
                 return;
             }
 
-            groupProgramRows(data).forEach(function(group) {
-                group.rows.forEach(function(row, rowIndex) {
-                    var tr = $('<tr>');
-                    var printBtn = $('<button>')
-                        .attr('type', 'button')
-                        .addClass('btn-print')
-                        .attr('title', 'Print')
-                        .html('<i class="fa-solid fa-print"></i> PRINT')
-                        .on('click', function() {
-                            printRow(row);
-                        });
-                    tr.append($('<td class="text-center">').append(printBtn));
+            (data || []).forEach(function(row) {
+                var tr = $('<tr>');
+                var printBtn = $('<button>')
+                    .attr('type', 'button')
+                    .addClass('btn-print')
+                    .attr('title', 'Print')
+                    .html('<i class="fa-solid fa-print"></i> PRINT')
+                    .on('click', function() {
+                        printRow(row);
+                    });
+                tr.append($('<td class="text-center">').append(printBtn));
 
-                    function appendGroupCell(value, className) {
-                        if (rowIndex !== 0) return;
-                        var cell = $('<td>').attr('rowspan', group.rows.length).text(value || '');
-                        if (className) cell.addClass(className);
-                        tr.append(cell);
-                    }
+                function appendCell(value, className) {
+                    var cell = $('<td>').text(value || '');
+                    if (className) cell.addClass(className);
+                    tr.append(cell);
+                }
 
-                    appendGroupCell(formatProgramDate(row.CREATED_DATE));
-                    appendGroupCell(row.PO_NUMBER);
-                    appendGroupCell(row.PROGRAM_NO);
-                    appendGroupCell(row.SONO);
-                    appendGroupCell(row.BUYER);
-                    appendGroupCell(row.STYLE);
-                    appendGroupCell(row.CATEGORY || 'N/A');
-                    appendGroupCell(row.CUSTOMER);
-                    tr.append($('<td class="qty-cell">').text(row.QTY || ''));
-                    appendGroupCell(row.O_T);
-                    appendGroupCell(row.FGSM);
-                    appendGroupCell(row.FDIA);
-                    appendGroupCell(row.FTYPE);
-                    appendGroupCell(row.YTYPE);
-                    tr.append($('<td>').text(row.YCOUNT || ''));
-                    tr.append($('<td>').text(row.YBRAND || ''));
-                    tr.append($('<td>').text(row.COLOR || ''));
-                    appendGroupCell(row.SL);
-                    appendGroupCell(row.MCDIA);
-                    appendGroupCell(row.FEEDER_PLAN);
-                    tr.append($('<td>').text(row.LOT || ''));
-                    appendGroupCell(row.UNAME);
-                    appendGroupCell(row.REMARKS);
-                    tbody.append(tr);
-                });
+                appendCell(formatProgramDate(row.CREATED_DATE));
+                appendCell(row.PO_NUMBER);
+                appendCell(row.PROGRAM_NO);
+                appendCell(row.SONO);
+                appendCell(row.BUYER);
+                appendCell(row.STYLE);
+                appendCell(row.CATEGORY || 'N/A');
+                appendCell(row.CUSTOMER);
+                tr.append($('<td class="qty-cell">').text(row.QTY || ''));
+                appendCell(row.O_T);
+                appendCell(row.FGSM);
+                appendCell(row.FDIA);
+                appendCell(row.FTYPE);
+                appendCell(row.YTYPE);
+                tr.append($('<td>').text(row.YCOUNT || ''));
+                tr.append($('<td>').text(row.YBRAND || ''));
+                tr.append($('<td>').text(row.COLOR || ''));
+                appendCell(row.SL);
+                appendCell(row.MCDIA);
+                appendCell(row.FEEDER_PLAN);
+                tr.append($('<td>').text(row.LOT || ''));
+                appendCell(row.UNAME);
+                appendCell(row.REMARKS);
+                tbody.append(tr);
             });
         }
 
