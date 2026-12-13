@@ -343,6 +343,29 @@ unset($_SESSION['dyeing_batch']['saved']);
         }
 
         @media (max-width: 720px) {
+            .top-bar {
+                display: grid;
+                grid-template-columns: auto minmax(0, 1fr);
+                gap: 8px;
+                padding: 12px 14px;
+            }
+
+            .top-bar h1 {
+                position: static;
+                transform: none;
+                justify-self: center;
+                min-width: 0;
+                font-size: clamp(0.82rem, 3.8vw, 1.05rem);
+                line-height: 1.25;
+                text-align: center;
+                white-space: normal;
+            }
+
+            .top-bar .back-btn {
+                font-size: 0.82rem;
+                padding: 8px 10px;
+            }
+
             .batch-search-layout {
                 grid-template-columns: minmax(0, 1fr);
             }
@@ -687,7 +710,6 @@ unset($_SESSION['dyeing_batch']['saved']);
             <a href="initialPage.php" class="back-btn" id="backBtn"><i class="fas fa-arrow-left"></i> Back</a>
 
             <h1><i class="fa-solid fa-vial-circle-check"></i> Dyeing Batch Card Creation</h1>
-            <span class="card-no-badge"><i class="fa-solid fa-hashtag"></i> Batch Card: <span id="cardNo">-</span></span>
         </div>
 
         <div id="msgBox" class="msg-box" role="status" aria-live="polite"></div>
@@ -718,7 +740,6 @@ unset($_SESSION['dyeing_batch']['saved']);
                     </div>
                     <div class="search-action-row search-row">
                         <div class="filter-field fabric-search-field">
-                            <label for="fabricSearchInput">Search Fabrics Type / SONO / Yarn Type / Yarn Count / Yarn Brand</label>
                             <input type="search" id="fabricSearchInput" class="filter-select"
                                 placeholder="Search fabrics and yarn details" autocomplete="off">
                         </div>
@@ -1350,7 +1371,6 @@ unset($_SESSION['dyeing_batch']['saved']);
                     return insertResponse;
                 });
             }).then(function(response) {
-                document.getElementById('cardNo').textContent = response.card_no || '-';
                 var successMessage = 'Batch Created Successfully!\n' + response.count +
                     ' fabric line(s) saved in the database.\nBatch Card No: ' + response.card_no;
                 showMsg(successMessage.replace(/\n/g, ' '), 'success');
@@ -1460,14 +1480,6 @@ unset($_SESSION['dyeing_batch']['saved']);
             window.location.href = 'initialPage.php';
         });
 
-        apiGet('get_batch').then(function(response) {
-            if (response.success) {
-                document.getElementById('cardNo').textContent =
-                    response.next_card_no || response.card_no || '-';
-            }
-        }).catch(function(error) {
-            showMsg(error.message, 'error');
-        });
         loadPoNumbers();
         loadDyeingMachines();
     </script>
