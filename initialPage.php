@@ -11,6 +11,7 @@ $uname = $_SESSION['username'];
 $userId = strtolower(trim((string) $uname));
 $isKnittingMcnoAdmin = in_array($userId, array('k01', 'admin'), true);
 $userType = isset($_SESSION['user_type']) ? strtolower(trim((string) $_SESSION['user_type'])) : '';
+$isKnittingOperator = $userType === 'operator';
 $isKnittingUser = $userId === 'k01' || in_array($userType, array('operator', 'qc'), true);
 $isDyeingUser = in_array($userId, array('d01', 'd02', 'd03', 'd04'), true)
     || $userType === 'dyeing_operator';
@@ -39,7 +40,15 @@ $moduleButtons = array(
 $isModuleRestrictedUser = isset($restrictedMenusByUserId[$userId]);
 $allowedModuleActions = $isModuleRestrictedUser ? $restrictedMenusByUserId[$userId] : array();
 
-if ($isModuleRestrictedUser && count($_POST) > 0) {
+if ($isKnittingOperator && count($_POST) > 0) {
+    $requestedActions = array_keys($_POST);
+    if (count($requestedActions) !== 1 || !in_array($requestedActions[0], array('knitting_production', 'report'), true)) {
+        http_response_code(403);
+        exit('You are not authorized to access this action.');
+    }
+}
+
+if (!$isKnittingOperator && $isModuleRestrictedUser && count($_POST) > 0) {
     $requestedActions = array_keys($_POST);
     if (count($requestedActions) !== 1 || !in_array($requestedActions[0], $allowedModuleActions, true)) {
         http_response_code(403);
@@ -629,7 +638,16 @@ mysqli_close($db);
         <div class="glass-panel">
             <form action="initialPage.php" method="post">
 
-                <?php if ($isModuleRestrictedUser): ?>
+                <?php if ($isKnittingOperator): ?>
+                    <div class="btn-grid">
+                        <button class="w3-button w3-teal" name="knitting_production" id="knitting_production">
+                            <i class="fas fa-industry"></i> Knitting Production
+                        </button>
+                        <button class="w3-button w3-teal" name="report" id="report">
+                            <i class="fas fa-chart-bar"></i> All Reports
+                        </button>
+                    </div>
+                <?php elseif ($isModuleRestrictedUser): ?>
                     <div class="btn-grid">
                         <?php foreach ($allowedModuleActions as $action): ?>
                             <button class="w3-button w3-teal" name="<?php echo htmlspecialchars($action, ENT_QUOTES, 'UTF-8'); ?>" id="<?php echo htmlspecialchars($action, ENT_QUOTES, 'UTF-8'); ?>">
