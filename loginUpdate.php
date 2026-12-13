@@ -60,32 +60,12 @@ if (isset($_POST['submit'])) {
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/css/bootstrap.min.css" rel="stylesheet">
 
-    <style>
-        body {
-            background: linear-gradient(135deg, #e0f7fa, #e8f5e9);
-        }
-
-        .card {
-            border-radius: 15px;
-            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
-        }
-
-        .btn-primary {
-            background: linear-gradient(135deg, #009688, #26a69a);
-            border: none;
-        }
-
-        .nav-tabs .nav-link.active {
-            background-color: #26a69a;
-            color: white;
-        }
-    </style>
 </head>
 
 <body>
 
-    <div class="container d-flex justify-content-center align-items-center" style="min-height:100vh;">
-        <div class="card p-4" style="width:400px;">
+    <div class="container page-shell d-flex justify-content-center align-items-center">
+        <div class="card p-4 account-card">
             <h3 class="text-center mb-3">Password Reset/ Create</h3>
 
             <!-- Tabs -->
@@ -118,12 +98,15 @@ if (isset($_POST['submit'])) {
 
             <form id="userForm" style="display:none;" autocomplete="off">
                 <!-- Account type selection -->
-                <div class="row text-center mb-3" id="typeMenu">
-                    <div class="col-6">
+                <div class="row row-cols-3 g-2 text-center mb-3" id="typeMenu">
+                    <div class="col">
                         <button type="button" class="type-btn w-100 active" data-type="users">Users</button>
                     </div>
-                    <div class="col-6">
+                    <div class="col">
                         <button type="button" class="type-btn w-100" data-type="operator">Knitting Operator</button>
+                    </div>
+                    <div class="col">
+                        <button type="button" class="type-btn w-100" data-type="inspection">Knitting Inspection</button>
                     </div>
                 </div>
 
@@ -162,6 +145,27 @@ if (isset($_POST['submit'])) {
                         <label class="form-label fw-bold">Operator Designation</label>
                         <input type="text" name="operator_designation" class="form-control"
                             placeholder="Enter Operator Designation" maxlength="100" autocomplete="off">
+                    </div>
+                </div>
+
+                <!-- Knitting Inspection QC fields -->
+                <div id="fieldsInspection" style="display:none;">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Knitting QC ID</label>
+                        <input type="text" name="qc_id" class="form-control"
+                            placeholder="Enter Knitting QC ID" maxlength="20" autocomplete="off">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Knitting QC Name</label>
+                        <input type="text" name="qc_name" class="form-control"
+                            placeholder="Enter Knitting QC Name" maxlength="100" autocomplete="off">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Knitting QC Designation</label>
+                        <input type="text" name="qc_designation" class="form-control"
+                            placeholder="Enter Knitting QC Designation" maxlength="100" autocomplete="off">
                     </div>
                 </div>
 
@@ -223,7 +227,7 @@ if (isset($_POST['submit'])) {
             });
         });
 
-        // Account type toggle (Users / Knitting Operator)
+        // Account type toggle
         $("#typeMenu .type-btn").click(function(e) {
             e.preventDefault();
 
@@ -233,13 +237,10 @@ if (isset($_POST['submit'])) {
             let type = $(this).data("type");
             $("#userType").val(type);
 
-            if (type === "operator") {
-                $("#fieldsUsers").hide();
-                $("#fieldsOperator").show();
-            } else {
-                $("#fieldsOperator").hide();
-                $("#fieldsUsers").show();
-            }
+            $("#fieldsUsers, #fieldsOperator, #fieldsInspection").hide();
+            if (type === "operator") $("#fieldsOperator").show();
+            else if (type === "inspection") $("#fieldsInspection").show();
+            else $("#fieldsUsers").show();
 
             $("#msgBox").html("");
         });
@@ -267,33 +268,73 @@ if (isset($_POST['submit'])) {
         });
     </script>
     <style>
+        * {
+            box-sizing: border-box;
+        }
+
         body {
-            background: linear-gradient(-45deg, #0f2027, #203a43, #2c5364, #1c1c1c);
-            background-size: 400% 400%;
-            animation: gradientBG 10s ease infinite;
+            position: relative;
+            min-height: 100vh;
+            margin: 0;
+            overflow-x: hidden;
+            color: #f8fafc;
+            background:
+                radial-gradient(ellipse at 18% 12%, rgba(34, 211, 238, 0.17), transparent 34%),
+                radial-gradient(ellipse at 85% 88%, rgba(99, 102, 241, 0.2), transparent 36%),
+                linear-gradient(135deg, #071522 0%, #102d3a 48%, #172554 100%);
             font-family: 'Segoe UI', sans-serif;
         }
 
-        /* background animation */
-        @keyframes gradientBG {
-            0% {
-                background-position: 0% 50%;
+        body::before,
+        body::after {
+            position: fixed;
+            z-index: 0;
+            width: 380px;
+            height: 380px;
+            border-radius: 50%;
+            content: "";
+            pointer-events: none;
+            filter: blur(2px);
+            animation: ambientFloat 14s ease-in-out infinite alternate;
+        }
+
+        body::before {
+            top: -170px;
+            left: -120px;
+            background: radial-gradient(circle, rgba(34, 211, 238, 0.3), rgba(34, 211, 238, 0) 70%);
+        }
+
+        body::after {
+            right: -140px;
+            bottom: -180px;
+            background: radial-gradient(circle, rgba(129, 140, 248, 0.32), rgba(129, 140, 248, 0) 70%);
+            animation-delay: -7s;
+        }
+
+        @keyframes ambientFloat {
+            from {
+                transform: translate3d(0, 0, 0) scale(0.92);
             }
 
-            50% {
-                background-position: 100% 50%;
-            }
-
-            100% {
-                background-position: 0% 50%;
+            to {
+                transform: translate3d(32px, 24px, 0) scale(1.08);
             }
         }
 
+        .page-shell {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            max-width: none;
+            min-height: 100vh;
+            padding: 48px 24px;
+        }
+
         .back-btn {
-            background: #000000;
+            background: linear-gradient(135deg, #111827, #0b1725);
             color: #ffffff;
             font-weight: bold;
-            border: 2px solid #000000;
+            border: 1px solid rgba(255, 255, 255, 0.2);
             border-radius: 10px;
             padding: 8px;
             transition: 0.3s;
@@ -306,80 +347,84 @@ if (isset($_POST['submit'])) {
         }
 
         .back-btn:hover {
-            background: #ffffff;
-            border-color: #000000;
-            color: #000000;
-            transform: scale(1.03);
-            box-shadow: 0 0 15px rgba(0, 0, 0, 0.2);
-        }
-
-        /* glass card */
-        .card {
-            width: 420px;
-            padding: 25px;
-            border-radius: 20px;
-            background: rgba(255, 255, 255, 0.08);
-            backdrop-filter: blur(15px);
-            -webkit-backdrop-filter: blur(15px);
-            border: 1px solid rgba(255, 255, 255, 0.15);
-            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
-            color: white;
-        }
-
-        /* title */
-        h3 {
-            font-weight: 700;
-            letter-spacing: 1px;
+            background: linear-gradient(135deg, #164e63, #1e3a8a);
+            border-color: rgba(103, 232, 249, 0.65);
             color: #ffffff;
+            transform: translateY(-2px);
+            box-shadow: 0 10px 24px rgba(8, 145, 178, 0.2);
         }
 
-        /* inputs */
+        .account-card {
+            width: 760px;
+            max-width: calc(100vw - 48px);
+            padding: 40px;
+            border: 1px solid rgba(186, 230, 253, 0.2);
+            border-radius: 24px;
+            background: linear-gradient(145deg, rgba(23, 48, 65, 0.94), rgba(17, 38, 57, 0.9));
+            box-shadow: 0 28px 80px rgba(2, 8, 23, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            color: #f8fafc;
+            backdrop-filter: blur(22px);
+            -webkit-backdrop-filter: blur(22px);
+        }
+
+        h3 {
+            margin-bottom: 1.5rem !important;
+            font-weight: 700;
+            letter-spacing: 0.4px;
+            color: #f8fafc;
+        }
+
         .form-control {
-            background: rgba(255, 255, 255, 0.1);
-            border: none;
-            color: white;
+            min-height: 46px;
+            background: rgba(5, 18, 32, 0.48);
+            border: 1px solid rgba(186, 230, 253, 0.16);
+            color: #f8fafc;
             border-radius: 10px;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
         }
 
         .form-control:focus {
-            background: rgba(255, 255, 255, 0.2);
-            color: white;
-            box-shadow: none;
-            border: 1px solid #00e5ff;
+            background: rgba(5, 18, 32, 0.68);
+            color: #ffffff;
+            border-color: #22d3ee;
+            box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.16);
         }
 
-        /* placeholder color */
         .form-control::placeholder {
-            color: rgba(255, 255, 255, 0.6);
+            color: rgba(226, 232, 240, 0.58);
         }
 
-        /* buttons */
         .btn-primary {
-            background: linear-gradient(135deg, #00c6ff, #0072ff);
+            min-height: 46px;
+            background: linear-gradient(115deg, #06b6d4, #2563eb);
             border: none;
             font-weight: bold;
             border-radius: 10px;
+            box-shadow: 0 8px 20px rgba(37, 99, 235, 0.2);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
         }
 
         .btn-primary:hover {
-            transform: scale(1.03);
-            transition: 0.3s;
+            transform: translateY(-2px);
+            box-shadow: 0 12px 26px rgba(6, 182, 212, 0.28);
         }
 
         .btn-warning {
-            background: linear-gradient(135deg, #ff9800, #ff5722);
+            min-height: 46px;
+            background: linear-gradient(115deg, #f59e0b, #ea580c);
             border: none;
             font-weight: bold;
             border-radius: 10px;
+            color: #ffffff;
         }
 
         .back-btn-create {
-            background: #000000;
+            background: linear-gradient(135deg, #111827, #0b1725);
             color: #ffffff;
             font-weight: bold;
-            border: 2px solid #000000;
+            border: 1px solid rgba(255, 255, 255, 0.2);
             border-radius: 10px;
-            padding: 8px;
+            padding: 10px;
             transition: 0.3s;
             margin-top: 10px;
         }
@@ -390,60 +435,89 @@ if (isset($_POST['submit'])) {
         }
 
         .back-btn-create:hover {
-            background: #ffffff;
-            border-color: #000000;
-            color: #000000;
-            transform: scale(1.03);
-            box-shadow: 0 0 15px rgba(0, 0, 0, 0.2);
+            background: linear-gradient(135deg, #164e63, #1e3a8a);
+            border-color: rgba(103, 232, 249, 0.65);
+            color: #ffffff;
+            transform: translateY(-2px);
+            box-shadow: 0 10px 24px rgba(8, 145, 178, 0.2);
         }
 
-        /* tabs */
         #tabMenu .nav-link {
-            background: rgba(255, 255, 255, 0.08);
+            min-height: 48px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 255, 255, 0.06);
             padding: 12px;
             border-radius: 12px;
             font-weight: bold;
-            color: #ddd;
-            transition: 0.3s;
-            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #dbeafe;
+            transition: 0.2s ease;
+            border: 1px solid rgba(186, 230, 253, 0.14);
         }
 
         #tabMenu .nav-link:hover {
-            background: rgba(255, 255, 255, 0.15);
+            background: rgba(34, 211, 238, 0.12);
+            border-color: rgba(103, 232, 249, 0.4);
         }
 
         #tabMenu .nav-link.active {
-            background: linear-gradient(135deg, #00c6ff, #0072ff);
-            color: white;
-            box-shadow: 0 0 15px rgba(0, 198, 255, 0.5);
+            background: linear-gradient(115deg, #0891b2, #2563eb);
+            color: #ffffff;
+            border-color: transparent;
+            box-shadow: 0 8px 22px rgba(37, 99, 235, 0.24);
         }
 
-        /* account type buttons */
         #typeMenu .type-btn {
-            background: rgba(255, 255, 255, 0.08);
+            min-height: 58px;
+            background: rgba(255, 255, 255, 0.06);
             padding: 12px;
             border-radius: 12px;
             font-weight: bold;
-            color: #ddd;
-            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #dbeafe;
+            border: 1px solid rgba(186, 230, 253, 0.14);
             cursor: pointer;
-            transition: 0.3s;
+            transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
         }
 
         #typeMenu .type-btn:hover {
-            background: rgba(255, 255, 255, 0.15);
+            background: rgba(34, 211, 238, 0.12);
+            transform: translateY(-2px);
         }
 
         #typeMenu .type-btn.active {
-            background: linear-gradient(135deg, #00c6ff, #0072ff);
-            color: white;
-            box-shadow: 0 0 15px rgba(0, 198, 255, 0.5);
+            background: linear-gradient(115deg, #0891b2, #2563eb);
+            color: #ffffff;
+            border-color: transparent;
+            box-shadow: 0 8px 22px rgba(37, 99, 235, 0.24);
         }
 
-        /* alerts */
         .alert {
             border-radius: 10px;
             font-weight: bold;
+        }
+
+        @media (max-width: 575.98px) {
+            .page-shell {
+                padding: 20px 14px;
+            }
+
+            .account-card {
+                max-width: 100%;
+                padding: 24px !important;
+                border-radius: 18px;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *,
+            *::before,
+            *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                scroll-behavior: auto !important;
+                transition-duration: 0.01ms !important;
+            }
         }
     </style>
 </body>

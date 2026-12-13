@@ -73,7 +73,7 @@ if (isset($_GET['action']) && ($_GET['action'] === 'verify_operator' || $_GET['a
 
     // ── 1) Dynamic verification against knitting_operator_qc table ──
     $qc_stmt = $db->prepare("
-        SELECT KQCTID, KNITTING_QC_ID, KNITTING_QC_NAME, KNITTING_QC_EMAIL
+        SELECT KQCTID, KNITTING_QC_ID, KNITTING_QC_NAME
         FROM knitting_operator_qc
         WHERE LOWER(TRIM(KNITTING_QC_ID)) = LOWER(TRIM(?))
            OR LOWER(TRIM(KNITTING_QC_NAME)) = LOWER(TRIM(?))
@@ -106,7 +106,6 @@ if (isset($_GET['action']) && ($_GET['action'] === 'verify_operator' || $_GET['a
         $_SESSION['active_operator'] = [
             'id'         => $qc_row['KNITTING_QC_ID'],
             'name'       => $qc_row['KNITTING_QC_NAME'],
-            'email'      => $qc_row['KNITTING_QC_EMAIL'],
             'kotid'      => $qc_row['KQCTID'],
             'kqctid'     => $qc_row['KQCTID'],
             'role'       => 'qc',

@@ -109,6 +109,55 @@ if (isset($_POST['submit'])) {
         exit;
     }
 
+    // ====== KNITTING INSPECTION QC TABLE ======
+    if ($userType === 'inspection') {
+
+        $qcId = trim(mysqli_real_escape_string($db, isset($_POST['qc_id']) ? $_POST['qc_id'] : ''));
+        $qcName = trim(mysqli_real_escape_string($db, isset($_POST['qc_name']) ? $_POST['qc_name'] : ''));
+        $qcDesignation = trim(mysqli_real_escape_string($db, isset($_POST['qc_designation']) ? $_POST['qc_designation'] : ''));
+
+        if (empty($qcId)) {
+            echo json_encode(["status" => "error", "message" => "QC ID is required"]);
+            exit;
+        }
+        if (empty($qcName)) {
+            echo json_encode(["status" => "error", "message" => "QC Name is required"]);
+            exit;
+        }
+        if (empty($qcDesignation)) {
+            echo json_encode(["status" => "error", "message" => "QC Designation is required"]);
+            exit;
+        }
+
+        if (strlen($qcId) > 20) {
+            echo json_encode(["status" => "error", "message" => "QC ID max 20 characters"]);
+            exit;
+        }
+        if (strlen($qcName) > 100 || strlen($qcDesignation) > 100) {
+            echo json_encode(["status" => "error", "message" => "QC Name and Designation max 100 characters"]);
+            exit;
+        }
+
+        $checkId = mysqli_query($db, "SELECT KQCTID FROM knitting_operator_qc WHERE KNITTING_QC_ID='$qcId'");
+        if (mysqli_num_rows($checkId) > 0) {
+            echo json_encode(["status" => "error", "message" => "QC ID already exists ($qcId)"]);
+            exit;
+        }
+
+        $hashedPassword = md5(trim($autoPassword));
+
+        $sql = "INSERT INTO knitting_operator_qc (KNITTING_QC_ID, KNITTING_QC_NAME, KNITTING_QC_DESIG, KNITTING_QC_PASSWORD, CREATED)
+                VALUES ('$qcId', '$qcName', '$qcDesignation', '$hashedPassword', NOW())";
+
+        if (mysqli_query($db, $sql)) {
+            echo json_encode(["status" => "success", "message" => "Knitting Inspection QC Created Successfully (ID: $qcId, Password: 123)"]);
+        } else {
+            echo json_encode(["status" => "error", "message" => "Database Error: " . mysqli_error($db)]);
+        }
+
+        exit;
+    }
+
     echo json_encode(["status" => "error", "message" => "Invalid user type"]);
     exit;
 }

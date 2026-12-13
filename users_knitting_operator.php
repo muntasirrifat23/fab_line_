@@ -10,7 +10,7 @@ if ($res) {
 }
 
 $qcs = [];
-$res2 = mysqli_query($db, "SELECT KQCTID, KNITTING_QC_NAME, KNITTING_QC_ID, KNITTING_QC_EMAIL, KNITTING_QC_PASSWORD, CREATED FROM knitting_operator_qc ORDER BY KQCTID ASC");
+$res2 = mysqli_query($db, "SELECT KQCTID, KNITTING_QC_NAME, KNITTING_QC_ID, KNITTING_QC_DESIG, KNITTING_QC_PASSWORD, CREATED FROM knitting_operator_qc ORDER BY KQCTID ASC");
 if ($res2) {
     while ($row = mysqli_fetch_assoc($res2)) {
         $qcs[] = $row;
@@ -323,7 +323,7 @@ if ($res2) {
                         <th>ID</th>
                         <th>QC NAME</th>
                         <th>QC ID</th>
-                        <th>EMAIL</th>
+                        <th>DESIGNATION</th>
                         <th>PASSWORD</th>
                         <th>CREATED</th>
                     </tr>
@@ -356,7 +356,7 @@ if ($res2) {
                         '<td>' + esc(u.KQCTID) + '</td>' +
                         '<td>' + esc(u.KNITTING_QC_NAME) + '</td>' +
                         '<td><strong class="font-monospace text-primary">' + esc(u.KNITTING_QC_ID) + '</strong></td>' +
-                        '<td>' + esc(u.KNITTING_QC_EMAIL) + '</td>' +
+                        '<td>' + esc(u.KNITTING_QC_DESIG) + '</td>' +
                         '<td>' + '********' + '</td>' +
                         '<td>' + esc(u.CREATED) + '</td>' +
                         '</tr>';
@@ -402,7 +402,7 @@ if ($res2) {
             viewQcs = allQcs.filter(function(u) {
                 return String(u.KNITTING_QC_NAME || '').toLowerCase().indexOf(q) !== -1 ||
                     String(u.KNITTING_QC_ID || '').toLowerCase().indexOf(q) !== -1 ||
-                    String(u.KNITTING_QC_EMAIL || '').toLowerCase().indexOf(q) !== -1 ||
+                    String(u.KNITTING_QC_DESIG || '').toLowerCase().indexOf(q) !== -1 ||
                     String(u.KQCTID || '').toLowerCase().indexOf(q) !== -1;
             });
 
