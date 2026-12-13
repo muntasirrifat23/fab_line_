@@ -47,6 +47,18 @@ function ensureDyeingBatchCreatorColumns($db)
         throw new RuntimeException('Could not add dyeing_batch_card DNAME: ' . $db->error);
     }
 
+    if (!isset($columns['BATCH_CATEGORY'])) {
+        if (!$db->query(
+            'ALTER TABLE `dyeing_batch_card` ADD COLUMN `BATCH_CATEGORY` VARCHAR(100) NULL DEFAULT NULL AFTER `CREATED_DATE`'
+        )) {
+            throw new RuntimeException('Could not add dyeing_batch_card BATCH_CATEGORY: ' . $db->error);
+        }
+    } elseif (!$db->query(
+        'ALTER TABLE `dyeing_batch_card` MODIFY COLUMN `BATCH_CATEGORY` VARCHAR(100) NULL DEFAULT NULL AFTER `CREATED_DATE`'
+    )) {
+        throw new RuntimeException('Could not position dyeing_batch_card BATCH_CATEGORY before DID: ' . $db->error);
+    }
+
     if (isset($columns['UNAME'])) {
         if (!$db->query(
             "UPDATE `dyeing_batch_card` AS `batch`

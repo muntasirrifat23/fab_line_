@@ -18,6 +18,7 @@ unset($_SESSION['dyeing_batch']['created_at']);
 unset($_SESSION['dyeing_batch']['target_qty']);
 unset($_SESSION['dyeing_batch']['category_quantities']);
 unset($_SESSION['dyeing_batch']['dymcno']);
+unset($_SESSION['dyeing_batch']['category']);
 unset($_SESSION['dyeing_batch']['po_number']);
 unset($_SESSION['dyeing_batch']['color']);
 unset($_SESSION['dyeing_batch']['processes']);
@@ -136,7 +137,7 @@ unset($_SESSION['dyeing_batch']['saved']);
 
         .search-po-row {
             display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
+            grid-template-columns: repeat(4, minmax(0, 1fr));
             gap: 10px;
         }
 
@@ -732,9 +733,18 @@ unset($_SESSION['dyeing_batch']['saved']);
                             </select>
                         </div>
                         <div class="filter-field">
-                            <label for="dyeingMcnoSelect">Dyeing MC No (Required)</label>
+                            <label for="dyeingMcnoSelect">Dyeing MC No</label>
                             <select id="dyeingMcnoSelect" class="filter-select" disabled>
                                 <option value="">Loading dyeing machines...</option>
+                            </select>
+                        </div>
+                        <div class="filter-field">
+                            <label for="categorySelect">Category</label>
+                            <select id="categorySelect" class="filter-select">
+                                <option value="In House (Bulk)" selected>In House (Bulk)</option>
+                                <option value="In House (Sample)">In House (Sample)</option>
+                                <option value="Subcontract (Bulk)">Subcontract (Bulk)</option>
+                                <option value="Subcontract (Sample)">Subcontract (Sample)</option>
                             </select>
                         </div>
                     </div>
@@ -838,6 +848,7 @@ unset($_SESSION['dyeing_batch']['saved']);
         var fabricSearchInput = document.getElementById('fabricSearchInput');
         var searchBtn = document.getElementById('searchBtn');
         var dyeingMcnoSelect = document.getElementById('dyeingMcnoSelect');
+        var categorySelect = document.getElementById('categorySelect');
         var confirmCreateBtn = document.getElementById('confirmCreateBtn');
         var processPanel = document.getElementById('processPanel');
         function showMsg(message, type) {
@@ -1354,6 +1365,7 @@ unset($_SESSION['dyeing_batch']['saved']);
                 po_number: poNumberSelect.value,
                 color: colorSelect.value,
                 dymcno: dyeingMcnoSelect.value,
+                category: categorySelect.value,
                 processes: processes,
                 items: selected
             };
@@ -1474,6 +1486,7 @@ unset($_SESSION['dyeing_batch']['saved']);
         });
         document.getElementById('othersProcessInput').addEventListener('input', updateCreateButton);
         dyeingMcnoSelect.addEventListener('change', updateCreateButton);
+        categorySelect.addEventListener('change', updateCreateButton);
         confirmCreateBtn.addEventListener('click', confirmCreate);
         document.getElementById('backBtn').addEventListener('click', function(event) {
             event.preventDefault();

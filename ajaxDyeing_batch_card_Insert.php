@@ -15,15 +15,23 @@ $batch = isset($_SESSION['dyeing_batch']) && is_array($_SESSION['dyeing_batch'])
     : [];
 $items = isset($batch['items']) && is_array($batch['items']) ? $batch['items'] : [];
 $dyeingMcno = isset($batch['dymcno']) ? trim((string)$batch['dymcno']) : '';
+$batchCategory = isset($batch['category']) ? trim((string)$batch['category']) : '';
 $poNumber = isset($batch['po_number']) ? trim((string)$batch['po_number']) : '';
 $color = isset($batch['color']) ? trim((string)$batch['color']) : '';
 $selectedProcesses = isset($batch['processes']) && is_array($batch['processes'])
     ? $batch['processes']
     : [];
 $processFields = dyeingBatchCardProcessFieldNames();
+$allowedBatchCategories = [
+    'In House (Bulk)',
+    'In House (Sample)',
+    'Subcontract (Bulk)',
+    'Subcontract (Sample)'
+];
 
-if (!$items || $poNumber === '' || $color === '' || $dyeingMcno === '' || !$selectedProcesses) {
-    echo json_encode(['success' => false, 'message' => 'Select fabric quantities, PO Number, Color, Dyeing MC No and process before creating the batch card.']);
+if (!$items || $poNumber === '' || $color === '' || $dyeingMcno === '' ||
+    !in_array($batchCategory, $allowedBatchCategories, true) || !$selectedProcesses) {
+    echo json_encode(['success' => false, 'message' => 'Select fabric quantities, PO Number, Color, Dyeing MC No, Category and process before creating the batch card.']);
     exit;
 }
 
@@ -111,8 +119,8 @@ $insertSql = "INSERT INTO `dyeing_batch_card`
      SONO, SHIFT, BUYER, STYLE, COLOR, DYMCNO, MCDIA, CUSTOMER, O_T, SL, FTYPE, FGSM, FDIA,
      FEEDER_PLAN, LOT_NO, YTYPE, YCOUNT, YBRAND, FT, TPOINT, SILICON, NONSILICON,
      NWASH, EWASH, ENZYME, NONENZYME, PEACH, BRUSH, AOP, SOFTENER, NONSOFTENER, OTHERS,
-     SHEARING, SINGEING, HEAT_SET, DID, DNAME)
-    VALUES (" . implode(',', array_fill(0, 46, '?')) . ')';
+     SHEARING, SINGEING, HEAT_SET, BATCH_CATEGORY, DID, DNAME)
+    VALUES (" . implode(',', array_fill(0, 47, '?')) . ')';
 $stmt = $db->prepare($insertSql);
 if (!$stmt) {
     http_response_code(500);
@@ -170,7 +178,7 @@ try {
         $vTpoint = isset($item['TPOINT']) ? (string)$item['TPOINT'] : '';
 
         $stmt->bind_param(
-            str_repeat('s', 46),
+            str_repeat('s', 47),
             $batchDate,
             $cardNo,
             $vPO,
@@ -215,6 +223,7 @@ try {
             $processValues['SHEARING'],
             $processValues['SINGEING'],
             $processValues['HEAT_SET'],
+            $batchCategory,
             $creator['DID'],
             $creator['DNAME']
         );

@@ -198,11 +198,19 @@ switch ($action) {
         $poNumber = isset($input['po_number']) ? trim((string)$input['po_number']) : '';
         $color = isset($input['color']) ? trim((string)$input['color']) : '';
         $dyeingMcno = isset($input['dymcno']) ? trim((string)$input['dymcno']) : '';
+        $batchCategory = isset($input['category']) ? trim((string)$input['category']) : '';
         $requestedItems = isset($input['items']) && is_array($input['items']) ? $input['items'] : [];
         $allowedCategories = ['BODY', 'RIB', 'NECK'];
+        $allowedBatchCategories = [
+            'In House (Bulk)',
+            'In House (Sample)',
+            'Subcontract (Bulk)',
+            'Subcontract (Sample)'
+        ];
         if ($poNumber === '' || $color === '' || $dyeingMcno === '' ||
+            !in_array($batchCategory, $allowedBatchCategories, true) ||
             count($requestedItems) === 0 || count($requestedItems) > 300) {
-            echo json_encode(['success' => false, 'message' => 'Select a PO Number, Color, Dyeing MC No and at least one fabric row']);
+            echo json_encode(['success' => false, 'message' => 'Select a PO Number, Color, Dyeing MC No, Category and at least one fabric row']);
             exit;
         }
 
@@ -339,6 +347,7 @@ switch ($action) {
         $_SESSION['dyeing_batch']['items'] = $items;
         $_SESSION['dyeing_batch']['target_qty'] = round($totalQty, 3);
         $_SESSION['dyeing_batch']['dymcno'] = $dyeingMcno;
+        $_SESSION['dyeing_batch']['category'] = $batchCategory;
         $_SESSION['dyeing_batch']['processes'] = $selectedProcesses;
         $_SESSION['dyeing_batch']['po_number'] = $poNumber;
         $_SESSION['dyeing_batch']['color'] = $color;
