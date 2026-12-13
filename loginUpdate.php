@@ -147,15 +147,21 @@ if (isset($_POST['submit'])) {
                 <!-- Knitting Operator fields -->
                 <div id="fieldsOperator" style="display:none;">
                     <div class="mb-3">
-                        <label class="form-label fw-bold">Operator Name</label>
-                        <input type="text" name="operator_name" class="form-control"
-                            placeholder="Enter Operator Name" autocomplete="off">
+                        <label class="form-label fw-bold">Operator ID</label>
+                        <input type="text" name="operator_id" class="form-control"
+                            placeholder="Enter Operator ID" maxlength="20" autocomplete="off">
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label fw-bold">Operator Email</label>
-                        <input type="email" name="operator_email" class="form-control"
-                            placeholder="Enter Operator Email" autocomplete="off">
+                        <label class="form-label fw-bold">Operator Name</label>
+                        <input type="text" name="operator_name" class="form-control"
+                            placeholder="Enter Operator Name" maxlength="100" autocomplete="off">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Operator Designation</label>
+                        <input type="text" name="operator_designation" class="form-control"
+                            placeholder="Enter Operator Designation" maxlength="100" autocomplete="off">
                     </div>
                 </div>
 

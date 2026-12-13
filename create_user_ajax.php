@@ -62,27 +62,30 @@ if (isset($_POST['submit'])) {
     // ====== KNITTING OPERATOR TABLE ======
     if ($userType === 'operator') {
 
+        $operatorId = trim(mysqli_real_escape_string($db, isset($_POST['operator_id']) ? $_POST['operator_id'] : ''));
         $operatorName = trim(mysqli_real_escape_string($db, isset($_POST['operator_name']) ? $_POST['operator_name'] : ''));
-        $email = trim(mysqli_real_escape_string($db, isset($_POST['operator_email']) ? $_POST['operator_email'] : ''));
+        $operatorDesignation = trim(mysqli_real_escape_string($db, isset($_POST['operator_designation']) ? $_POST['operator_designation'] : ''));
 
+        if (empty($operatorId)) {
+            echo json_encode(["status" => "error", "message" => "Operator ID is required"]);
+            exit;
+        }
         if (empty($operatorName)) {
             echo json_encode(["status" => "error", "message" => "Operator Name is required"]);
             exit;
         }
-
-        if (empty($email)) {
-            echo json_encode(["status" => "error", "message" => "Operator Email is required"]);
+        if (empty($operatorDesignation)) {
+            echo json_encode(["status" => "error", "message" => "Operator Designation is required"]);
             exit;
         }
 
-        // OPERATOR_ID = email prefix (before @)
-        $operatorId = strtolower(trim(strtok($email, '@')));
-        if (empty($operatorId)) {
-            echo json_encode(["status" => "error", "message" => "Invalid Operator Email"]);
-            exit;
-        }
         if (strlen($operatorId) > 20) {
-            $operatorId = substr($operatorId, 0, 20);
+            echo json_encode(["status" => "error", "message" => "Operator ID max 20 characters"]);
+            exit;
+        }
+        if (strlen($operatorName) > 100 || strlen($operatorDesignation) > 100) {
+            echo json_encode(["status" => "error", "message" => "Operator Name and Designation max 100 characters"]);
+            exit;
         }
 
         // CHECK OPERATOR_ID EXISTS
@@ -92,17 +95,10 @@ if (isset($_POST['submit'])) {
             exit;
         }
 
-        // CHECK OPERATOR_EMAIL EXISTS
-        $checkEmail = mysqli_query($db, "SELECT KOTID FROM knitting_operator WHERE OPERATOR_EMAIL='$email'");
-        if (mysqli_num_rows($checkEmail) > 0) {
-            echo json_encode(["status" => "error", "message" => "Operator Email already exists"]);
-            exit;
-        }
-
         $hashedPassword = md5(trim($autoPassword));
 
-        $sql = "INSERT INTO knitting_operator (OPERATOR_ID, OPERATOR_NAME, OPERATOR_EMAIL, OPERATOR_PASSWORD, CREATED) 
-                VALUES ('$operatorId', '$operatorName', '$email', '$hashedPassword', NOW())";
+        $sql = "INSERT INTO knitting_operator (OPERATOR_ID, OPERATOR_NAME, OPERATOR_DESIGNATION, OPERATOR_PASSWORD, CREATED)
+                VALUES ('$operatorId', '$operatorName', '$operatorDesignation', '$hashedPassword', NOW())";
 
         if (mysqli_query($db, $sql)) {
             echo json_encode(["status" => "success", "message" => "Operator Created Successfully (ID: $operatorId, Password: 123)"]);

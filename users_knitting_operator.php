@@ -2,7 +2,7 @@
 include 'config.php';
 
 $users = [];
-$res = mysqli_query($db, "SELECT KOTID, OPERATOR_NAME, OPERATOR_ID, OPERATOR_EMAIL, OPERATOR_PASSWORD, CREATED FROM knitting_operator ORDER BY KOTID ASC");
+$res = mysqli_query($db, "SELECT KOTID, OPERATOR_NAME, OPERATOR_ID, OPERATOR_DESIGNATION, OPERATOR_PASSWORD, CREATED FROM knitting_operator ORDER BY KOTID ASC");
 if ($res) {
     while ($row = mysqli_fetch_assoc($res)) {
         $users[] = $row;
@@ -279,7 +279,7 @@ if ($res2) {
 
     <div class="search-panel">
         <div class="search-row">
-            <input type="text" id="searchInput" placeholder="Search by Name, ID or Email..." autocomplete="off">
+            <input type="text" id="searchInput" placeholder="Search by Name, ID or Designation..." autocomplete="off">
             <button class="btn btn-search" id="searchBtn"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
             <button class="btn btn-clear" id="clearBtn"><i class="fa-solid fa-rotate-left"></i> Clear</button>
         </div>
@@ -298,7 +298,7 @@ if ($res2) {
                         <th>ID</th>
                         <th>OPERATOR NAME</th>
                         <th>OPERATOR ID</th>
-                        <th>EMAIL</th>
+                        <th>DESIGNATION</th>
                         <th>PASSWORD</th>
                         <th>CREATED</th>
                     </tr>
@@ -366,7 +366,7 @@ if ($res2) {
                         '<td>' + esc(u.KOTID) + '</td>' +
                         '<td>' + esc(u.OPERATOR_NAME) + '</td>' +
                         '<td><strong class="font-monospace text-primary">' + esc(u.OPERATOR_ID) + '</strong></td>' +
-                        '<td>' + esc(u.OPERATOR_EMAIL) + '</td>' +
+                        '<td>' + esc(u.OPERATOR_DESIGNATION) + '</td>' +
                         '<td>' + '********' + '</td>' +
                         '<td>' + esc(u.CREATED) + '</td>' +
                         '</tr>';
@@ -395,7 +395,7 @@ if ($res2) {
             viewUsers = allUsers.filter(function(u) {
                 return String(u.OPERATOR_NAME || '').toLowerCase().indexOf(q) !== -1 ||
                     String(u.OPERATOR_ID || '').toLowerCase().indexOf(q) !== -1 ||
-                    String(u.OPERATOR_EMAIL || '').toLowerCase().indexOf(q) !== -1 ||
+                    String(u.OPERATOR_DESIGNATION || '').toLowerCase().indexOf(q) !== -1 ||
                     String(u.KOTID || '').toLowerCase().indexOf(q) !== -1;
             });
 
