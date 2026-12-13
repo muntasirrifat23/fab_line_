@@ -336,11 +336,13 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                     <thead>
                         <tr>
                             <th>Batch</th><th>F/T</th><th>PO Number</th><th>Fabrics Type</th><th>Color</th>
-                            <th>Target F/T Qty (kg)</th><th>Delivered F/T Qty (kg)</th><th>Pending F/T Qty (kg)</th><th>Remaining F/T Qty (kg)</th>
+                            <th>Body Target (kg)</th><th>Body Delivered (kg)</th><th>Body Remaining (kg)</th>
+                            <th>Rib Target (kg)</th><th>Rib Delivered (kg)</th><th>Rib Remaining (kg)</th>
+                            <th>Neck Target (kg)</th><th>Neck Delivered (kg)</th><th>Neck Remaining (kg)</th>
                         </tr>
                     </thead>
                     <tbody id="batchGroupsRows">
-                        <tr><td colspan="9">Scan a Batch Card QR to see PO / Fabrics Type / F/T / Color quantities.</td></tr>
+                        <tr><td colspan="14">Scan a Batch Card QR to see PO / Fabrics Type / F/T / Color quantities.</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -405,7 +407,7 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                 message.className = 'message ' + (type || 'info');
             }
 
-            function showScanPopup(text, title, icon, duration) {
+            function showScanPopup(text, title, icon, duration, onClose) {
                 message.textContent = '';
                 message.className = 'message';
                 scanPopupActive = true;
@@ -424,6 +426,7 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                         scanPopupActive = false;
                         rollInput.disabled = delivered;
                         if (!delivered) rollInput.focus();
+                        if (typeof onClose === 'function') onClose();
                     });
                     return;
                 }
@@ -435,6 +438,7 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                     scanPopupActive = false;
                     rollInput.disabled = delivered;
                     if (!delivered) rollInput.focus();
+                    if (typeof onClose === 'function') onClose();
                 }, duration || 3000);
             }
 
@@ -565,6 +569,24 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                             groupId,
                             (totals.get(groupId) || 0) + (Number(allocation.qty) || 0)
                         );
+                    });
+                });
+                return totals;
+            }
+
+            function getPendingCategoryQtyByGroup(rows) {
+                var totals = new Map();
+                rows.forEach(function(row) {
+                    var allocations = Array.isArray(row.allocations)
+                        ? row.allocations
+                        : [{group_id: row.GROUP_ID, FT: row.FT, qty: row.QTY}];
+                    allocations.forEach(function(allocation) {
+                        var category = String(allocation.FT || '').trim().toUpperCase();
+                        if (['BODY', 'RIB', 'NECK'].indexOf(category) === -1) return;
+                        var groupId = String(allocation.group_id || '');
+                        var categoryTotals = totals.get(groupId) || { BODY: 0, RIB: 0, NECK: 0 };
+                        categoryTotals[category] += Number(allocation.qty) || 0;
+                        totals.set(groupId, categoryTotals);
                     });
                 });
                 return totals;
@@ -741,20 +763,26 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                 var targetRowsHtml = '';
                 groups.forEach(function(group) {
                     var groupIndex = group.completed ? completedIndex++ : -1;
-                    var pendingByGroup = getPendingQtyByGroup(group.rows);
+                    var pendingByCategory = getPendingCategoryQtyByGroup(group.rows);
                     group.target_groups.forEach(function(targetGroup) {
-                        var pendingQty = pendingByGroup.get(String(targetGroup.GROUP_ID)) || 0;
-                        var remainingQty = Math.max(0, Number(targetGroup.REMAINING_QTY) - pendingQty);
+                        var categoryPending = pendingByCategory.get(String(targetGroup.GROUP_ID)) ||
+                            { BODY: 0, RIB: 0, NECK: 0 };
+                        var categoryCells = ['BODY', 'RIB', 'NECK'].map(function(category) {
+                            var targetQty = Number(targetGroup['TARGET_' + category + '_QTY']) || 0;
+                            var fulfilledQty = Number(targetGroup['FULFILLED_' + category + '_QTY']) || 0;
+                            var pendingCategoryQty = categoryPending[category] || 0;
+                            var remainingCategoryQty = Math.max(0, targetQty - fulfilledQty - pendingCategoryQty);
+                            return '<td>' + escapeHtml(formatQty(targetQty)) + '</td>' +
+                                '<td>' + escapeHtml(formatQty(fulfilledQty)) + '</td>' +
+                                '<td>' + escapeHtml(formatQty(remainingCategoryQty)) + '</td>';
+                        }).join('');
                         targetRowsHtml += '<tr>' +
                             '<td>' + escapeHtml(group.card_no) + '</td>' +
                             '<td>' + escapeHtml(targetGroup.FT) + '</td>' +
                             '<td>' + escapeHtml(targetGroup.PO_NUMBER) + '</td>' +
                             '<td>' + escapeHtml(targetGroup.FTYPE) + '</td>' +
                             '<td>' + escapeHtml(targetGroup.COLOR) + '</td>' +
-                            '<td>' + escapeHtml(formatQty(targetGroup.TARGET_QTY)) + '</td>' +
-                            '<td>' + escapeHtml(formatQty(targetGroup.FULFILLED_QTY)) + '</td>' +
-                            '<td>' + escapeHtml(formatQty(pendingQty)) + '</td>' +
-                            '<td>' + escapeHtml(formatQty(remainingQty)) + '</td></tr>';
+                            categoryCells + '</tr>';
                     });
                     group.rows.forEach(function(row, rowIndex) {
                         rowsHtml += '<tr>';
@@ -791,7 +819,7 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                 });
 
                 document.getElementById('batchGroupsRows').innerHTML = targetRowsHtml ||
-                    '<tr><td colspan="9">Scan a Batch Card QR to see PO / Fabrics Type / Color quantities.</td></tr>';
+                    '<tr><td colspan="14">Scan a Batch Card QR to see PO / Fabrics Type / Color quantities.</td></tr>';
                 document.getElementById('scannedRows').innerHTML = rowsHtml ||
                     '<tr><td colspan="9">Scan a Batch Card QR first, then scan its rolls.</td></tr>';
                 renderScannedRollList(groups);
@@ -836,6 +864,28 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
             }
 
             function activateBatch(response) {
+                if (Number(response.remaining_qty) <= 0.0005) {
+                    batchAlreadyDelivered = true;
+                    loadedBatches.clear();
+                    completedBatches = [];
+                    batch = null;
+                    scannedRolls.clear();
+                    alreadyDeliveredMessage = 'Batch Card ' + response.card_no +
+                        ' is already delivered. No remaining quantity available.';
+                    showScanPopup(
+                        alreadyDeliveredMessage,
+                        'Batch Already Delivered',
+                        'error',
+                        2000,
+                        function() {
+                            window.location.reload();
+                        }
+                    );
+                    scannedPanel.classList.add('is-hidden');
+                    renderBatchSelection();
+                    renderScannedRows();
+                    return;
+                }
                 var sameBatch = batch && String(batch.card_no) === String(response.card_no);
                 if (sameBatch) {
                     showMessage('Batch Card ' + response.card_no + ' is selected. Scan one of its rolls.', 'info');
@@ -878,23 +928,13 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                 loadedBatches.set(String(response.card_no), response);
                 batch = response;
                 scannedRolls.clear();
-                if (Number(response.remaining_qty) <= 0.0005) {
-                    batchAlreadyDelivered = true;
-                    var delivery = response.delivery || {};
-                    alreadyDeliveredMessage = 'All PO / Fabrics Type / Color quantities on Batch Card ' +
-                        response.card_no + ' are already fulfilled' +
-                        (delivery.BUDAT ? ' on ' + delivery.BUDAT : '') +
-                        (delivery.DOP ? ' by ' + delivery.DOP : '') +
-                        (delivery.DID ? ' (ID: ' + delivery.DID + ')' : '') + '.';
-                } else {
-                    batchAlreadyDelivered = false;
-                    alreadyDeliveredMessage = '';
-                    showMessage(
-                        'Batch Card ' + response.card_no + ' found. ' +
-                        formatQty(response.remaining_qty) + ' KG remains across its PO / Fabrics Type / Color groups. Scan matching knitting rolls.',
-                        'info'
-                    );
-                }
+                batchAlreadyDelivered = false;
+                alreadyDeliveredMessage = '';
+                showMessage(
+                    'Batch Card ' + response.card_no + ' found. ' +
+                    formatQty(response.remaining_qty) + ' KG remains across its PO / Fabrics Type / Color groups. Scan matching knitting rolls.',
+                    'info'
+                );
                 scannedPanel.classList.remove('is-hidden');
                 renderBatchSelection();
                 renderScannedRows();
@@ -1117,10 +1157,7 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                     function(decodedText) { handleScannedCode(decodedText, false); },
                     function() {}
                 ).then(function() {
-                    showMessage(
-                        'Camera scanner is ready. Complete one Batch Card quantity before scanning the next batch.',
-                        'info'
-                    );
+                  
                 }).catch(function(error) {
                     showScanPopup('Camera unavailable: ' + error + '. You can enter a batch card or roll number manually.', 'Camera Unavailable', 'error');
                 });

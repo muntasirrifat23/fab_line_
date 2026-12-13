@@ -270,12 +270,33 @@ function fetchDeliveryBatchRows($db, $cardNo)
                    MAX(TRIM(dbc.FTYPE)) AS FTYPE,
                    MAX(TRIM(dbc.FT)) AS FT,
                    MAX(CAST(" . $targetQuantitySql . " AS DECIMAL(12,3))) AS TARGET_QTY,
+                   MAX(CAST(COALESCE(dbc.BODY_QTY, 0) AS DECIMAL(12,3))) AS TARGET_BODY_QTY,
+                   MAX(CAST(COALESCE(dbc.RIB_QTY, 0) AS DECIMAL(12,3))) AS TARGET_RIB_QTY,
+                   MAX(CAST(COALESCE(dbc.NECK_QTY, 0) AS DECIMAL(12,3))) AS TARGET_NECK_QTY,
                    COALESCE(MAX(delivered.DELIVERED_QTY), 0) AS FULFILLED_QTY,
+                   COALESCE(MAX(delivered.DELIVERED_BODY_QTY), 0) AS FULFILLED_BODY_QTY,
+                   COALESCE(MAX(delivered.DELIVERED_RIB_QTY), 0) AS FULFILLED_RIB_QTY,
+                   COALESCE(MAX(delivered.DELIVERED_NECK_QTY), 0) AS FULFILLED_NECK_QTY,
                    GREATEST(
                        MAX(CAST(" . $targetQuantitySql . " AS DECIMAL(12,3))) -
                        COALESCE(MAX(delivered.DELIVERED_QTY), 0),
                        0
                    ) AS REMAINING_QTY,
+                   GREATEST(
+                       MAX(CAST(COALESCE(dbc.BODY_QTY, 0) AS DECIMAL(12,3))) -
+                       COALESCE(MAX(delivered.DELIVERED_BODY_QTY), 0),
+                       0
+                   ) AS REMAINING_BODY_QTY,
+                   GREATEST(
+                       MAX(CAST(COALESCE(dbc.RIB_QTY, 0) AS DECIMAL(12,3))) -
+                       COALESCE(MAX(delivered.DELIVERED_RIB_QTY), 0),
+                       0
+                   ) AS REMAINING_RIB_QTY,
+                   GREATEST(
+                       MAX(CAST(COALESCE(dbc.NECK_QTY, 0) AS DECIMAL(12,3))) -
+                       COALESCE(MAX(delivered.DELIVERED_NECK_QTY), 0),
+                       0
+                   ) AS REMAINING_NECK_QTY,
                    MAX(dbc.DYMCNO) AS DYMCNO, MAX(dbc.SONO) AS SONO,
                    MAX(dbc.BUYER) AS BUYER, MAX(dbc.STYLE) AS STYLE,
                    MAX(dbc.MCDIA) AS MCDIA, MAX(dbc.CUSTOMER) AS CUSTOMER,
@@ -293,7 +314,10 @@ function fetchDeliveryBatchRows($db, $cardNo)
             FROM dyeing_batch_card dbc
             LEFT JOIN (
                 SELECT BATCH_LINE_ID,
-                       SUM(CAST(" . $deliveredQuantitySql . " AS DECIMAL(12,3))) AS DELIVERED_QTY
+                       SUM(CAST(" . $deliveredQuantitySql . " AS DECIMAL(12,3))) AS DELIVERED_QTY,
+                       SUM(CAST(COALESCE(BODY_QTY, 0) AS DECIMAL(12,3))) AS DELIVERED_BODY_QTY,
+                       SUM(CAST(COALESCE(RIB_QTY, 0) AS DECIMAL(12,3))) AS DELIVERED_RIB_QTY,
+                       SUM(CAST(COALESCE(NECK_QTY, 0) AS DECIMAL(12,3))) AS DELIVERED_NECK_QTY
                 FROM knitting_batch_delivery AS delivery
                 WHERE TRIM(delivery.BCARD) = ?
                 GROUP BY BATCH_LINE_ID
@@ -329,6 +353,11 @@ function fetchDeliveryBatchRows($db, $cardNo)
         $row['TARGET_QTY'] = round((float)$row['TARGET_QTY'], 3);
         $row['FULFILLED_QTY'] = round((float)$row['FULFILLED_QTY'], 3);
         $row['REMAINING_QTY'] = round((float)$row['REMAINING_QTY'], 3);
+        foreach (['BODY', 'RIB', 'NECK'] as $category) {
+            $row['TARGET_' . $category . '_QTY'] = round((float)$row['TARGET_' . $category . '_QTY'], 3);
+            $row['FULFILLED_' . $category . '_QTY'] = round((float)$row['FULFILLED_' . $category . '_QTY'], 3);
+            $row['REMAINING_' . $category . '_QTY'] = round((float)$row['REMAINING_' . $category . '_QTY'], 3);
+        }
         $row['GROUP_ID'] = deliveryGroupId(
             $row['PO_NUMBER'],
             $row['FTYPE'],
