@@ -213,7 +213,7 @@ function dyeingReportEscape($value)
         .challan-quantity-lines { margin-top: 2mm; }
         .challan-quantity-line { min-height: 14px; margin-bottom: 1px; }
         .challan-signatures { display: flex; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 5mm; }
-        .challan-signatures > span { position: relative; flex: 1; padding-top: 4px; border-top: 1px solid #222; text-align: center; white-space: nowrap; }
+        .challan-signatures > span { position: relative; flex: 0 1 15%; padding-top: 4px; border-top: 1px solid #222; text-align: center; white-space: nowrap; }
         .challan-prepared-name { position: absolute; right: 0; bottom: calc(100% + 4px); left: 0; font-size: 9px; font-weight: 700; }
         @media (max-width: 700px) {
             body { padding: 10px; }
