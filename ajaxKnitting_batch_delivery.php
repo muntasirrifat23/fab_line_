@@ -102,6 +102,8 @@ try {
             FT VARCHAR(100) DEFAULT NULL,
             GATE_PASS_NO VARCHAR(100) DEFAULT NULL,
             VEHICLE_NO VARCHAR(100) DEFAULT NULL,
+            DELIVERY_REMARKS VARCHAR(255) DEFAULT NULL,
+            BATCH_CATEGORY VARCHAR(100) NULL DEFAULT NULL,
             DOP VARCHAR(100) DEFAULT NULL,
             DID VARCHAR(100) DEFAULT NULL,
             PRIMARY KEY (DBDTID),
@@ -112,6 +114,7 @@ try {
     }
     ensureDyeingBatchLineSchema($db);
     ensureDyeingProcessColumns($db, 'dyeing_batch_card');
+    ensureDyeingBatchCreatorColumns($db);
     ensureDyeingProcessColumns($db, 'knitting_batch_delivery');
 
     $deliveryColumnsResult = $db->query("SHOW COLUMNS FROM knitting_batch_delivery");
@@ -149,13 +152,14 @@ try {
     ensureDeliveryColumnAfter($db, $deliveryColumns, 'TO_NAME', 'VARCHAR(255) DEFAULT NULL', 'KCHALLAN');
     ensureDeliveryColumnAfter($db, $deliveryColumns, 'GATE_PASS_NO', 'VARCHAR(100) DEFAULT NULL', 'CATEGORY');
     ensureDeliveryColumnAfter($db, $deliveryColumns, 'VEHICLE_NO', 'VARCHAR(100) DEFAULT NULL', 'GATE_PASS_NO');
+    ensureDeliveryColumnAfter($db, $deliveryColumns, 'BATCH_CATEGORY', 'VARCHAR(100) NULL DEFAULT NULL', 'HEAT_SET');
 
     $requiredDeliveryColumns = [
         'DBDTID', 'BUDAT', 'KCHALLAN', 'TO_NAME', 'BCARD', 'ROLL', 'BATCH_LINE_ID', 'PO_NUMBER', 'QTY',
         'BODY_QTY', 'RIB_QTY', 'NECK_QTY', 'SONO',
         'BUYER', 'STYLE', 'COLOR', 'DYMCNO', 'MCDIA', 'CUSTOMER', 'O_T', 'SL',
         'FTYPE', 'FGSM', 'FDIA', 'FEEDER_PLAN', 'LOT_NO', 'YTYPE', 'YCOUNT',
-        'YBRAND', 'CATEGORY', 'FT', 'GATE_PASS_NO', 'VEHICLE_NO', 'DOP', 'DID'
+        'YBRAND', 'CATEGORY', 'FT', 'GATE_PASS_NO', 'VEHICLE_NO', 'BATCH_CATEGORY', 'DOP', 'DID'
     ];
     $missingDeliveryColumns = array_diff($requiredDeliveryColumns, $deliveryColumns);
     if ($missingDeliveryColumns) {
@@ -236,6 +240,7 @@ try {
             }
         }
     }
+    ensureDeliveryColumnAfter($db, $deliveryColumns, 'BATCH_CATEGORY', 'VARCHAR(100) NULL DEFAULT NULL', 'DELIVERY_REMARKS');
 
     if (in_array('CHALLAN_NO', $deliveryColumns, true) &&
         !$db->query("ALTER TABLE knitting_batch_delivery DROP COLUMN CHALLAN_NO")) {
@@ -305,6 +310,7 @@ function fetchDeliveryBatchRows($db, $cardNo)
                    MAX(dbc.FEEDER_PLAN) AS FEEDER_PLAN, MAX(dbc.LOT_NO) AS LOT_NO,
                    MAX(dbc.YTYPE) AS YTYPE, MAX(dbc.YCOUNT) AS YCOUNT,
                    MAX(dbc.YBRAND) AS YBRAND,
+                   MAX(dbc.BATCH_CATEGORY) AS BATCH_CATEGORY,
                    MAX(dbc.SILICON) AS SILICON, MAX(dbc.NONSILICON) AS NONSILICON,
                    MAX(dbc.NWASH) AS NWASH, MAX(dbc.EWASH) AS EWASH,
                    MAX(dbc.ENZYME) AS ENZYME, MAX(dbc.NONENZYME) AS NONENZYME,
@@ -923,8 +929,8 @@ try {
               FEEDER_PLAN, LOT_NO, YTYPE, YCOUNT, YBRAND, CATEGORY, FT, GATE_PASS_NO, VEHICLE_NO,
               SILICON, NONSILICON, NWASH, EWASH, ENZYME, NONENZYME, PEACH, BRUSH, AOP,
               SOFTENER, NONSOFTENER, OTHERS, SHEARING, SINGEING, HEAT_SET,
-              DELIVERY_REMARKS, DOP, DID)
-             VALUES (" . implode(', ', array_fill(0, 50, '?')) . ")"
+              BATCH_CATEGORY, DELIVERY_REMARKS, DOP, DID)
+             VALUES (" . implode(', ', array_fill(0, 51, '?')) . ")"
         );
         if (!$stmt) {
             throw new RuntimeException('Database error: ' . $db->error);
@@ -990,6 +996,7 @@ try {
                     $processValues['SHEARING'],
                     $processValues['SINGEING'],
                     $processValues['HEAT_SET'],
+                    $row['BATCH_CATEGORY'],
                     $validatedBatch['remarks'],
                     $dop,
                     $did
