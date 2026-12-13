@@ -767,8 +767,8 @@ unset($_SESSION['dyeing_batch']['saved']);
                             <th class="selection-cell" aria-label="Select"></th>
                             <th>F/T</th>
                             <th>Fabrics Type</th>
-                            <th>Knitting Roll Qty (KG)</th>
-                            <th>Available Roll Qty (KG)</th>
+                            <th>Knitting Qty (KG)</th>
+                            <th>Available Qty (KG)</th>
                             <th>F/T Qty (KG)</th>
                             <th>Color</th>
                             <th>SONO</th>
@@ -1147,6 +1147,7 @@ unset($_SESSION['dyeing_batch']['saved']);
                     });
                     var available = formatQty(availableBeforeAllocation(index, allocation.id));
                     var availableAmount = Number(available);
+                    var knittingQty = Number(row.KNITTING_QTY);
                     var batchQuantity = allocation.quantity === '' ? '' : esc(allocation.quantity);
                     var categoryOptions = categories.map(function(category) {
                         var selected = allocation.category === category[0] ? ' selected' : '';
@@ -1168,7 +1169,7 @@ unset($_SESSION['dyeing_batch']['saved']);
                         esc(row.FTYPE) + '"' + (allocation.selected ? '' : ' disabled') + '>' +
                         '<option value="">Select F/T</option>' + categoryOptions + '</select></td>' +
                         metaCell(row.FTYPE) +
-                        '<td>' + formatQty(row.TOTAL_QTY) + '</td>' +
+                        '<td>' + formatQty(knittingQty) + '</td>' +
                         '<td class="available-qty">' + available + '</td>' +
                         '<td><input type="number" class="qty-input batch-qty-input" min="0.001" max="' +
                         esc(available) + '" step="0.001" value="' + batchQuantity +

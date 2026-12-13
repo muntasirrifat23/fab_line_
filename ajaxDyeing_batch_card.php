@@ -144,7 +144,18 @@ switch ($action) {
 
         $stmt = $db->prepare(
             "SELECT TRIM(ks.FTYPE) AS FTYPE, TRIM(ks.COLOR) AS COLOR,
-                    SUM(CAST(NULLIF(TRIM(ks.QTY), '') AS DECIMAL(12,3))) AS TOTAL_QTY,
+                    SUM(CAST(NULLIF(TRIM(ks.QTY), '') AS DECIMAL(12,3))) AS KNITTING_QTY,
+                    GREATEST(
+                        SUM(CAST(NULLIF(TRIM(ks.QTY), '') AS DECIMAL(12,3))) -
+                        COALESCE((
+                            SELECT SUM(CAST(" . $dyeingBatchQuantitySql . " AS DECIMAL(12,3)))
+                            FROM dyeing_batch_card dbc
+                            WHERE TRIM(dbc.PO_NUMBER) = TRIM(ks.PO_NUMBER)
+                              AND TRIM(dbc.COLOR) = TRIM(ks.COLOR)
+                              AND TRIM(dbc.FTYPE) = TRIM(ks.FTYPE)
+                        ), 0),
+                        0
+                    ) AS TOTAL_QTY,
                     MAX(ks.O_T) AS O_T, MAX(ks.MCDIA) AS MCDIA, MAX(ks.SL) AS SL,
                     MAX(ks.FGSM) AS FGSM, MAX(ks.FDIA) AS FDIA, MAX(ks.SONO) AS SONO,
                     MAX(ks.BUYER) AS BUYER, MAX(ks.STYLE) AS STYLE,
@@ -240,14 +251,24 @@ switch ($action) {
         }
 
         $sourceStmt = $db->prepare(
-            "SELECT SUM(CAST(NULLIF(TRIM(QTY), '') AS DECIMAL(12,3))) AS TOTAL_QTY,
-                    MAX(O_T) AS O_T, MAX(MCDIA) AS MCDIA, MAX(SL) AS SL,
-                    MAX(FGSM) AS FGSM, MAX(FDIA) AS FDIA, MAX(SONO) AS SONO,
-                    MAX(BUYER) AS BUYER, MAX(STYLE) AS STYLE, MAX(CUSTOMER) AS CUSTOMER,
-                    MAX(YTYPE) AS YTYPE, MAX(YCOUNT) AS YCOUNT, MAX(YBRAND) AS YBRAND,
-                    MAX(LOT_NO) AS LOT_NO, MAX(TPOINT) AS TPOINT, MAX(FEEDER_PLAN) AS FEEDER_PLAN
-             FROM knitting_store
-             WHERE TRIM(PO_NUMBER) = ? AND TRIM(COLOR) = ? AND TRIM(FTYPE) = ?"
+            "SELECT GREATEST(
+                        SUM(CAST(NULLIF(TRIM(ks.QTY), '') AS DECIMAL(12,3))) -
+                        COALESCE((
+                            SELECT SUM(CAST(" . $dyeingBatchQuantitySql . " AS DECIMAL(12,3)))
+                            FROM dyeing_batch_card dbc
+                            WHERE TRIM(dbc.PO_NUMBER) = TRIM(ks.PO_NUMBER)
+                              AND TRIM(dbc.COLOR) = TRIM(ks.COLOR)
+                              AND TRIM(dbc.FTYPE) = TRIM(ks.FTYPE)
+                        ), 0),
+                        0
+                    ) AS TOTAL_QTY,
+                    MAX(ks.O_T) AS O_T, MAX(ks.MCDIA) AS MCDIA, MAX(ks.SL) AS SL,
+                    MAX(ks.FGSM) AS FGSM, MAX(ks.FDIA) AS FDIA, MAX(ks.SONO) AS SONO,
+                    MAX(ks.BUYER) AS BUYER, MAX(ks.STYLE) AS STYLE, MAX(ks.CUSTOMER) AS CUSTOMER,
+                    MAX(ks.YTYPE) AS YTYPE, MAX(ks.YCOUNT) AS YCOUNT, MAX(ks.YBRAND) AS YBRAND,
+                    MAX(ks.LOT_NO) AS LOT_NO, MAX(ks.TPOINT) AS TPOINT, MAX(ks.FEEDER_PLAN) AS FEEDER_PLAN
+             FROM knitting_store ks
+             WHERE TRIM(ks.PO_NUMBER) = ? AND TRIM(ks.COLOR) = ? AND TRIM(ks.FTYPE) = ?"
         );
         if (!$sourceStmt) {
             echo json_encode(['success' => false, 'message' => 'Could not prepare fabric quantity validation: ' . $db->error]);

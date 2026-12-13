@@ -365,7 +365,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_inspe
         $reject_qty_raw      = trim((string) ($_POST['REJECT_QTY'] ?? ''));
         $valid_quantity_pattern = '/^(?:\d+(?:\.\d{1,3})?|\.\d{1,3})$/';
         $valid_main_qty      = preg_match($valid_quantity_pattern, $main_qty_raw) === 1;
-        $valid_reject_qty    = preg_match($valid_quantity_pattern, $reject_qty_raw) === 1;
+        $valid_reject_qty    = $reject_qty_raw === '' ||
+            preg_match($valid_quantity_pattern, $reject_qty_raw) === 1;
         $main_qty            = $valid_main_qty ? (float) $main_qty_raw : 0.0;
         $reject_qty          = $valid_reject_qty ? (float) $reject_qty_raw : 0.0;
         $update_qty          = round(max(0, $main_qty - $reject_qty), 3);
@@ -2693,7 +2694,7 @@ if ($active_operator && ($active_operator['role'] ?? '') !== 'qc') {
                 <i class="fa-solid fa-ban me-1"></i> REJECT QTY (KG):
               </div>
               <input type="number" step="0.001" min="0" id="rejectQtyInput" class="field-input"
-                value="0.000" placeholder="0.000"
+                value="" placeholder="0.000"
                 style="font-weight:700; font-size:0.95rem; text-align:center; border-color:#fca5a5;"
                 oninput="window.calcUpdateQty()">
               <div id="rejectQtyError" role="alert" style="display:none; margin-top:5px; color:#b91c1c; font-size:0.75rem; font-weight:700;"></div>
@@ -2947,7 +2948,8 @@ if ($active_operator && ($active_operator['role'] ?? '') !== 'qc') {
         const quantityPattern = /^(?:\d+(?:\.\d{1,3})?|\.\d{1,3})$/;
         const mainQtyRaw = String(mainInput?.value || '').trim();
         const rejectQtyRaw = String(rejectInput?.value || '').trim();
-        if (!quantityPattern.test(mainQtyRaw) || !quantityPattern.test(rejectQtyRaw) ||
+        const validRejectQty = rejectQtyRaw === '' || quantityPattern.test(rejectQtyRaw);
+        if (!quantityPattern.test(mainQtyRaw) || !validRejectQty ||
             mainInput?.validity.stepMismatch || rejectInput?.validity.stepMismatch) {
           showInspectionError('Main and Reject quantities can have up to 3 decimal places.', 'mainQtyInput');
           return;
