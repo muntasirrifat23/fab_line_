@@ -88,12 +88,41 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
     exit();
   }
 
-  $s = mysqli_real_escape_string($db, $op);
-  $q = "SELECT OPERATOR_ID, OPERATOR_NAME FROM knitting_operator WHERE OPERATOR_ID = '$s' LIMIT 1";
-  $res = mysqli_query($db, $q);
+  $stmt = mysqli_prepare(
+    $db,
+    "SELECT OPERATOR_ID, OPERATOR_NAME
+     FROM knitting_operator
+     WHERE LOWER(TRIM(OPERATOR_ID)) = LOWER(TRIM(?))
+     LIMIT 1"
+  );
+  if (!$stmt) {
+    error_log('Knitting production operator lookup prepare failed: ' . mysqli_error($db));
+    http_response_code(500);
+    echo json_encode(['success' => false, 'error' => 'Unable to verify operator.']);
+    exit();
+  }
 
-  if ($res && mysqli_num_rows($res) > 0) {
-    echo json_encode(['success' => true, 'data' => mysqli_fetch_assoc($res)]);
+  if (!mysqli_stmt_bind_param($stmt, 's', $op) || !mysqli_stmt_execute($stmt)) {
+    error_log('Knitting production operator lookup failed: ' . mysqli_stmt_error($stmt));
+    mysqli_stmt_close($stmt);
+    http_response_code(500);
+    echo json_encode(['success' => false, 'error' => 'Unable to verify operator.']);
+    exit();
+  }
+
+  $res = mysqli_stmt_get_result($stmt);
+  if ($res === false) {
+    error_log('Knitting production operator lookup result failed: ' . mysqli_stmt_error($stmt));
+    mysqli_stmt_close($stmt);
+    http_response_code(500);
+    echo json_encode(['success' => false, 'error' => 'Unable to verify operator.']);
+    exit();
+  }
+
+  $operator = mysqli_fetch_assoc($res);
+  mysqli_stmt_close($stmt);
+  if ($operator) {
+    echo json_encode(['success' => true, 'data' => $operator]);
   } else {
     echo json_encode(['success' => false, 'error' => 'Not Found Operator']);
   }
@@ -1759,6 +1788,11 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
                 });
               }
             } else {
+              if (!isManualEntry && !operatorScanned && isRollCode(val)) {
+                lastRejectedOperatorId = '';
+                promptOperatorRequired();
+                return;
+              }
               lastRejectedOperatorId = val;
               showProductionError((res && res.error) || 'Not Found Operator', 'manualOperatorInput');
             }
@@ -2613,27 +2647,24 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
         scanCount++;
         if (navigator.vibrate) navigator.vibrate(20);
 
+        if (!operatorScanned) {
+          verifying = true;
+          verifyOperatorScan(val);
+          return;
+        }
+
         if (isRollCode(val)) {
-          if (!operatorScanned) {
-            promptOperatorRequired();
-            return;
-          }
           processingRoll = true;
           processScannedKnitCard(val);
           return;
         }
 
-        if (operatorScanned) {
-          if (val === (operatorInfo && operatorInfo.OPERATOR_ID)) {
-            return;
-          }
-          processingRoll = true;
-          processScannedKnitCard(val);
+        if (val === (operatorInfo && operatorInfo.OPERATOR_ID)) {
           return;
         }
 
-        verifying = true;
-        verifyOperatorScan(val);
+        processingRoll = true;
+        processScannedKnitCard(val);
       }
 
       document.addEventListener('fabline:barcode', function(event) {
