@@ -291,6 +291,7 @@ function dyeingReportEscape($value)
         .delivery-measure-table { border: 1px solid #000 !important; border-collapse: separate !important; border-spacing: 0; }
         .delivery-measure-table th { height: 7mm; padding: 1px 2px; border: 0 !important; border-right: 1px solid #000 !important; border-bottom: 1px solid #000 !important; font-size: 7pt; }
         .delivery-measure-table td { height: 6mm; padding: 1px 2px; border: 0 !important; border-right: 1px solid #000 !important; border-bottom: 1px solid #000 !important; font-size: 7pt; }
+        .delivery-measure-table tbody tr + tr td { border-top: 1px solid #000 !important; }
         .delivery-measure-table tr > :last-child { border-right: 0 !important; }
         .delivery-measure-table tbody tr:last-child td { border-bottom: 0 !important; }
         .delivery-measure-table thead th { font-weight: 400; }
@@ -486,10 +487,23 @@ function dyeingReportEscape($value)
             var batchDeliveries = deliveryRows.filter(function(row) {
                 return String(row.BCARD || '').trim() === String(batch).trim();
             });
+            var rollTotals = new Map();
+            batchDeliveries.forEach(function(delivery, index) {
+                var rollNo = String(delivery.ROLL || '').trim();
+                var rollKey = rollNo || '__empty_roll_' + index;
+                var quantity = Number(delivery.QTY);
+                quantity = Number.isFinite(quantity) ? quantity : 0;
+                if (rollTotals.has(rollKey)) {
+                    rollTotals.get(rollKey).QTY += quantity;
+                    return;
+                }
+                rollTotals.set(rollKey, Object.assign({}, delivery, {QTY: quantity}));
+            });
+            var rollRecords = Array.from(rollTotals.values());
             var rollQtyPairsPerRow = 4;
-            var rowsPerPage = 34;
-            var recordsPerPage = rowsPerPage * rollQtyPairsPerRow;
-            var pageCount = Math.max(1, Math.ceil(batchDeliveries.length / recordsPerPage));
+            var maxRowsPerPage = 34;
+            var recordsPerPage = maxRowsPerPage * rollQtyPairsPerRow;
+            var pageCount = Math.max(1, Math.ceil(rollRecords.length / recordsPerPage));
             var bodyMarkup = '';
             var finishBodyTotal = 0;
             var finishRibTotal = 0;
@@ -506,15 +520,28 @@ function dyeingReportEscape($value)
             });
 
             for (var pageIndex = 0; pageIndex < pageCount; pageIndex++) {
-                var pageRows = batchDeliveries.slice(
+                var pageRows = rollRecords.slice(
                     pageIndex * recordsPerPage,
                     (pageIndex + 1) * recordsPerPage
                 );
+                var pairsForPage = Math.max(
+                    1,
+                    Math.min(rollQtyPairsPerRow, Math.ceil(pageRows.length / maxRowsPerPage))
+                );
+                var rowsForPage = Math.min(maxRowsPerPage, pageRows.length);
                 var tableRows = '';
-                for (var rowIndex = 0; rowIndex < rowsPerPage; rowIndex++) {
+                var tableColumns = '';
+                var tableHeaders = '';
+                var pairWidth = 100 / pairsForPage;
+                for (var headerPair = 0; headerPair < pairsForPage; headerPair++) {
+                    tableColumns += '<col style="width:' + (pairWidth * 0.6) + '%">' +
+                        '<col style="width:' + (pairWidth * 0.4) + '%">';
+                    tableHeaders += '<th>Roll</th><th>QTY</th>';
+                }
+                for (var rowIndex = 0; rowIndex < rowsForPage; rowIndex++) {
                     tableRows += '<tr>';
-                    for (var pairIndex = 0; pairIndex < rollQtyPairsPerRow; pairIndex++) {
-                        var delivery = pageRows[pairIndex * rowsPerPage + rowIndex];
+                    for (var pairIndex = 0; pairIndex < pairsForPage; pairIndex++) {
+                        var delivery = pageRows[pairIndex * maxRowsPerPage + rowIndex];
                         tableRows += '<td>' + (delivery ? escapeHtml(delivery.ROLL) : '') + '</td>' +
                             '<td>' + (delivery ? escapeHtml(formatQty(delivery.QTY)) : '') + '</td>';
                     }
@@ -545,13 +572,9 @@ function dyeingReportEscape($value)
                     escapeHtml(formatQty(finishNeckTotal)) + '</td></tr></tbody></table>';
 
                 bodyMarkup += '<article class="print-page delivery-print-page">' +
-                    '<table class="delivery-measure-table"><colgroup>' +
-                    '<col style="width:15%"><col style="width:10%"><col style="width:15%"><col style="width:10%">' +
-                    '<col style="width:15%"><col style="width:10%"><col style="width:15%"><col style="width:10%">' +
-                    '</colgroup><thead>' +
-                    '<tr><th>Roll</th><th>QTY</th><th>Roll</th><th>QTY</th>' +
-                    '<th>Roll</th><th>QTY</th><th>Roll</th><th>QTY</th></tr>' +
-                    '</thead><tbody>' + tableRows + '</tbody></table>' +
+                    '<table class="delivery-measure-table" style="width:' + (pairsForPage * 25) + '%"><colgroup>' + tableColumns +
+                    '</colgroup><thead><tr>' + tableHeaders +
+                    '</tr></thead><tbody>' + tableRows + '</tbody></table>' +
                     (pageIndex === pageCount - 1 ? metricsFooter : '') +
                     '</article>';
             }
