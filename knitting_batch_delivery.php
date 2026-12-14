@@ -275,7 +275,6 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
         </header>
 
         <section class="panel" id="deliveryPanel">
-            <h2 class="panel-title">Scan one Batch Card QR and finish its remaining quantity before scanning the next batch. Each roll is matched by PO Number, Fabrics Type and Color.</h2>
             <div class="message" id="message" role="status" aria-live="polite"></div>
             <div class="batch-summary">
                 <div class="summary-item">Rolls scanned: <span id="scannedCount">0</span> · Quantity groups: <span id="expectedCount">0</span></div>
@@ -938,11 +937,8 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                 scannedRolls.clear();
                 batchAlreadyDelivered = false;
                 alreadyDeliveredMessage = '';
-                showMessage(
-                    'Batch Card ' + response.card_no + ' found. ' +
-                    formatQty(response.remaining_qty) + ' KG remains across its PO / Fabrics Type / Color groups. Scan matching knitting rolls.',
-                    'info'
-                );
+                message.textContent = '';
+                message.className = 'message';
                 scannedPanel.classList.remove('is-hidden');
                 renderBatchSelection();
                 renderScannedRows();
