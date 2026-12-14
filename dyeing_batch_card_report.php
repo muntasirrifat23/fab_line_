@@ -6,7 +6,7 @@ $reportConfig = [
     'operator' => "COALESCE(t.DNAME, '')",
     'operator_id' => "COALESCE(t.DID, '')",
     'process_alias' => 't',
-    'order' => 'CAST(t.BCARD AS UNSIGNED) DESC, t.DBCTID ASC',
+    'order' => 't.BCARD DESC, t.DBCTID ASC',
     'theme_start' => '#1e3a8a',
     'theme_end' => '#2563eb'
 ];
@@ -164,7 +164,7 @@ if ($isDeliveryReport) {
                            {$ftSelect} AS `FT`,
                            {$remarksSelect} AS `DELIVERY_REMARKS`
                     FROM `knitting_batch_delivery`
-                    ORDER BY CAST(`BCARD` AS UNSIGNED) DESC, `DBDTID` ASC";
+                    ORDER BY `BCARD` DESC, `DBDTID` ASC";
     $deliveryResult = $db->query($deliverySql);
     if (!$deliveryResult) {
         error_log('Dyeing batch delivery report query failed: ' . $db->error);
@@ -180,16 +180,15 @@ if ($isDeliveryReport) {
     }
 
     while ($deliveryRow = $deliveryResult->fetch_assoc()) {
-        $deliveryRows[] = $deliveryRow;
         $lineId = trim((string)($deliveryRow['BATCH_LINE_ID'] ?? ''));
         if ($lineId === '' || !isset($reportRowsByLineId[$lineId])) {
             error_log(
                 'Dyeing delivery report could not map a delivery row to its fabric line: ' .
                 (string)$deliveryRow['DBDTID']
             );
-            http_response_code(500);
-            exit('Could not match a delivery roll to its fabric line. Please contact the administrator.');
+            continue;
         }
+        $deliveryRows[] = $deliveryRow;
         $deliveryReportRows[] = array_merge($reportRowsByLineId[$lineId], [
             'ROLL' => $deliveryRow['ROLL'],
             'FT' => $deliveryRow['FT'],

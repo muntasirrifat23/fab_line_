@@ -10,6 +10,27 @@ if (!isset($_SESSION['username'])) {
     exit;
 }
 
+function releaseDyeingBatchCardNumberLock($db, $lockName)
+{
+    $lockStmt = $db->prepare('SELECT RELEASE_LOCK(?) AS RELEASED');
+    if (!$lockStmt) {
+        error_log('Could not prepare release of batch card number lock: ' . $db->error);
+        return;
+    }
+
+    $lockStmt->bind_param('s', $lockName);
+    if (!$lockStmt->execute()) {
+        error_log('Could not release batch card number lock: ' . $lockStmt->error);
+    } else {
+        $result = $lockStmt->get_result();
+        $row = $result ? $result->fetch_assoc() : null;
+        if (!$row || (int)$row['RELEASED'] !== 1) {
+            error_log('Batch card number lock was not released by this connection.');
+        }
+    }
+    $lockStmt->close();
+}
+
 $batch = isset($_SESSION['dyeing_batch']) && is_array($_SESSION['dyeing_batch'])
     ? $_SESSION['dyeing_batch']
     : [];
@@ -27,6 +48,12 @@ $allowedBatchCategories = [
     'In House (Sample)',
     'Subcontract (Bulk)',
     'Subcontract (Sample)'
+];
+$batchCategoryCodes = [
+    'In House (Bulk)' => 'IB',
+    'In House (Sample)' => 'IS',
+    'Subcontract (Bulk)' => 'SB',
+    'Subcontract (Sample)' => 'SS'
 ];
 
 if (!$items || $poNumber === '' || $color === '' || $dyeingMcno === '' ||
@@ -89,24 +116,69 @@ foreach (['FT' => 'VARCHAR(100) DEFAULT NULL', 'YBRAND' => 'VARCHAR(100) DEFAULT
     }
 }
 
-$nextResult = $db->query(
-    'SELECT COALESCE(MAX(CAST(BCARD AS UNSIGNED)), 4000000000) + 1 AS NEXT_CARD FROM `dyeing_batch_card`'
-);
-if (!$nextResult) {
+$batchDate = date('Y-m-d');
+$yearCode = date('y', strtotime($batchDate));
+$categoryCode = $batchCategoryCodes[$batchCategory];
+$cardPrefix = $yearCode . '_' . $categoryCode . '_';
+$lockName = 'dyeing_batch_card_number_' . $yearCode . '_' . $categoryCode;
+$lockStmt = $db->prepare('SELECT GET_LOCK(?, 10) AS LOCKED');
+if (!$lockStmt) {
     http_response_code(500);
-    echo json_encode(['success' => false, 'message' => 'Could not generate the next batch card number: ' . $db->error]);
+    echo json_encode(['success' => false, 'message' => 'Could not prepare batch card number lock: ' . $db->error]);
     exit;
 }
-$nextRow = $nextResult->fetch_assoc();
-$nextResult->free();
-if (!$nextRow || !isset($nextRow['NEXT_CARD'])) {
+$lockStmt->bind_param('s', $lockName);
+if (!$lockStmt->execute()) {
+    $error = $lockStmt->error;
+    $lockStmt->close();
     http_response_code(500);
-    echo json_encode(['success' => false, 'message' => 'Could not generate the next batch card number.']);
+    echo json_encode(['success' => false, 'message' => 'Could not acquire batch card number lock: ' . $error]);
+    exit;
+}
+$lockResult = $lockStmt->get_result();
+$lockRow = $lockResult ? $lockResult->fetch_assoc() : null;
+$lockStmt->close();
+if (!$lockRow || (int)$lockRow['LOCKED'] !== 1) {
+    http_response_code(503);
+    echo json_encode(['success' => false, 'message' => 'Another batch card is being created for this category. Please try again.']);
     exit;
 }
 
-$cardNo = (string)(int)$nextRow['NEXT_CARD'];
-$batchDate = date('Y-m-d');
+$sequenceStmt = $db->prepare(
+    "SELECT COALESCE(MAX(CAST(SUBSTRING(`BCARD`, 7) AS UNSIGNED)), 0) AS MAX_SEQUENCE
+     FROM `dyeing_batch_card`
+     WHERE LEFT(`BCARD`, 6) = ?
+       AND `BCARD` REGEXP '^[0-9]{2}_[A-Z]{2}_[0-9]{10}$'"
+);
+if (!$sequenceStmt) {
+    $error = $db->error;
+    releaseDyeingBatchCardNumberLock($db, $lockName);
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => 'Could not prepare the batch card sequence: ' . $error]);
+    exit;
+}
+$sequenceStmt->bind_param('s', $cardPrefix);
+if (!$sequenceStmt->execute()) {
+    $error = $sequenceStmt->error;
+    $sequenceStmt->close();
+    releaseDyeingBatchCardNumberLock($db, $lockName);
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => 'Could not read the batch card sequence: ' . $error]);
+    exit;
+}
+$sequenceResult = $sequenceStmt->get_result();
+$sequenceRow = $sequenceResult ? $sequenceResult->fetch_assoc() : null;
+$sequenceStmt->close();
+$sequence = $sequenceRow && isset($sequenceRow['MAX_SEQUENCE'])
+    ? (int)$sequenceRow['MAX_SEQUENCE'] + 1
+    : 0;
+if ($sequence < 1 || $sequence > 9999999999) {
+    releaseDyeingBatchCardNumberLock($db, $lockName);
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => 'Could not generate a valid 10-digit batch card sequence.']);
+    exit;
+}
+$cardNo = $cardPrefix . str_pad((string)$sequence, 10, '0', STR_PAD_LEFT);
 $processValues = [];
 foreach ($processFields as $processField) {
     $processValues[$processField] = isset($selectedProcesses[$processField])
@@ -123,12 +195,21 @@ $insertSql = "INSERT INTO `dyeing_batch_card`
     VALUES (" . implode(',', array_fill(0, 47, '?')) . ')';
 $stmt = $db->prepare($insertSql);
 if (!$stmt) {
+    $error = $db->error;
+    releaseDyeingBatchCardNumberLock($db, $lockName);
     http_response_code(500);
-    echo json_encode(['success' => false, 'message' => 'Could not prepare batch card insert: ' . $db->error]);
+    echo json_encode(['success' => false, 'message' => 'Could not prepare batch card insert: ' . $error]);
     exit;
 }
 
-$db->begin_transaction();
+if (!$db->begin_transaction()) {
+    $error = $db->error;
+    $stmt->close();
+    releaseDyeingBatchCardNumberLock($db, $lockName);
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => 'Could not start batch card transaction: ' . $error]);
+    exit;
+}
 $inserted = 0;
 $allocatedByFabric = [];
 $usedCategories = [];
@@ -241,12 +322,14 @@ try {
 } catch (Throwable $error) {
     $db->rollback();
     $stmt->close();
+    releaseDyeingBatchCardNumberLock($db, $lockName);
     http_response_code(500);
     echo json_encode(['success' => false, 'message' => $error->getMessage()]);
     exit;
 }
 
 $stmt->close();
+releaseDyeingBatchCardNumberLock($db, $lockName);
 unset(
     $_SESSION['dyeing_batch']['items'],
     $_SESSION['dyeing_batch']['rolls'],

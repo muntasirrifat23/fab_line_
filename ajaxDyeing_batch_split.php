@@ -200,7 +200,7 @@ switch ($action) {
                      AND {$finalVerificationCondition}
                )
              GROUP BY d.BCARD
-             ORDER BY CAST(d.BCARD AS UNSIGNED) DESC");
+             ORDER BY d.BCARD DESC");
         if (!$result) {
             echo json_encode(['success' => false, 'message' => 'Database error: ' . mysqli_error($db)]);
             exit;
