@@ -6,7 +6,7 @@ $reportConfig = [
     'operator' => "COALESCE(t.DNAME, '')",
     'operator_id' => "COALESCE(t.DID, '')",
     'process_alias' => 't',
-    'order' => 't.BCARD DESC, t.DBCTID ASC',
+    'order' => 't.CREATED_DATE DESC, t.DBCTID DESC',
     'theme_start' => '#1e3a8a',
     'theme_end' => '#2563eb'
 ];

@@ -1140,6 +1140,7 @@ unset($_SESSION['dyeing_batch']['saved']);
                     var checkbox = tableRow.querySelector('.fabric-selection-checkbox');
                     tableRow.querySelector('.available-qty').textContent = formatQty(available);
                     qtyInput.max = formatQty(available);
+                    qtyInput.placeholder = 'Max ' + formatQty(available);
                     checkbox.disabled = available <= 0 && !allocation.selected;
                     qtyInput.disabled = !allocation.selected || !allocation.category || available <= 0;
                     categorySelect.disabled = !allocation.selected;
