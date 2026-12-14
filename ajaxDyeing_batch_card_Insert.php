@@ -119,7 +119,7 @@ foreach (['FT' => 'VARCHAR(100) DEFAULT NULL', 'YBRAND' => 'VARCHAR(100) DEFAULT
 $batchDate = date('Y-m-d');
 $yearCode = date('y', strtotime($batchDate));
 $categoryCode = $batchCategoryCodes[$batchCategory];
-$cardPrefix = $yearCode . '_' . $categoryCode . '_';
+$cardPrefix = $yearCode . '-' . $categoryCode . '-';
 $lockName = 'dyeing_batch_card_number_' . $yearCode . '_' . $categoryCode;
 $lockStmt = $db->prepare('SELECT GET_LOCK(?, 10) AS LOCKED');
 if (!$lockStmt) {
@@ -148,7 +148,7 @@ $sequenceStmt = $db->prepare(
     "SELECT COALESCE(MAX(CAST(SUBSTRING(`BCARD`, 7) AS UNSIGNED)), 0) AS MAX_SEQUENCE
      FROM `dyeing_batch_card`
      WHERE LEFT(`BCARD`, 6) = ?
-       AND `BCARD` REGEXP '^[0-9]{2}_[A-Z]{2}_[0-9]{10}$'"
+       AND `BCARD` REGEXP '^[0-9]{2}-[A-Z]{2}-[0-9]{10}$'"
 );
 if (!$sequenceStmt) {
     $error = $db->error;
