@@ -133,13 +133,12 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
         .scanner-stage { grid-column: 2; justify-self: center; width: 100%; max-width: 460px; }
         .scanned-roll-panel { display: flex; grid-column: 3; justify-self: end; flex-direction: column; width: min(100%, 530px); min-width: 0; overflow: hidden; border: 1px solid #0f766e; border-radius: 9px; background: #fff; }
         .scanned-roll-title { padding: 10px 9px; border-bottom: 1px solid #0f766e; color: #fff; background: #134e4a; font-weight: 800; text-align: center; }
-        .scanned-roll-list { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 8px; max-height: 390px; overflow-y: auto; padding: 8px; }
+        .scanned-roll-list { display: grid; flex: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 8px; max-height: 390px; overflow-y: auto; padding: 8px; }
         .scanned-roll-list.has-many-rolls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .scanned-roll-item { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; gap: 6px; min-width: 0; padding: 6px; border: 1px solid #c9dedb; border-radius: 9px; background: #f8fffd; }
-        .scanned-roll-item .remove-roll-button { grid-row: 1 / span 2; }
+        .scanned-roll-item .remove-roll-button { grid-row: 1; }
         .scanned-roll-item-info { min-width: 0; }
         .scanned-roll-item-number { display: block; overflow: hidden; color: #075e54; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
-        .scanned-roll-item-detail { display: block; overflow: hidden; color: #475569; font-size: .75rem; text-overflow: ellipsis; white-space: nowrap; }
         .scanned-roll-empty { grid-column: 1 / -1; padding: 10px; color: #64748b; text-align: center; }
         #qr-reader { width: 100%; min-height: 300px; overflow: hidden; border-radius: 12px; background: #f1f5f9; }
         .scanner-controls { display: flex; width: 100%; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; }
@@ -249,7 +248,7 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
             .batch-selection-list { flex-direction: column; flex-wrap: nowrap; }
             .batch-selection-item { width: 100%; min-width: 0; }
             .batch-selection-item .batch-selection-number { white-space: normal; overflow-wrap: anywhere; }
-            .scanned-roll-item-number, .scanned-roll-item-detail { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
+            .scanned-roll-item-number { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
         }
         @media print {
             @page { size: A4 portrait; margin: 8mm; }
@@ -419,7 +418,7 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                         icon: icon || 'warning',
                         title: title || 'Batch / Roll Mismatch',
                         text: text,
-                        timer: duration || 3000,
+                        timer: duration || 2000,
                         timerProgressBar: true,
                         showConfirmButton: false,
                         allowOutsideClick: false,
@@ -441,7 +440,7 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                     rollInput.disabled = delivered;
                     if (!delivered) rollInput.focus();
                     if (typeof onClose === 'function') onClose();
-                }, duration || 3000);
+                }, duration || 2000);
             }
 
             function escapeHtml(value) {
@@ -708,7 +707,7 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                         '<button class="remove-roll-button remove-batch-button" type="button" data-remove-batch="' +
                         escapeHtml(cardNo) + '" aria-label="Remove Batch ' + escapeHtml(cardNo) +
                         '" title="Remove Batch ' + escapeHtml(cardNo) + '"' +
-                        (delivered || !isActive || scannedRolls.size > 0 ? ' disabled' : '') +
+                        (delivered || processingRoll ? ' disabled' : '') +
                         '>' + trashIconMarkup() + '</button>' +
                         '<button class="batch-selection-number" type="button" data-select-batch="' +
                         escapeHtml(cardNo) + '"' +
@@ -749,11 +748,7 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                                 (delivered ? ' disabled' : '') + '>' + trashIconMarkup() + '</button>';
                         rowsHtml += '<div class="scanned-roll-item">' + removeButton +
                             '<div class="scanned-roll-item-info">' +
-                            '<span class="scanned-roll-item-number">' + escapeHtml(row.ROLL) +
-                            ' · ' + escapeHtml(allocationSummary(row)) + '</span>' +
-                            '<span class="scanned-roll-item-detail">' + escapeHtml(row.card_no || group.card_no) +
-                            ' · ' + escapeHtml(row.FTYPE) +
-                            ' · ' + escapeHtml(row.COLOR) + '</span>' +
+                            '<span class="scanned-roll-item-number">' + escapeHtml(row.ROLL) + '</span>' +
                             '</div></div>';
                     });
                 });
@@ -895,7 +890,12 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                 }
                 var sameBatch = batch && String(batch.card_no) === String(response.card_no);
                 if (sameBatch) {
-                    showMessage('Batch Card ' + response.card_no + ' is selected. Scan one of its rolls.', 'info');
+                    showScanPopup(
+                        'Batch Card ' + formatCardNoForMessage(response.card_no) +
+                            ' has already been scanned for this challan.',
+                        'Batch Already Scanned',
+                        'error'
+                    );
                     renderBatchSelection();
                     return;
                 }
@@ -904,9 +904,10 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                 });
                 if (savedBatchIndex !== -1) {
                     showScanPopup(
-                        'Batch Card ' + formatCardNoForMessage(response.card_no) + ' is already complete. Continue with the next batch instead.',
-                        'Batch Already Completed',
-                        'warning'
+                        'Batch Card ' + formatCardNoForMessage(response.card_no) +
+                            ' has already been scanned for this challan. Scan a different batch.',
+                        'Batch Already Scanned',
+                        'error'
                     );
                     return;
                 }
@@ -952,17 +953,23 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
             }
 
             function removeBatch(cardNo) {
-                if (delivered) return;
+                if (delivered || processingRoll) return;
                 var batchKey = String(cardNo);
-                if (!loadedBatches.has(batchKey) || !batch ||
-                    String(batch.card_no) !== batchKey || scannedRolls.size > 0) return;
+                if (!loadedBatches.has(batchKey)) return;
 
                 loadedBatches.delete(batchKey);
                 remarksByBatch.delete(batchKey);
-                batch = null;
-                scannedRolls.clear();
-                batchAlreadyDelivered = false;
-                alreadyDeliveredMessage = '';
+                scannedRolls.forEach(function(row, rollNo) {
+                    if (String(row.card_no) === batchKey) scannedRolls.delete(rollNo);
+                });
+                completedBatches = completedBatches.filter(function(savedBatch) {
+                    return String(savedBatch.card_no) !== batchKey;
+                });
+                if (batch && String(batch.card_no) === batchKey) {
+                    batch = null;
+                    batchAlreadyDelivered = false;
+                    alreadyDeliveredMessage = '';
+                }
                 renderBatchSelection();
                 renderScannedRows();
                 showMessage('Batch Card ' + batchKey + ' and its scanned rolls were removed. Scan its Batch Card QR again to add it back.', 'info');
@@ -1143,6 +1150,7 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                 rollInput.value = '';
                 rollInput.disabled = delivered || scanPopupActive;
                 addRollBtn.disabled = !manualEntryAuthorized || delivered || scanPopupActive;
+                renderBatchSelection();
                 if (!delivered && !scanPopupActive) rollInput.focus();
             }
 
