@@ -119,17 +119,17 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
         .is-hidden { display: none !important; }
         .batch-summary { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 14px; }
         .summary-item { padding: 9px 12px; border-radius: 8px; background: #ecfdf5; font-weight: 800; }
-        .batch-selection { display: flex; grid-column: 1; justify-self: start; width: min(100%, 220px); flex-direction: column; gap: 0; align-self: stretch; overflow: hidden; border: 1px solid #0f766e; border-radius: 9px; background: #fff; }
+        .batch-selection { display: flex; grid-column: 1; justify-self: start; width: min(100%, 320px); flex-direction: column; gap: 0; align-self: stretch; overflow: hidden; border: 1px solid #0f766e; border-radius: 9px; background: #fff; }
         .batch-selection-title { padding: 10px 9px; border-bottom: 1px solid #0f766e; color: #fff; background: #134e4a; font-weight: 800; text-align: center; }
         .batch-selection-list { display: flex; flex: 1; flex-direction: column; gap: 8px; padding: 8px; }
         .batch-selection-item { display: inline-flex; align-items: center; gap: 5px; padding: 4px; border: 1px solid #c9dedb; border-radius: 9px; background: #f8fffd; }
         .batch-selection-item.is-active { border-color: #087f70; background: #ecfdf5; }
         .batch-selection-item button { min-height: 34px; }
-        .batch-selection-item .batch-selection-number { flex: 1; padding: 6px 10px; color: #075e54; background: transparent; }
+        .batch-selection-item .batch-selection-number { flex: 1; min-width: 0; padding: 6px 10px; color: #075e54; background: transparent; }
         .batch-selection-item .batch-selection-number:hover { background: #d1fae5; }
         .batch-selection-item .remove-batch-button { width: 34px; min-height: 34px; padding: 6px; }
+        .batch-selection-empty { margin: auto; padding: 12px 8px; color: #64748b; font-size: .9rem; text-align: center; }
         .camera-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 460px) minmax(0, 1fr); gap: 18px; align-items: stretch; }
-        .camera-layout.has-batches .scanner-stage, .scanner-stage { grid-column: 2; }
         .scanner-stage { grid-column: 2; justify-self: center; width: 100%; max-width: 460px; }
         .scanned-roll-panel { display: flex; grid-column: 3; justify-self: end; flex-direction: column; width: min(100%, 530px); min-width: 0; overflow: hidden; border: 1px solid #0f766e; border-radius: 9px; background: #fff; }
         .scanned-roll-title { padding: 10px 9px; border-bottom: 1px solid #0f766e; color: #fff; background: #134e4a; font-weight: 800; text-align: center; }
@@ -241,11 +241,15 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
             #qr-reader { min-height: 260px; }
             .table-wrap { max-height: 55vh; }
             .challan-fields { grid-template-columns: 1fr; }
-            .camera-layout { grid-template-columns: minmax(0, 1fr); }
-            .batch-selection { grid-column: 1; }
+            .camera-layout { grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: stretch; }
+            .batch-selection { grid-column: 1; grid-row: 1; justify-self: stretch; width: 100%; min-height: 180px; }
+            .scanner-stage { grid-column: 1; grid-row: 2; justify-self: stretch; width: 100%; max-width: none; min-width: 0; }
+            .scanned-roll-panel { display: flex; grid-column: 1; grid-row: 3; justify-self: stretch; width: 100%; min-height: 180px; }
+            .scanned-roll-list { max-height: 260px; }
             .batch-selection-list { flex-direction: column; flex-wrap: nowrap; }
-            .scanner-stage { grid-column: 1; }
-            .scanned-roll-panel { display: none; }
+            .batch-selection-item { width: 100%; min-width: 0; }
+            .batch-selection-item .batch-selection-number { white-space: normal; overflow-wrap: anywhere; }
+            .scanned-roll-item-number, .scanned-roll-item-detail { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
         }
         @media print {
             @page { size: A4 portrait; margin: 8mm; }
@@ -279,7 +283,7 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                 <div class="summary-item">Batch Target F/T Qty: <span id="expectedQty">0</span> KG</div>
             </div>
             <div class="camera-layout">
-                <div class="batch-selection is-hidden" id="batchSelectionPanel">
+                <div class="batch-selection" id="batchSelectionPanel">
                     <div class="batch-selection-title">Scanned Batches</div>
                     <div class="batch-selection-list" id="batchSelectionList"></div>
                 </div>
@@ -385,7 +389,6 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
             var confirmBtn = document.getElementById('confirmBtn');
             var switchCameraBtn = document.getElementById('switchCameraBtn');
             var message = document.getElementById('message');
-            var batchSelectionPanel = document.getElementById('batchSelectionPanel');
             var batchSelectionList = document.getElementById('batchSelectionList');
             var qrScanner = null;
             var batch = null;
@@ -451,6 +454,10 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
             function formatQty(value) {
                 var qty = Number(value);
                 return Number.isFinite(qty) ? qty.toFixed(3) : '0.000';
+            }
+
+            function formatCardNoForMessage(cardNo) {
+                return String(cardNo).replace(/-/g, '\u2011');
             }
 
             function uppercaseInputValue(input) {
@@ -711,9 +718,10 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                         '</div>'
                     );
                 });
-                batchSelectionList.innerHTML = batchItems.join('');
-                batchSelectionPanel.classList.toggle('is-hidden', batchItems.length === 0);
-                    document.querySelector('.camera-layout').classList.toggle('has-batches', batchItems.length > 0);
+                batchSelectionList.innerHTML = batchItems.length
+                    ? batchItems.join('')
+                    : '<div class="batch-selection-empty">Scan a Batch Card to see it here.</div>';
+                document.querySelector('.camera-layout').classList.toggle('has-batches', batchItems.length > 0);
             }
 
             function sizeBatchRemarkInputs() {
@@ -897,7 +905,7 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                 });
                 if (savedBatchIndex !== -1) {
                     showScanPopup(
-                        'Batch Card ' + response.card_no + ' is already complete. Continue with the next batch instead.',
+                        'Batch Card ' + formatCardNoForMessage(response.card_no) + ' is already complete. Continue with the next batch instead.',
                         'Batch Already Completed',
                         'warning'
                     );
@@ -905,7 +913,7 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                 }
                 if (batch && !batchAlreadyDelivered && !isCurrentBatchComplete()) {
                     showScanPopup(
-                        'Finish all remaining roll quantity for Batch Card ' + batch.card_no +
+                        'Finish all remaining roll quantity for Batch Card ' + formatCardNoForMessage(batch.card_no) +
                             ' before scanning another batch.',
                         'Complete Current Batch First',
                         'warning'
@@ -918,7 +926,7 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                     scannedRolls.clear();
                 } else if (batch && !saveCurrentBatch()) {
                     showScanPopup(
-                        'Finish all remaining roll quantity for Batch Card ' + batch.card_no +
+                        'Finish all remaining roll quantity for Batch Card ' + formatCardNoForMessage(batch.card_no) +
                             ' before scanning another batch.',
                         'Complete Current Batch First',
                         'warning'
@@ -995,10 +1003,10 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                     }
                     if (isCurrentBatchComplete()) {
                         showScanPopup(
-                            'All remaining quantity for Batch Card ' + batch.card_no +
+                            'All remaining quantity for Batch Card ' + formatCardNoForMessage(batch.card_no) +
                                 ' is fulfilled. Scan the next Batch Card QR.',
                             'Batch Quantity Fulfilled',
-                            'success'
+                            'error'
                         );
                         return;
                     }
@@ -1021,11 +1029,17 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                         if (!candidate) throw new Error('This roll does not match the active Batch Card.');
 
                         var row = candidate.roll;
+                        var matchingGroups = matchingDeliveryGroups(batch.groups, row);
+                        if (!matchingGroups.length) {
+                            throw new Error(
+                                'Roll ' + roll + ' does not match Batch Card ' + formatCardNoForMessage(batch.card_no) +
+                                '. Check its PO Number, Fabrics Type, and Color.'
+                            );
+                        }
                         var pendingByGroup = getPendingQtyByGroup(Array.from(scannedRolls.values()));
                         var allocations = allocatePendingRoll(batch.groups, pendingByGroup, row);
                         if (!allocations) {
-                            var availableQty = matchingDeliveryGroups(batch.groups, row)
-                                .reduce(function(total, group) {
+                            var availableQty = matchingGroups.reduce(function(total, group) {
                                     var groupId = String(group.GROUP_ID);
                                     return total + Math.max(
                                         0,
@@ -1036,7 +1050,7 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                             throw new Error(
                                 'OVER QUANTITY: Roll ' + roll + ' exceeds the remaining ' +
                                 formatQty(availableQty) + ' KG across its F/T lines in Batch Card ' +
-                                batch.card_no + ' by ' + formatQty(overQty) + ' KG. The roll was not added.'
+                                formatCardNoForMessage(batch.card_no) + ' by ' + formatQty(overQty) + ' KG. The roll was not added.'
                             );
                         }
                         row.allocations = allocations;
@@ -1047,9 +1061,9 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                         var batchComplete = isCurrentBatchComplete();
                         showScanPopup(
                             batchComplete
-                                ? 'All PO / Fabrics Type / Color quantities on Batch Card ' + batch.card_no +
+                                ? 'All PO / Fabrics Type / Color quantities on Batch Card ' + formatCardNoForMessage(batch.card_no) +
                                     ' are fulfilled. Continue scanning another batch or confirm delivery.'
-                                : 'Roll ' + roll + ' added to Batch Card ' + batch.card_no + '.',
+                                : 'Roll ' + roll + ' added to Batch Card ' + formatCardNoForMessage(batch.card_no) + '.',
                             batchComplete ? 'Batch Quantity Fulfilled' : 'Roll Added Successfully',
                             'success',
                             1000
@@ -1057,10 +1071,11 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                     });
                 }).catch(function(error) {
                     var isOverQuantity = error.message.indexOf('OVER QUANTITY:') === 0;
+                    var isMismatch = error.message.indexOf('does not match') !== -1;
                     showScanPopup(
                         error.message,
-                        isOverQuantity ? 'Over Quantity' : undefined,
-                        isOverQuantity ? 'warning' : undefined
+                        isOverQuantity ? 'Over Quantity' : (isMismatch ? 'Roll Mismatch' : undefined),
+                        isOverQuantity ? 'warning' : (isMismatch ? 'error' : undefined)
                     );
                 }).then(function() {
                     finishScan();
@@ -1525,6 +1540,7 @@ unset($_SESSION['knitting_delivery_manual_entry_authorized']);
                 });
             });
 
+            renderBatchSelection();
             setManualEntryAuthorized(manualEntryAuthorized);
             rollInput.focus();
             startCamera();
