@@ -229,8 +229,34 @@ if ($res2) {
             background: #15803d;
         }
 
+        .bulk-print-btn {
+            margin: 0 0 10px;
+        }
+
         .qr-print-area {
             display: none;
+        }
+
+        .qr-print-row {
+            display: grid;
+            grid-template-columns: repeat(5, 1.25in);
+            column-gap: 0.3in;
+            row-gap: 0.08in;
+            margin-bottom: 0.2in;
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
+
+        .print-qr-item {
+            min-width: 0;
+        }
+
+        .print-qr-id {
+            font-family: sans-serif;
+            font-size: 11px;
+            font-weight: 700;
+            color: #000000;
+            margin-top: 3px;
         }
 
         @page {
@@ -288,12 +314,16 @@ if ($res2) {
     <h2 class="section-title">
         <span class="sec-icon op-icon"><i class="fa-solid fa-user-tie"></i></span> All Knitting Operator
     </h2>
+    <button class="print-btn bulk-print-btn" id="printSelectedOperators">
+        <i class="fa-solid fa-print"></i> Print Selected (5 per row)
+    </button>
 
     <div class="table-card">
         <div class="table-scroll">
             <table>
                 <thead>
                     <tr>
+                        <th><label><input type="checkbox" id="selectAllOperators"> Select all</label></th>
                         <th>PRINT</th>
                         <th>ID</th>
                         <th>OPERATOR NAME</th>
@@ -313,12 +343,16 @@ if ($res2) {
     <h2 class="section-title">
         <span class="sec-icon qc-icon"><i class="fa-solid fa-user-shield"></i></span> Knitting All QC
   </h2>
+    <button class="print-btn bulk-print-btn" id="printSelectedQcs">
+        <i class="fa-solid fa-print"></i> Print Selected (5 per row)
+    </button>
 
     <div class="table-card">
         <div class="table-scroll">
             <table>
                 <thead>
                     <tr>
+                        <th><label><input type="checkbox" id="selectAllQcs"> Select all</label></th>
                         <th>PRINT</th>
                         <th>ID</th>
                         <th>QC NAME</th>
@@ -352,6 +386,7 @@ if ($res2) {
             rows.forEach(function(u, i) {
                 if (type === 'qc') {
                     html += '<tr>' +
+                        '<td><input type="checkbox" class="row-select" data-type="qc" data-index="' + i + '" aria-label="Select ' + esc(u.KNITTING_QC_NAME) + '"></td>' +
                         '<td><button class="print-btn" onclick="showOperatorBadge(' + i + ', \'qc\')"><i class="fa-solid fa-qrcode"></i> Print / View ID</button></td>' +
                         '<td>' + esc(u.KQCTID) + '</td>' +
                         '<td>' + esc(u.KNITTING_QC_NAME) + '</td>' +
@@ -362,6 +397,7 @@ if ($res2) {
                         '</tr>';
                 } else {
                     html += '<tr>' +
+                        '<td><input type="checkbox" class="row-select" data-type="op" data-index="' + i + '" aria-label="Select ' + esc(u.OPERATOR_NAME) + '"></td>' +
                         '<td><button class="print-btn" onclick="showOperatorBadge(' + i + ', \'op\')"><i class="fa-solid fa-qrcode"></i> Print / View ID</button></td>' +
                         '<td>' + esc(u.KOTID) + '</td>' +
                         '<td>' + esc(u.OPERATOR_NAME) + '</td>' +
@@ -378,9 +414,43 @@ if ($res2) {
         function renderTable() {
             renderRows(viewUsers, 'userBody', 'op');
             renderRows(viewQcs, 'qcBody', 'qc');
+            updateSelectAllState('op');
+            updateSelectAllState('qc');
             document.getElementById('rowCount').textContent = 'Total Operators: ' + viewUsers.length;
             document.getElementById('qcRowCount').textContent = 'Total QC: ' + viewQcs.length;
         }
+
+        function updateSelectAllState(type) {
+            var bodyId = type === 'qc' ? 'qcBody' : 'userBody';
+            var headerId = type === 'qc' ? 'selectAllQcs' : 'selectAllOperators';
+            var checkboxes = document.querySelectorAll('#' + bodyId + ' .row-select');
+            var selectedCount = document.querySelectorAll('#' + bodyId + ' .row-select:checked').length;
+            var header = document.getElementById(headerId);
+
+            header.checked = checkboxes.length > 0 && selectedCount === checkboxes.length;
+            header.indeterminate = selectedCount > 0 && selectedCount < checkboxes.length;
+        }
+
+        function selectAllRows(type, checked) {
+            var bodyId = type === 'qc' ? 'qcBody' : 'userBody';
+            document.querySelectorAll('#' + bodyId + ' .row-select').forEach(function(checkbox) {
+                checkbox.checked = checked;
+            });
+            updateSelectAllState(type);
+        }
+
+        document.getElementById('selectAllOperators').addEventListener('change', function() {
+            selectAllRows('op', this.checked);
+        });
+        document.getElementById('selectAllQcs').addEventListener('change', function() {
+            selectAllRows('qc', this.checked);
+        });
+        document.getElementById('userBody').addEventListener('change', function(event) {
+            if (event.target.classList.contains('row-select')) updateSelectAllState('op');
+        });
+        document.getElementById('qcBody').addEventListener('change', function(event) {
+            if (event.target.classList.contains('row-select')) updateSelectAllState('qc');
+        });
 
         function applyFilter() {
             var q = document.getElementById('searchInput').value.trim().toLowerCase();
@@ -422,46 +492,86 @@ if ($res2) {
             }
         });
 
-        function showOperatorBadge(idx, type) {
-            var u, idVal, name;
-            if (type === 'qc') {
-                u = viewQcs[idx];
-                idVal = u.KNITTING_QC_ID;
-                name = u.KNITTING_QC_NAME;
-            } else {
-                u = viewUsers[idx];
-                idVal = u.OPERATOR_ID;
-                name = u.OPERATOR_NAME;
+        function printQrRecords(records, recordsPerRow) {
+            if (!records.length) {
+                alert('Please select at least one row to print.');
+                return;
             }
-            if (!u) return;
-
+            if (typeof QRCode === 'undefined') {
+                alert('QR code library is unavailable. Please reload the page and try again.');
+                return;
+            }
             var printBox = document.getElementById('qrPrintBox');
             printBox.innerHTML = '';
 
-            var wrap = document.createElement('div');
-            var label = document.createElement('div');
-            label.className = 'print-qr-label';
-            label.textContent = name || '';
-            var qrHolder = document.createElement('div');
-            qrHolder.id = 'printQrInner';
-            wrap.appendChild(label);
-            wrap.appendChild(qrHolder);
-            printBox.appendChild(wrap);
+            records.forEach(function(record, index) {
+                if (index % recordsPerRow === 0) {
+                    var row = document.createElement('div');
+                    row.className = 'qr-print-row';
+                    printBox.appendChild(row);
+                }
+
+                var item = document.createElement('div');
+                item.className = 'print-qr-item';
+                var label = document.createElement('div');
+                label.className = 'print-qr-label';
+                label.textContent = record.name || '';
+                var qrHolder = document.createElement('div');
+                var idLabel = document.createElement('div');
+                idLabel.className = 'print-qr-id';
+                idLabel.textContent = 'ID: ' + (record.id || '');
+                item.appendChild(label);
+                item.appendChild(qrHolder);
+                item.appendChild(idLabel);
+                printBox.lastElementChild.appendChild(item);
+
+                new QRCode(qrHolder, {
+                    text: String(record.id || ''),
+                    width: 96,
+                    height: 96,
+                    colorDark: "#000000",
+                    colorLight: "#ffffff",
+                    correctLevel: QRCode.CorrectLevel.H
+                });
+            });
 
             setTimeout(function() {
-                if (qrHolder && typeof QRCode !== 'undefined') {
-                    new QRCode(qrHolder, {
-                        text: String(idVal || ''),
-                        width: 96,
-                        height: 96,
-                        colorDark: "#000000",
-                        colorLight: "#ffffff",
-                        correctLevel: QRCode.CorrectLevel.H
-                    });
-                }
                 window.print();
             }, 100);
         }
+
+        function showOperatorBadge(idx, type) {
+            var u = type === 'qc' ? viewQcs[idx] : viewUsers[idx];
+            if (!u) return;
+
+            printQrRecords([{
+                id: type === 'qc' ? u.KNITTING_QC_ID : u.OPERATOR_ID,
+                name: type === 'qc' ? u.KNITTING_QC_NAME : u.OPERATOR_NAME
+            }], 1);
+        }
+
+        function printSelectedRows(type) {
+            var bodyId = type === 'qc' ? 'qcBody' : 'userBody';
+            var rows = type === 'qc' ? viewQcs : viewUsers;
+            var selected = Array.prototype.slice.call(
+                document.querySelectorAll('#' + bodyId + ' .row-select:checked')
+            ).map(function(checkbox) {
+                var user = rows[Number(checkbox.getAttribute('data-index'))];
+                if (type === 'qc') {
+                    return { id: user.KNITTING_QC_ID, name: user.KNITTING_QC_NAME };
+                }
+                return { id: user.OPERATOR_ID, name: user.OPERATOR_NAME };
+            });
+
+            printQrRecords(selected, 5);
+        }
+
+        document.getElementById('printSelectedOperators').addEventListener('click', function() {
+            printSelectedRows('op');
+        });
+        document.getElementById('printSelectedQcs').addEventListener('click', function() {
+            printSelectedRows('qc');
+        });
 
         viewUsers = allUsers.slice();
         viewQcs = allQcs.slice();
