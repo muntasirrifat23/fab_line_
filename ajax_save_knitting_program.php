@@ -90,7 +90,7 @@ function ensureProgramNoColumnSupportsCategoryCode($db)
 
     $columnType = strtolower((string)$column['Type']);
     $isLongEnoughVarchar = preg_match('/^varchar\((\d+)\)$/', $columnType, $lengthMatch)
-        && (int)$lengthMatch[1] >= 10;
+        && (int)$lengthMatch[1] >= 16;
     if (!$isLongEnoughVarchar) {
         if (!mysqli_query($db, "ALTER TABLE knitting_program MODIFY COLUMN PROGRAM_NO VARCHAR(20) NOT NULL")) {
             throw new RuntimeException('Unable to update PROGRAM_NO column: ' . mysqli_error($db));
@@ -215,7 +215,8 @@ if (!mysqli_begin_transaction($db)) {
 }
 
 $programYear = date('y');
-$programPrefix = $programYear . $categoryCode;
+$programPrefix = $programYear . '-' . $categoryCode . '-';
+$legacyProgramPrefix = $programYear . $categoryCode;
 $lockName = 'fabline_knitting_program_' . $programPrefix;
 $lockStmt = mysqli_prepare($db, "SELECT GET_LOCK(?, 10) AS lock_acquired");
 if (!$lockStmt ||
@@ -243,12 +244,22 @@ if (!$lockRow || (int)$lockRow['lock_acquired'] !== 1) {
 
 $sequenceStmt = mysqli_prepare(
     $db,
-    "SELECT COALESCE(MAX(CAST(SUBSTRING(PROGRAM_NO, 5, 6) AS UNSIGNED)), 0) AS max_sequence
+    "SELECT COALESCE(MAX(
+                CASE
+                    WHEN LEFT(PROGRAM_NO, 6) = ?
+                     AND PROGRAM_NO REGEXP '^[0-9]{2}-[A-Z]{2}-[0-9]{10}$'
+                    THEN CAST(SUBSTRING(PROGRAM_NO, 7, 10) AS UNSIGNED)
+                    WHEN LEFT(PROGRAM_NO, 4) = ?
+                     AND PROGRAM_NO REGEXP '^[0-9]{2}[A-Z]{2}[0-9]{6}$'
+                    THEN CAST(SUBSTRING(PROGRAM_NO, 5, 6) AS UNSIGNED)
+                    ELSE 0
+                END
+            ), 0) AS max_sequence
      FROM knitting_program
-     WHERE LEFT(PROGRAM_NO, 4) = ?"
+     WHERE LEFT(PROGRAM_NO, 6) = ? OR LEFT(PROGRAM_NO, 4) = ?"
 );
 if (!$sequenceStmt ||
-    !mysqli_stmt_bind_param($sequenceStmt, 's', $programPrefix) ||
+    !mysqli_stmt_bind_param($sequenceStmt, 'ssss', $programPrefix, $legacyProgramPrefix, $programPrefix, $legacyProgramPrefix) ||
     !mysqli_stmt_execute($sequenceStmt)) {
     $error = $sequenceStmt ? mysqli_stmt_error($sequenceStmt) : mysqli_error($db);
     if ($sequenceStmt) mysqli_stmt_close($sequenceStmt);
@@ -264,14 +275,14 @@ if ($sequenceResult) mysqli_free_result($sequenceResult);
 mysqli_stmt_close($sequenceStmt);
 
 $nextSequence = (int)($sequenceRow['max_sequence'] ?? 0) + 1;
-if ($nextSequence > 999999) {
+if ($nextSequence > 9999999999) {
     mysqli_rollback($db);
     http_response_code(409);
     echo json_encode(['success' => false, 'message' => 'PROGRAM_NO sequence has reached its maximum for ' . $programPrefix . '.']);
     mysqli_close($db);
     exit();
 }
-$programNo = $programPrefix . str_pad((string)$nextSequence, 6, '0', STR_PAD_LEFT);
+$programNo = $programPrefix . str_pad((string)$nextSequence, 10, '0', STR_PAD_LEFT);
 
 $targetStmt = mysqli_prepare(
     $db,
