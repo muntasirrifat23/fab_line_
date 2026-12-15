@@ -14,6 +14,7 @@ $isKnitCardDepartment = $userType === 'knitting_operator_user' && $userOperatorD
 $isStoreDepartment = $userType === 'knitting_operator_user' && $userOperatorDept === 'store';
 $isDepartmentRestrictedUser = $isProgrammerDepartment || $isKnitCardDepartment || $isStoreDepartment;
 $isKnittingOperator = $userType === 'operator';
+$isKnittingQc = $userType === 'qc';
 $isDyeingUser = in_array($user, array('d01', 'd02', 'd03', 'd04'), true)
   || $userType === 'dyeing_operator';
 $isMachineReportUser = in_array($user, array('k01', 'admin'), true) || $isPpqOperator || $isKnitCardDepartment;
@@ -431,7 +432,22 @@ $isFinishingUser = $user === 'f01' || $userType === 'finishing_operator';
           </div>
         <?php endif; ?>
 
-        <?php if (!$isDyeingUser && !$isFinishingUser && !$isKnittingOperator): ?>
+        <?php if ($isKnittingQc): ?>
+          <div class="col-6 col-md-4 mb-3 d-flex">
+            <div class="report-card w-100 knitting-report-card knitting-report-card--inspection">
+              <form method="POST" action="knitting_inspection_report.php" class="h-100 w-100">
+                <button type="submit" class="btn btn-report">
+                  <i class="fa-solid fa-clipboard-check card-btn"></i>
+                  <span class="floor-text">
+                    <span>Inspection Report</span>
+                  </span>
+                </button>
+              </form>
+            </div>
+          </div>
+        <?php endif; ?>
+
+        <?php if (!$isDyeingUser && !$isFinishingUser && !$isKnittingOperator && !$isKnittingQc): ?>
           <?php if (!$isKnitCardDepartment && !$isStoreDepartment): ?>
           <!-- 1. Knitting Input Details Report -->
           <div class="col-6 col-md-4 mb-3 d-flex">

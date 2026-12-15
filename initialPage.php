@@ -22,6 +22,7 @@ $isDepartmentRestrictedUser = $userType === 'knitting_operator_user'
 $allowedDepartmentActions = $isDepartmentRestrictedUser ? $departmentMenus[$userOperatorDept] : array();
 $isKnittingMcnoAdmin = in_array($userId, array('k01', 'admin'), true) || $isPpqOperator;
 $isKnittingOperator = $userType === 'operator';
+$isKnittingQc = $userType === 'qc';
 $isKnittingUser = $userId === 'k01' || $isPpqOperator || in_array($userType, array('operator', 'qc'), true);
 $isDyeingUser = in_array($userId, array('d01', 'd02', 'd03', 'd04'), true)
     || $userType === 'dyeing_operator';
@@ -50,8 +51,16 @@ $moduleButtons = array(
     'uploadCSV' => array('Upload CSV', 'fas fa-upload')
 );
 $isModuleRestrictedUser = isset($restrictedMenusByUserId[$userId]);
-$isDashboardRestrictedUser = $isModuleRestrictedUser || $isDepartmentRestrictedUser;
+$isDashboardRestrictedUser = $isModuleRestrictedUser || $isDepartmentRestrictedUser || $isKnittingQc;
 $allowedModuleActions = $isModuleRestrictedUser ? $restrictedMenusByUserId[$userId] : array();
+
+if ($isKnittingQc && count($_POST) > 0) {
+    $requestedActions = array_keys($_POST);
+    if (count($requestedActions) !== 1 || !in_array($requestedActions[0], array('knitting_inspection', 'report'), true)) {
+        http_response_code(403);
+        exit('You are not authorized to access this action.');
+    }
+}
 
 if ($isDepartmentRestrictedUser && count($_POST) > 0) {
     $requestedActions = array_keys($_POST);
@@ -663,6 +672,15 @@ mysqli_close($db);
                     <div class="btn-grid">
                         <button class="w3-button w3-teal" name="knitting_production" id="knitting_production">
                             <i class="fas fa-industry"></i> Knitting Production
+                        </button>
+                        <button class="w3-button w3-teal" name="report" id="report">
+                            <i class="fas fa-chart-bar"></i> All Reports
+                        </button>
+                    </div>
+                <?php elseif ($isKnittingQc): ?>
+                    <div class="btn-grid">
+                        <button class="w3-button w3-teal" name="knitting_inspection" id="knitting_inspection">
+                            <i class="fas fa-clipboard-check"></i> Knitting Inspection
                         </button>
                         <button class="w3-button w3-teal" name="report" id="report">
                             <i class="fas fa-chart-bar"></i> All Reports

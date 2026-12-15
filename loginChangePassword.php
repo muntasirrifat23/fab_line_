@@ -70,6 +70,15 @@ if (isset($_POST['change_password'])) {
     exit;
   }
 
+  // Department operator accounts use their own table and take priority over regular users.
+  $result = change_password_in_table($db, 'knitting_operator_users', 'USER_OPERATOR_ID', 'USER_OPERATOR_PASSWORD', $username, $oldp, $newp);
+  if ($result !== 'not_found') {
+    if ($result === 'OK') echo 'OK';
+    elseif ($result === 'wrong_old') echo 'Old password not correct';
+    else echo 'Failed to update password';
+    exit;
+  }
+
   // 1) users table
   $result = change_password_in_table($db, 'users', 'USER_ID', 'password', $username, $oldp, $newp);
   if ($result !== 'not_found') {

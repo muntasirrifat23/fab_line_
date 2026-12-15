@@ -88,25 +88,6 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
     exit();
   }
 
-<<<<<<< HEAD
-  $stmt = mysqli_prepare(
-    $db,
-    "SELECT OPERATOR_ID, OPERATOR_NAME
-     FROM knitting_operator
-     WHERE LOWER(TRIM(OPERATOR_ID)) = LOWER(TRIM(?))
-     LIMIT 1"
-  );
-  if (!$stmt) {
-    error_log('Knitting production operator lookup prepare failed: ' . mysqli_error($db));
-    http_response_code(500);
-    echo json_encode(['success' => false, 'error' => 'Unable to verify operator.']);
-    exit();
-  }
-
-  if (!mysqli_stmt_bind_param($stmt, 's', $op) || !mysqli_stmt_execute($stmt)) {
-    error_log('Knitting production operator lookup failed: ' . mysqli_stmt_error($stmt));
-    mysqli_stmt_close($stmt);
-=======
   // Normalize scanned operator codes:
   // badges/keyboards may send full 8-digit employee code (e.g. 16003768)
   // while knitting_operator.OPERATOR_ID is stored as 4 digits (e.g. 3768, 0349).
@@ -141,24 +122,11 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
   );
   if (!$stmt) {
     error_log('Knitting production operator lookup prepare failed: ' . mysqli_error($db));
->>>>>>> ca292f3 (ok 02)
     http_response_code(500);
     echo json_encode(['success' => false, 'error' => 'Unable to verify operator.']);
     exit();
   }
 
-<<<<<<< HEAD
-  $res = mysqli_stmt_get_result($stmt);
-  if ($res === false) {
-    error_log('Knitting production operator lookup result failed: ' . mysqli_stmt_error($stmt));
-    mysqli_stmt_close($stmt);
-    http_response_code(500);
-    echo json_encode(['success' => false, 'error' => 'Unable to verify operator.']);
-    exit();
-  }
-
-  $operator = mysqli_fetch_assoc($res);
-=======
   $operator = null;
   foreach ($candidates as $candidate) {
     if (!mysqli_stmt_bind_param($stmt, 's', $candidate) || !mysqli_stmt_execute($stmt)) {
@@ -185,7 +153,6 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
     }
   }
 
->>>>>>> ca292f3 (ok 02)
   mysqli_stmt_close($stmt);
   if ($operator) {
     echo json_encode(['success' => true, 'data' => $operator]);

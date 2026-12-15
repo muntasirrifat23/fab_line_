@@ -99,6 +99,46 @@ if (isset($_POST['login_user'])) {
         exit();
     }
     $knittingUserQuery->close();
+
+    // Dedicated QC accounts must retain their QC role even if the ID also exists in users.
+    $qcQuery = $db->prepare(
+        'SELECT KNITTING_QC_ID, KNITTING_QC_NAME
+         FROM knitting_operator_qc
+         WHERE KNITTING_QC_ID = ? AND KNITTING_QC_PASSWORD = ?
+         LIMIT 1'
+    );
+    if (!$qcQuery) {
+        error_log('Could not prepare knitting QC login query: ' . $db->error);
+        http_response_code(500);
+        echo 'SERVER_ERROR';
+        exit();
+    }
+
+    $qcPassword = md5($password);
+    $qcQuery->bind_param('ss', $username, $qcPassword);
+    if (!$qcQuery->execute()) {
+        error_log('Could not execute knitting QC login query: ' . $qcQuery->error);
+        $qcQuery->close();
+        http_response_code(500);
+        echo 'SERVER_ERROR';
+        exit();
+    }
+
+    $qcResults = $qcQuery->get_result();
+    if ($qcResults && $qcResults->num_rows === 1) {
+        $qcData = $qcResults->fetch_assoc();
+        $_SESSION['username'] = $qcData['KNITTING_QC_ID'];
+        $_SESSION['user_name'] = $qcData['KNITTING_QC_NAME'];
+        $_SESSION['user_type'] = 'qc';
+        $_SESSION['knitting_qc_id'] = $qcData['KNITTING_QC_ID'];
+        $_SESSION['operator_name'] = $qcData['KNITTING_QC_NAME'];
+        $_SESSION['success'] = 'You are now logged in as knitting QC';
+        $_SESSION['expire_time'] = time() + 60000;
+        $qcQuery->close();
+        echo 'OK';
+        exit();
+    }
+    $qcQuery->close();
     
     // First, check in users table (regular users) – login by USER_ID
     $escapedUsername = mysqli_real_escape_string($db, $username);
@@ -138,25 +178,6 @@ if (mysqli_num_rows($results_operator) == 1) {
     echo "OK";
     exit();
 }
-
-    // Login using KNITTING_QC_ID
-    $query_qc = "SELECT * FROM knitting_operator_qc WHERE KNITTING_QC_ID='$escapedUsername' AND KNITTING_QC_PASSWORD='$password_md5'";
-    $results_qc = mysqli_query($db, $query_qc);
-
-    if (mysqli_num_rows($results_qc) == 1) {
-        $qc_data = mysqli_fetch_assoc($results_qc);
-
-        $_SESSION['username'] = $qc_data['KNITTING_QC_ID'];
-        $_SESSION['user_name'] = $qc_data['KNITTING_QC_NAME'];
-        $_SESSION['user_type'] = 'qc';
-        $_SESSION['knitting_qc_id'] = $qc_data['KNITTING_QC_ID'];
-        $_SESSION['operator_name'] = $qc_data['KNITTING_QC_NAME'];
-        $_SESSION['success'] = "You are now logged in as knitting QC";
-        $_SESSION['expire_time'] = time() + 60000;
-
-        echo "OK";
-        exit();
-    }
 
     // Login using DY_OP_ID from the dyeing_operator table.
     $dyeingQuery = $db->prepare(
