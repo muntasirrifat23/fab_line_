@@ -35,13 +35,7 @@ $query  = "SELECT kc.*,
                   kp.PO_NUMBER AS kp_booking, 
                   kp.REMARKS AS prog_remarks, 
                   kp.MCDIA AS prog_mcdia, 
-                  kp.CATEGORY AS prog_category,
-                  (
-                      SELECT GROUP_CONCAT(DISTINCT kprod.UNAME SEPARATOR ', ')
-                      FROM knitting_production kprod
-                      WHERE kprod.KNITCARD = kc.KNITCARD 
-                        AND kprod.UNAME IS NOT NULL AND kprod.UNAME != ''
-                  ) AS prod_operators
+                  kp.CATEGORY AS prog_category
            FROM knit_card kc
            LEFT JOIN knitting_program kp ON kp.KPTID = (
                SELECT kp2.KPTID FROM knitting_program kp2
@@ -635,7 +629,7 @@ $page_rows = $rows_array;
                             <th>Yarn Brand</th>
                             <th>Lot No</th>
                             <th>Remarks</th>
-                            <th>Operator</th>
+                            <th class="text-nowrap">Card Creation</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -682,17 +676,8 @@ $page_rows = $rows_array;
                                     <td><?php echo htmlspecialchars(!empty($row['REMARKS']) ? $row['REMARKS'] : ($row['prog_remarks'] ?? '')); ?></td>
                                     <td>
                                         <?php
-                                        $op_name  = trim((string)($row['UNAME'] ?? ''));
-                                        $prod_ops = trim((string)($row['prod_operators'] ?? ''));
-
-                                        $operator_name = $op_name !== '' && strcasecmp($op_name, (string)($row['UID'] ?? '')) !== 0
-                                            ? $op_name
-                                            : $prod_ops;
-                                        if ($operator_name !== '') {
-                                            echo htmlspecialchars($operator_name);
-                                        } else {
-                                            echo '-';
-                                        }
+                                        $card_creator = trim((string)($row['UNAME'] ?? ''));
+                                        echo htmlspecialchars($card_creator !== '' ? $card_creator : '-');
                                         ?>
                                     </td>
                                 </tr>

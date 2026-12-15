@@ -191,6 +191,52 @@ if ($operator_name === '') {
     $operator_name = trim((string)($_SESSION['username'] ?? $operator_id));
 }
 
+$loginUserType = strtolower(trim((string) ($_SESSION['user_type'] ?? '')));
+if (in_array($loginUserType, ['knitting_operator_user', 'user'], true)) {
+    $loginId = trim((string) ($_SESSION['username'] ?? ''));
+    if ($loginId === '') {
+        $error = 'Unable to determine the logged-in user. Please log in again.';
+    } else {
+        $identitySql = $loginUserType === 'knitting_operator_user'
+            ? 'SELECT USER_OPERATOR_ID AS UID, USER_OPERATOR_NAME AS UNAME
+               FROM knitting_operator_users
+               WHERE USER_OPERATOR_ID = ?
+               LIMIT 1'
+            : 'SELECT USER_ID AS UID, USER_NAME AS UNAME
+               FROM users
+               WHERE USER_ID = ?
+               LIMIT 1';
+        $identityStatement = $db->prepare($identitySql);
+        if (!$identityStatement) {
+            error_log('Unable to prepare Knit Card user identity lookup: ' . $db->error);
+            $error = 'Unable to verify the logged-in user.';
+        } elseif (!$identityStatement->bind_param('s', $loginId)) {
+            error_log('Unable to bind Knit Card user identity lookup: ' . $identityStatement->error);
+            $error = 'Unable to verify the logged-in user.';
+        } elseif (!$identityStatement->execute()) {
+            error_log('Unable to execute Knit Card user identity lookup: ' . $identityStatement->error);
+            $error = 'Unable to verify the logged-in user.';
+        } else {
+            $identityResult = $identityStatement->get_result();
+            if (!$identityResult) {
+                error_log('Unable to read Knit Card user identity: ' . $identityStatement->error);
+                $error = 'Unable to verify the logged-in user.';
+            } elseif ($identity = $identityResult->fetch_assoc()) {
+                $operator_id = trim((string) $identity['UID']);
+                $operator_name = trim((string) $identity['UNAME']);
+                if ($operator_name === '') {
+                    $operator_name = $operator_id;
+                }
+            } else {
+                $error = 'The logged-in account could not be found. Please sign in again.';
+            }
+        }
+        if ($identityStatement) {
+            $identityStatement->close();
+        }
+    }
+}
+
 // Make sure knit_card has the UID column that stores the operator ID
 $uid_col_chk = @$db->query("SHOW COLUMNS FROM knit_card LIKE 'UID'");
 if ($uid_col_chk && $uid_col_chk->num_rows === 0) {
@@ -910,6 +956,20 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
             font-size: 14px;
             text-align: left;
             cursor: pointer;
+        }
+        .mcno-chevron {
+            flex: 0 0 auto;
+            width: 8px;
+            height: 8px;
+            margin: -4px 2px 0 10px;
+            border-right: 2px solid #334155;
+            border-bottom: 2px solid #334155;
+            transform: rotate(45deg);
+            transition: transform 0.15s ease, margin 0.15s ease;
+        }
+        .mcno-trigger[aria-expanded="true"] .mcno-chevron {
+            margin-top: 4px;
+            transform: rotate(225deg);
         }
         .mcno-trigger:focus,
         .mcno-search:focus {
@@ -1652,7 +1712,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
                     <input type="hidden" name="machine_no[]" class="row-mcno">
                     <button type="button" class="mcno-trigger" aria-haspopup="listbox" aria-expanded="false">
                         <span class="mcno-trigger-label">-- Select M/C --</span>
-                        <span aria-hidden="true">▾</span>
+                        <span class="mcno-chevron" aria-hidden="true"></span>
                     </button>
                     <div class="mcno-menu" hidden>
                         <input type="search" class="mcno-search" placeholder="Search MCNO..." aria-label="Search machine numbers" autocomplete="off">
