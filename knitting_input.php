@@ -55,6 +55,115 @@ $initial_booking = trim($_REQUEST['booking'] ?? $_REQUEST['po_number'] ?? $_REQU
             vertical-align: middle;
         }
 
+        .knitting-input-table th:first-child,
+        .knitting-input-table td:first-child {
+            width: 92px !important;
+            min-width: 92px !important;
+            white-space: nowrap !important;
+        }
+
+        .pagination-controls {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 12px;
+            margin: 18px auto;
+            padding: 12px;
+        }
+
+        .page-nav-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            min-width: 116px;
+            padding: 9px 16px;
+            border: 1px solid #bfdbfe;
+            border-radius: 8px;
+            background: #fff;
+            color: #1d4ed8;
+            font-weight: 600;
+            box-shadow: 0 2px 8px rgba(37, 99, 235, 0.1);
+            transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+        }
+
+        .page-nav-btn i {
+            display: inline;
+            padding: 0 !important;
+            border: 0 !important;
+        }
+
+        .page-nav-btn:focus-visible {
+            outline: 3px solid rgba(37, 99, 235, 0.28);
+            outline-offset: 2px;
+        }
+
+        .page-nav-btn:hover:not(:disabled) {
+            border-color: #2563eb;
+            background: #2563eb;
+            color: #fff;
+            box-shadow: 0 5px 12px rgba(37, 99, 235, 0.22);
+            transform: translateY(-1px);
+        }
+
+        .page-nav-btn:disabled {
+            cursor: not-allowed;
+            border-color: #e2e8f0;
+            background: #f8fafc;
+            color: #94a3b8;
+            box-shadow: none;
+        }
+
+        .page-info {
+            min-width: 150px;
+            padding: 9px 14px;
+            border: 1px solid #c7d2fe;
+            border-radius: 8px;
+            background: #eef2ff;
+            color: #1e3a8a;
+            font-weight: 600;
+            text-align: center;
+        }
+
+        .page-select {
+            min-width: 220px;
+            padding: 9px 32px 9px 12px;
+            border: 1px solid #bfdbfe;
+            border-radius: 8px;
+            background: #fff;
+            color: #1e3a8a;
+            font-weight: 600;
+            box-shadow: 0 2px 8px rgba(37, 99, 235, 0.1);
+        }
+
+        .page-select:focus-visible {
+            outline: 3px solid rgba(37, 99, 235, 0.28);
+            outline-offset: 2px;
+        }
+
+        @media (max-width: 480px) {
+            .pagination-controls {
+                gap: 6px;
+                padding: 8px 0;
+            }
+
+            .page-nav-btn {
+                min-width: 0;
+                padding: 8px 10px;
+            }
+
+            .page-info {
+                min-width: 110px;
+                padding: 8px;
+            }
+
+            .page-select {
+                min-width: 150px;
+                max-width: 42vw;
+                padding: 8px;
+            }
+        }
+
         .small-muted {
             font-size: 12px;
             color: #6b7280;
@@ -137,7 +246,10 @@ $initial_booking = trim($_REQUEST['booking'] ?? $_REQUEST['po_number'] ?? $_REQU
 
         <div class="table-container">
             <div class="panel">
-                <table class="table table-bordered table-striped table-hover table-sm">
+                <table class="table table-bordered table-striped table-hover table-sm knitting-input-table">
+                    <colgroup>
+                        <col style="width: 92px;">
+                    </colgroup>
                     <thead class="table-dark">
                         <tr>
                             <th>BUDAT</th>
@@ -166,13 +278,25 @@ $initial_booking = trim($_REQUEST['booking'] ?? $_REQUEST['po_number'] ?? $_REQU
             </div>
         </div>
 
+        <div class="pagination-controls" id="paginationControls">
+            <button type="button" class="page-nav-btn" id="prevPageBtn" disabled>
+                <i class="fa-solid fa-chevron-left" aria-hidden="true"></i> Previous
+            </button>
+            <select class="page-select" id="pageSelect" aria-label="Select page" disabled>
+                <option value="1">Loading pages...</option>
+            </select>
+            <span class="page-info" id="pageInfo" aria-live="polite">Showing rows...</span>
+            <button type="button" class="page-nav-btn" id="nextPageBtn" disabled>
+                Next <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+            </button>
+        </div>
+
     </div>
 
     <script src="jquery.min.js"></script>
 
     <script>
         function renderTableRows(data) {
-
             var tbody = $('#tableBody');
             tbody.empty();
 
@@ -181,77 +305,134 @@ $initial_booking = trim($_REQUEST['booking'] ?? $_REQUEST['po_number'] ?? $_REQU
                 return;
             }
 
-            $.each(data, function(index, row) {
+            var fragment = document.createDocumentFragment();
+            $.each(data, function(_, row) {
                 var poVal = row.PO_NUMBER || row.BOOKING || row.po_number || row.po || '';
-                tbody.append(`
-            <tr>
-                <td>${row.BUDAT ?? ''}</td>
-                <td><a href="knitting_program.php?booking=${encodeURIComponent(poVal)}" class="po-link">${poVal}</a></td>
-                <td>${row.SONO ?? ''}</td>
-                <td>${row.BUYER ?? ''}</td>
-                <td>${row.STYLE ?? ''}</td>
-                <td>${row.COLOR ?? ''}</td>
-                <td>${row.CUSTOMER ?? ''}</td>
-                <td>${row.QTY ?? ''}</td>
-                <td>${row.FINISH_GSM ?? ''}</td>
-                <td>${row.FINISH_DIA ?? ''}</td>
-                <td>${row.OPEN_TUBE ?? ''}</td>
-                <td>${row.FABRICS_TYPE ?? ''}</td>
-                <td>${row.YARN_TYPE ?? ''}</td>
-                <td>${row.KNIT_MATERIAL_CODE ?? ''}</td>
-                <td>${row.KNIT_M_DESCRIPTION ?? ''}</td>
-            </tr>
-            `);
+                var values = [
+                    row.SONO, row.BUYER, row.STYLE, row.COLOR, row.CUSTOMER, row.QTY,
+                    row.FINISH_GSM, row.FINISH_DIA, row.OPEN_TUBE,
+                    row.FABRICS_TYPE, row.YARN_TYPE, row.KNIT_MATERIAL_CODE, row.KNIT_M_DESCRIPTION
+                ];
+                var tr = document.createElement('tr');
+                var dateCell = document.createElement('td');
+                dateCell.textContent = row.BUDAT == null ? '' : row.BUDAT;
+                tr.appendChild(dateCell);
 
+                var poCell = document.createElement('td');
+                var poLink = document.createElement('a');
+                poLink.href = 'knitting_program.php?booking=' + encodeURIComponent(poVal);
+                poLink.className = 'po-link';
+                poLink.textContent = poVal;
+                poCell.appendChild(poLink);
+                tr.appendChild(poCell);
+
+                $.each(values, function(_, value) {
+                    var cell = document.createElement('td');
+                    cell.textContent = value == null ? '' : value;
+                    tr.appendChild(cell);
+                });
+                fragment.appendChild(tr);
             });
+            tbody.empty().append(fragment);
         }
 
-        function searchBooking() {
-            var keyword = $('#searchInput').val().trim();
-            if (keyword === '') {
-                alert('Please enter PO Number or SONO');
+        var currentPage = 1;
+        var totalRowCount = 0;
+        var totalPages = 0;
+        var currentPageSize = 500;
+        var requestInProgress = false;
+
+        function renderPageOptions() {
+            var pageSelect = $('#pageSelect');
+            pageSelect.empty();
+
+            if (totalPages === 0) {
+                pageSelect.append($('<option>', {
+                    value: '1',
+                    text: 'No pages'
+                }));
+                pageSelect.prop('disabled', true);
                 return;
             }
 
-            $('#searchBtn').prop('disabled', true).text('Searching...');
+            for (var page = 1; page <= totalPages; page++) {
+                var startRow = (page - 1) * currentPageSize + 1;
+                var endRow = Math.min(page * currentPageSize, totalRowCount);
+                pageSelect.append($('<option>', {
+                    value: page,
+                    text: 'Page ' + page + ' (' + startRow + '-' + endRow + ')'
+                }));
+            }
+
+            pageSelect.val(String(currentPage));
+            pageSelect.prop('disabled', requestInProgress || totalPages <= 1);
+        }
+
+        function updatePagination() {
+            $('#prevPageBtn').prop('disabled', requestInProgress || currentPage <= 1);
+            $('#nextPageBtn').prop('disabled', requestInProgress || currentPage >= totalPages);
+
+            if (totalRowCount === 0) {
+                $('#pageInfo').text('Showing 0 rows');
+            } else {
+                var startRow = (currentPage - 1) * currentPageSize + 1;
+                var endRow = Math.min(currentPage * currentPageSize, totalRowCount);
+                $('#pageInfo').text('Showing ' + startRow + '-' + endRow + ' of ' + totalRowCount + ' rows');
+            }
+
+            renderPageOptions();
+        }
+
+        function fetchPage(page) {
+            if (requestInProgress) return;
+
+            var keyword = $('#searchInput').val().trim();
+            requestInProgress = true;
+            $('#tableBody').html('<tr><td colspan="15" class="text-center small-muted">Loading data...</td></tr>');
+            $('#searchBtn').prop('disabled', true).text('Loading...');
+            updatePagination();
+
             $.ajax({
                 url: 'ajaxKnittingInput.php',
                 method: 'GET',
                 dataType: 'json',
                 data: {
-                    booking: keyword
-                },
-                success: function(resp) {
-                    if (resp.success) {
-                        renderTableRows(resp.data);
-                    } else {
-                        $('#tableBody').html('<tr><td colspan="15" class="text-center">No Data Found</td></tr>');
-                    }
-                },
-                error: function() {
-                    $('#tableBody').html('<tr><td colspan="15" class="text-center text-danger">Error loading data</td></tr>');
-                },
-                complete: function() {
-                    $('#searchBtn').prop('disabled', false).text('Search');
+                    booking: keyword,
+                    page: page
                 }
+            }).done(function(resp) {
+                if (resp && resp.success) {
+                    currentPage = resp.page;
+                    currentPageSize = resp.page_size;
+                    totalRowCount = resp.total_count;
+                    totalPages = resp.total_pages;
+                    renderTableRows(resp.data);
+                } else {
+                    totalRowCount = 0;
+                    totalPages = 0;
+                    $('#tableBody').html('<tr><td colspan="15" class="text-center small-muted">No data returned</td></tr>');
+                }
+            }).fail(function() {
+                totalRowCount = 0;
+                totalPages = 0;
+                $('#tableBody').html('<tr><td colspan="15" class="text-center text-danger">Error loading data</td></tr>');
+            }).always(function() {
+                requestInProgress = false;
+                $('#searchBtn').prop('disabled', false).text('Search');
+                updatePagination();
             });
+        }
 
+        function searchBooking() {
+            if ($('#searchInput').val().trim() === '') {
+                alert('Please enter PO Number or SONO');
+                return;
+            }
+            fetchPage(1);
         }
 
         function loadAll() {
-            $('#tableBody').html('<tr><td colspan="15" class="text-center small-muted">Loading data...</td></tr>');
-            $.ajax({
-                    url: 'ajaxKnittingInput.php',
-                    dataType: 'json',
-                    method: 'GET'
-                })
-                .done(function(resp) {
-                    if (resp && resp.success) renderTableRows(resp.data);
-                    else $('#tableBody').html('<tr><td colspan="15" class="text-center small-muted">No data returned</td></tr>');
-                })
-                .fail(function() {
-                    $('#tableBody').html('<tr><td colspan="15" class="text-center text-danger">Error loading data</td></tr>');
-                });
+            fetchPage(1);
         }
 
         $(function() {
@@ -268,6 +449,16 @@ $initial_booking = trim($_REQUEST['booking'] ?? $_REQUEST['po_number'] ?? $_REQU
             $('#clearBtn').on('click', function() {
                 $('#searchInput').val('');
                 loadAll();
+            });
+            $('#pageSelect').on('change', function() {
+                var selectedPage = parseInt($(this).val(), 10);
+                if (selectedPage >= 1) fetchPage(selectedPage);
+            });
+            $('#prevPageBtn').on('click', function() {
+                if (currentPage > 1) fetchPage(currentPage - 1);
+            });
+            $('#nextPageBtn').on('click', function() {
+                if (currentPage < totalPages) fetchPage(currentPage + 1);
             });
 
             var initialBooking = <?php echo json_encode($initial_booking); ?>;
