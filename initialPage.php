@@ -18,6 +18,8 @@ $isDyeingBatchUser = $userType === 'dyeing_operator_user' && $dyeingOperatorDept
 $isPpqOperator = $userType === 'knitting_operator_user' && $userOperatorDept === 'ppq';
 $departmentMenus = array(
     'programmer' => array('knitting_program', 'report', 'uploadCSV'),
+    'r&d' => array('knitting_program', 'report', 'uploadCSV'),
+    'sub-contract' => array('subcontract_input', 'knitting_program', 'report', 'uploadCSV'),
     'production/knitting card' => array('knit_card', 'report'),
     'store' => array('knitting_store_zone', 'knitting_store', 'knitting_data_transfer', 'knitting_roll_split', 'knitting_batch_delivery', 'report')
 );

@@ -14,7 +14,8 @@ $isK01Equivalent = $userType === 'knitting_operator_user'
   && in_array($user, array('2581', '3057'), true);
 $isDyeingBatchUser = $userType === 'dyeing_operator_user' && $dyeingOperatorDept === 'batch';
 $isPpqOperator = $userType === 'knitting_operator_user' && $userOperatorDept === 'ppq';
-$isProgrammerDepartment = $userType === 'knitting_operator_user' && $userOperatorDept === 'programmer';
+$isProgrammerDepartment = $userType === 'knitting_operator_user'
+  && in_array($userOperatorDept, array('programmer', 'r&d', 'sub-contract'), true);
 $isKnitCardDepartment = $userType === 'knitting_operator_user' && $userOperatorDept === 'production/knitting card';
 $isStoreDepartment = ($userType === 'knitting_operator_user' && $userOperatorDept === 'store')
   || $isKstoreUser;
