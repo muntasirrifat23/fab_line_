@@ -1137,8 +1137,24 @@
                         <div class="info-item"><label>Buyer</label><span id="display_buyer">-</span><input type="hidden" id="buyer"></div>
                         <div class="info-item"><label>STYLE</label><span id="display_style">-</span><input type="hidden" id="style"></div>
                         <div class="info-item"><label>CUSTOMER</label><span id="display_customer">-</span><input type="hidden" id="customer"></div>
-                        <div class="info-item"><label>Yarn Type</label><span id="display_yarn_type">-</span><input type="hidden" id="yarn_type"></div>
-                        <div class="info-item"><label>Finish GSM</label><select id="finish_gsm"></select></div>
+                        <div class="info-item">
+                            <label for="yarn_type">Yarn Type</label>
+                            <div class="info-dropdown-control">
+                                <input type="text" id="yarn_type" placeholder="Yarn Type" autocomplete="off">
+                                <button type="button" class="po-option-toggle" id="yarnTypeToggle" title="Browse Yarn Type options" aria-label="Browse Yarn Type options">
+                                    <i class="fa-solid fa-chevron-down"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="info-item">
+                            <label for="finish_gsm">Finish GSM</label>
+                            <div class="info-dropdown-control">
+                                <input type="text" id="finish_gsm" placeholder="Finish GSM" autocomplete="off">
+                                <button type="button" class="po-option-toggle" id="finishGsmToggle" title="Browse Finish GSM options" aria-label="Browse Finish GSM options">
+                                    <i class="fa-solid fa-chevron-down"></i>
+                                </button>
+                            </div>
+                        </div>
                         <div class="info-item">
                             <label for="finish_dia">Finish DIA</label>
                             <div class="info-dropdown-control">
@@ -1255,7 +1271,7 @@
             var allocatedByDescriptionColor = {};
             var pendingColor = '';
             var colorOptions = [];
-            var pendingFinishGsm = '';
+            var finishGsmOptions = [];
 
             function setAvailableColor(value) {
                 pendingColor = $.trim(value || '');
@@ -1295,15 +1311,7 @@
             }
 
             function setAvailableFinishGsm(value) {
-                pendingFinishGsm = $.trim(value || '');
-                var finishGsmExists = false;
-                $('#finish_gsm option').each(function() {
-                    if ($(this).val() === pendingFinishGsm) {
-                        finishGsmExists = true;
-                        return false;
-                    }
-                });
-                $('#finish_gsm').val(finishGsmExists ? pendingFinishGsm : '');
+                $('#finish_gsm').val($.trim(value || ''));
             }
 
             // ---------- load form data ----------
@@ -1334,31 +1342,15 @@
                             var allocated = parseFloat(allocatedByDescription[resp.data.KNIT_M_DESCRIPTION]) || 0;
                             targetQty = originalTargetQty - allocated;
 
-                            // Populate color and finish_gsm dropdowns based on PO-specific data
+                            // Populate color options based on PO-specific data
                             if (allRowsData && allRowsData.length) {
                                 var colorSet = {};
-                                var fgSet = {};
                                 for (var i = 0; i < allRowsData.length; i++) {
                                     var r = allRowsData[i];
                                     if (r.COLOR) colorSet[String(r.COLOR).trim()] = true;
-                                    if (r.FINISH_GSM) fgSet[String(r.FINISH_GSM).trim()] = true;
                                 }
-                                var fgSelect = $('#finish_gsm');
-                                fgSelect.empty();
                                 pendingColor = '';
                                 setColorOptions(Object.keys(colorSet).sort());
-                                Object.keys(fgSet).sort(function(a, b) {
-                                    var na = parseFloat(a) || 0,
-                                        nb = parseFloat(b) || 0;
-                                    if (na !== nb) return na - nb;
-                                    return String(a).localeCompare(String(b));
-                                }).forEach(function(v) {
-                                    fgSelect.append($('<option>', {
-                                        value: v,
-                                        text: v
-                                    }));
-                                });
-                                setAvailableFinishGsm(resp.data.FINISH_GSM);
                                 setAvailableColor(resp.data.COLOR);
                             }
 
@@ -1432,30 +1424,15 @@ $('#mc_dia').val('');
                 $('#display_customer').text(rowData.CUSTOMER || '-');
                 $('#customer').val(rowData.CUSTOMER || '');
 
-                // Rebuild dropdowns for this specific knit_m_description if available
+                // Rebuild color options for this specific knit_m_description if available
                 if (allRowsData && allRowsData.length) {
-                    var colorSet = {},
-                        fgSet = {};
+                    var colorSet = {};
                     for (var i = 0; i < allRowsData.length; i++) {
                         var r = allRowsData[i];
                         if (r.COLOR) colorSet[String(r.COLOR).trim()] = true;
-                        if (r.FINISH_GSM) fgSet[String(r.FINISH_GSM).trim()] = true;
                     }
-                    var fgSelect = $('#finish_gsm');
-                    fgSelect.empty();
                     pendingColor = '';
                     setColorOptions(Object.keys(colorSet).sort());
-                    Object.keys(fgSet).sort(function(a, b) {
-                        var na = parseFloat(a) || 0,
-                            nb = parseFloat(b) || 0;
-                        if (na !== nb) return na - nb;
-                        return String(a).localeCompare(String(b));
-                    }).forEach(function(v) {
-                        fgSelect.append($('<option>', {
-                            value: v,
-                            text: v
-                        }));
-                    });
                 }
 
                 setAvailableFinishGsm(rowData.FINISH_GSM);
@@ -1463,7 +1440,6 @@ $('#mc_dia').val('');
                 $('#finish_dia').val(rowData.FINISH_DIA || '');
                 $('#open_tube').val(rowData.OPEN_TUBE || '');
                 $('#fabrics_type').val(rowData.FABRICS_TYPE || '');
-                $('#display_yarn_type').text(rowData.YARN_TYPE || '-');
                 $('#yarn_type').val(rowData.YARN_TYPE || '');
                 $('#display_knit_material_code').text(rowData.KNIT_MATERIAL_CODE || '-');
                 $('#knit_material_code').val(rowData.KNIT_MATERIAL_CODE || '');
@@ -2026,8 +2002,12 @@ $('#mc_dia').val('');
                 function bookingFieldOptions(column, term) {
                     var search = $.trim(String(term || '')).toLowerCase();
                     var seen = {};
-                    return (allRowsData || []).reduce(function(options, row) {
-                        var value = $.trim(String((row && row[column]) || ''));
+                    var values = column === 'FINISH_GSM' ? finishGsmOptions.slice() : [];
+                    (allRowsData || []).forEach(function(row) {
+                        values.push(row && row[column]);
+                    });
+                    return values.reduce(function(options, rawValue) {
+                        var value = $.trim(String(rawValue || ''));
                         var key = value.toLowerCase();
                         if (value && key.indexOf(search) !== -1 && !seen[key]) {
                             seen[key] = true;
@@ -2053,7 +2033,9 @@ $('#mc_dia').val('');
                 }
 
                 attachBookingFieldAutocomplete('#fabrics_type', 'FABRICS_TYPE', '#fabricTypeToggle');
+                attachBookingFieldAutocomplete('#finish_gsm', 'FINISH_GSM', '#finishGsmToggle');
                 attachBookingFieldAutocomplete('#finish_dia', 'FINISH_DIA', '#finishDiaToggle');
+                attachBookingFieldAutocomplete('#yarn_type', 'YARN_TYPE', '#yarnTypeToggle');
                 attachBookingFieldAutocomplete('#open_tube', 'OPEN_TUBE', '#openTubeToggle');
 
                 // Load all Finish GSM options from database for dropdown
@@ -2066,16 +2048,11 @@ $('#mc_dia').val('');
                     method: 'GET'
                 }).done(function(resp) {
                     if (resp && resp.success) {
-var finishGsmSelect = $('#finish_gsm');
-                    finishGsmSelect.empty();
-                    resp.data.forEach(function(v) {
-                            var value = String(v);
-                            finishGsmSelect.append($('<option>', {
-                                value: value,
-                                text: value
-                            }));
+                        finishGsmOptions = (resp.data || []).map(function(value) {
+                            return $.trim(String(value || ''));
+                        }).filter(function(value, index, values) {
+                            return value !== '' && values.indexOf(value) === index;
                         });
-                        setAvailableFinishGsm(pendingFinishGsm || (bookingData && bookingData.FINISH_GSM));
                     }
                 });
 
@@ -2126,7 +2103,6 @@ var finishGsmSelect = $('#finish_gsm');
                     allocatedByDescription = {};
                     allocatedByDescriptionColor = {};
                     pendingColor = '';
-                    pendingFinishGsm = '';
                     setColorOptions([]);
                     pendingColor = '';
                     $('#finish_gsm').val('');
@@ -2139,7 +2115,7 @@ var finishGsmSelect = $('#finish_gsm');
                      $('#totalRemainingDisplay').text('0.00');
                      // reset all display fields
                      $('#infoGrid span').text('-');
-                     $('#finish_dia, #open_tube, #fabrics_type, #customer, #sl_vdq, #mc_dia, #feeder_plan, #knit_m_description, #remarks').val('');
+                     $('#finish_dia, #yarn_type, #open_tube, #fabrics_type, #customer, #sl_vdq, #mc_dia, #feeder_plan, #knit_m_description, #remarks').val('');
                      $('#category').val('In House (Bulk)');
                      addMcnoRow();
                      $('#submitBtn').prop('disabled', true);
@@ -2174,6 +2150,7 @@ var finishGsmSelect = $('#finish_gsm');
 
                 var manualFieldSelectors = [
                     '#finish_dia',
+                    '#yarn_type',
                     '#open_tube',
                     '#fabrics_type',
                     '#customer',
