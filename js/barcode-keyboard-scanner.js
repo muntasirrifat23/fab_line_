@@ -4,7 +4,9 @@
     var scanTimer = null;
     var lastTarget = null;
     var fastSequence = true;
-    var maxInterKeyDelay = 250;
+    // Some Bluetooth/keyboard-wedge scanners emit characters with longer gaps.
+    // Keep this generous enough to avoid splitting a single scan into chunks.
+    var maxInterKeyDelay = 800;
     var minimumScanLength = 3;
     var statusIndicator = null;
 

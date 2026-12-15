@@ -74,6 +74,20 @@ $rolls_complete = 0;
 $kc_prog_col = get_knit_card_program_col($db);
 $p_kptid = intval($prog['KPTID']);
 $p_prog_no = !empty($prog['PROGRAM_NO']) ? strval($prog['PROGRAM_NO']) : strval($p_kptid);
+
+// Decide what to store in the Knit Card program column: the numeric KPTID when
+// the column is an integer (current schema) or the textual PROGRAM_NO when the
+// column is a legacy varchar (e.g. `Knitting Program ID`). Inserting the textual
+// program number into an integer column aborts the card generation.
+$kc_prog_col_name = trim((string)$kc_prog_col, '`');
+$kc_prog_col_is_numeric = false;
+$kc_col_info = $db->query("SHOW COLUMNS FROM knit_card LIKE '" . $db->real_escape_string($kc_prog_col_name) . "'");
+if ($kc_col_info && ($kc_col_row = $kc_col_info->fetch_assoc())) {
+    $kc_prog_col_is_numeric = (bool)preg_match('/^(?:tiny|small|medium|big)?int\b/i', trim((string)($kc_col_row['Type'] ?? '')));
+    $kc_col_info->free();
+}
+$kc_prog_insert_value = $kc_prog_col_is_numeric ? $p_kptid : $p_prog_no;
+$kc_prog_bind_type    = $kc_prog_col_is_numeric ? 'i' : 's';
 $sum_stmt = $db->prepare("SELECT SUM(QTY) AS total_carded, COUNT(*) AS rolls_complete
                           FROM knit_card
                           WHERE (
@@ -374,8 +388,8 @@ if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST' &
                     $r_qty   = (float)$row_item['qty'];
 
                     $ins->bind_param(
-                        'siisd' . str_repeat('s', 24),
-                        $p_prog_no,
+                        $kc_prog_bind_type . 'iisd' . str_repeat('s', 24),
+                        $kc_prog_insert_value,
                         $p_kptid,
                         $current_knitcard,
                         $r_mcno,

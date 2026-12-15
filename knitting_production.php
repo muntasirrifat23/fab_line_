@@ -88,6 +88,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
     exit();
   }
 
+<<<<<<< HEAD
   $stmt = mysqli_prepare(
     $db,
     "SELECT OPERATOR_ID, OPERATOR_NAME
@@ -105,11 +106,48 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
   if (!mysqli_stmt_bind_param($stmt, 's', $op) || !mysqli_stmt_execute($stmt)) {
     error_log('Knitting production operator lookup failed: ' . mysqli_stmt_error($stmt));
     mysqli_stmt_close($stmt);
+=======
+  // Normalize scanned operator codes:
+  // badges/keyboards may send full 8-digit employee code (e.g. 16003768)
+  // while knitting_operator.OPERATOR_ID is stored as 4 digits (e.g. 3768, 0349).
+  $candidates = [];
+  $addCandidate = static function ($value) use (&$candidates) {
+    $value = trim((string) $value);
+    if ($value === '' || in_array($value, $candidates, true)) return;
+    $candidates[] = $value;
+  };
+
+  $addCandidate($op);
+  $digitsOnly = preg_replace('/\D+/', '', $op);
+  if ($digitsOnly !== '') {
+    $addCandidate($digitsOnly);
+    if (strlen($digitsOnly) > 4) {
+      $addCandidate(substr($digitsOnly, -4)); // 16003768 -> 3768
+      if (preg_match('/^1600(\d{4})$/', $digitsOnly, $m)) {
+        $addCandidate($m[1]);
+      }
+    }
+    if (strlen($digitsOnly) < 4) {
+      $addCandidate(str_pad($digitsOnly, 4, '0', STR_PAD_LEFT)); // 349 -> 0349
+    }
+  }
+
+  $stmt = mysqli_prepare(
+    $db,
+    "SELECT OPERATOR_ID, OPERATOR_NAME
+     FROM knitting_operator
+     WHERE LOWER(TRIM(OPERATOR_ID)) = LOWER(TRIM(?))
+     LIMIT 1"
+  );
+  if (!$stmt) {
+    error_log('Knitting production operator lookup prepare failed: ' . mysqli_error($db));
+>>>>>>> ca292f3 (ok 02)
     http_response_code(500);
     echo json_encode(['success' => false, 'error' => 'Unable to verify operator.']);
     exit();
   }
 
+<<<<<<< HEAD
   $res = mysqli_stmt_get_result($stmt);
   if ($res === false) {
     error_log('Knitting production operator lookup result failed: ' . mysqli_stmt_error($stmt));
@@ -120,6 +158,34 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
   }
 
   $operator = mysqli_fetch_assoc($res);
+=======
+  $operator = null;
+  foreach ($candidates as $candidate) {
+    if (!mysqli_stmt_bind_param($stmt, 's', $candidate) || !mysqli_stmt_execute($stmt)) {
+      error_log('Knitting production operator lookup failed: ' . mysqli_stmt_error($stmt));
+      mysqli_stmt_close($stmt);
+      http_response_code(500);
+      echo json_encode(['success' => false, 'error' => 'Unable to verify operator.']);
+      exit();
+    }
+
+    $res = mysqli_stmt_get_result($stmt);
+    if ($res === false) {
+      error_log('Knitting production operator lookup result failed: ' . mysqli_stmt_error($stmt));
+      mysqli_stmt_close($stmt);
+      http_response_code(500);
+      echo json_encode(['success' => false, 'error' => 'Unable to verify operator.']);
+      exit();
+    }
+
+    $operator = mysqli_fetch_assoc($res);
+    mysqli_free_result($res);
+    if ($operator) {
+      break;
+    }
+  }
+
+>>>>>>> ca292f3 (ok 02)
   mysqli_stmt_close($stmt);
   if ($operator) {
     echo json_encode(['success' => true, 'data' => $operator]);
@@ -1471,7 +1537,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
           parts.pop();
         }
 
-        console.log('ÃƒÂ¢Ã…â€œÃ¢â‚¬Å“ Parsed parts count:', parts.length, 'Parts:', parts);
+        console.log('Ã¢Å“â€œ Parsed parts count:', parts.length, 'Parts:', parts);
 
         const format16WithCustomer = [
           'KNITCARD', 'MCNO', 'BUYER', 'CUSTOMER', 'BOOKING', 'SONO', 'STYLE',
@@ -1525,12 +1591,12 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
             (looksLikeMachineNo(mcno) ? 1 : 0);
 
           if (keyFieldsValid >= 2 || (booking && sono)) {
-            console.log('ÃƒÂ¢Ã…â€œÃ¢â‚¬Å“ Detected format17 (17 fields from QR Report), valid fields:', keyFieldsValid);
+            console.log('Ã¢Å“â€œ Detected format17 (17 fields from QR Report), valid fields:', keyFieldsValid);
             return buildData(format17);
           }
 
           // Even if validation is weak, if length matches exactly, parse as format17
-          console.log('ÃƒÂ¢Ã…Â¡Ã‚Â  Format17 length match, accepting as fallback (valid fields:', keyFieldsValid, ')');
+          console.log('Ã¢Å¡Â  Format17 length match, accepting as fallback (valid fields:', keyFieldsValid, ')');
           return buildData(format17);
         }
 
@@ -1541,12 +1607,12 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
           const sono = parts[5];
 
           if ((looksLikeMachineNo(mcno) || mcno) && looksLikeBooking(booking) && looksLikeSono(sono)) {
-            console.log('ÃƒÂ¢Ã…â€œÃ¢â‚¬Å“ Detected format16WithCustomer');
+            console.log('Ã¢Å“â€œ Detected format16WithCustomer');
             return buildData(format16WithCustomer);
           }
           // If customer is blank, still try to parse
           if (parts[3] === '' && booking && sono) {
-            console.log('ÃƒÂ¢Ã…â€œÃ¢â‚¬Å“ Detected format16WithCustomer (empty customer)');
+            console.log('Ã¢Å“â€œ Detected format16WithCustomer (empty customer)');
             return buildData(format16WithCustomer);
           }
         }
@@ -1558,14 +1624,14 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
           const sono = parts[4];
 
           if ((looksLikeMachineNo(mcno) || mcno) && booking && sono) {
-            console.log('ÃƒÂ¢Ã…â€œÃ¢â‚¬Å“ Detected format16WithoutCustomer');
+            console.log('Ã¢Å“â€œ Detected format16WithoutCustomer');
             return buildData(format16WithoutCustomer);
           }
         }
 
         // Priority 4: Check if length matches QR_FIELDS exactly
         if (parts.length === QR_FIELDS.length) {
-          console.log('ÃƒÂ¢Ã…â€œÃ¢â‚¬Å“ Detected QR_FIELDS format (length match)');
+          console.log('Ã¢Å“â€œ Detected QR_FIELDS format (length match)');
           return buildData(QR_FIELDS);
         }
 
@@ -1574,7 +1640,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
           // If we have at least 10 parts that look semi-reasonable, try format17
           const hasGoodData = parts.filter(p => p && p.length > 0).length >= 8;
           if (hasGoodData) {
-            console.log('ÃƒÂ¢Ã…Â¡Ã‚Â  Partial data detected, attempting format17 interpretation');
+            console.log('Ã¢Å¡Â  Partial data detected, attempting format17 interpretation');
             if (parts.length <= 17) {
               return buildData(format17.slice(0, parts.length).concat(format17.slice(parts.length)));
             }
