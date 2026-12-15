@@ -137,7 +137,14 @@ function dyeingBatchCardCreatorDetails($db, $username, $userType)
         throw new RuntimeException('Could not determine the logged-in user ID.');
     }
 
-    if ($userType === 'dyeing_operator') {
+    if ($userType === 'dyeing_operator_user') {
+        $stmt = $db->prepare(
+            'SELECT DUSER_OPERATOR_ID AS DID, DUSER_OPERATOR_ID AS DNAME
+             FROM dyeing_operator_users
+             WHERE DUSER_OPERATOR_ID = ?
+             LIMIT 1'
+        );
+    } elseif ($userType === 'dyeing_operator') {
         $stmt = $db->prepare(
             'SELECT DY_OP_ID AS DID, DY_OP_NAME AS DNAME
              FROM dyeing_operator

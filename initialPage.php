@@ -11,13 +11,15 @@ $uname = $_SESSION['username'];
 $userId = strtolower(trim((string) $uname));
 $userType = isset($_SESSION['user_type']) ? strtolower(trim((string) $_SESSION['user_type'])) : '';
 $userOperatorDept = strtolower(trim((string) ($_SESSION['user_operator_dept'] ?? '')));
+$dyeingOperatorDept = strtolower(trim((string) ($_SESSION['dyeing_user_operator_dept'] ?? '')));
 $isK01Equivalent = $userType === 'knitting_operator_user'
     && in_array($userId, array('2581', '3057'), true);
+$isDyeingBatchUser = $userType === 'dyeing_operator_user' && $dyeingOperatorDept === 'batch';
 $isPpqOperator = $userType === 'knitting_operator_user' && $userOperatorDept === 'ppq';
 $departmentMenus = array(
     'programmer' => array('knitting_program', 'report', 'uploadCSV'),
     'production/knitting card' => array('knit_card', 'report'),
-    'store' => array('knitting_store_zone', 'knitting_store', 'knitting_data_transfer', 'knitting_roll_split', 'report')
+    'store' => array('knitting_store_zone', 'knitting_store', 'knitting_data_transfer', 'knitting_roll_split', 'knitting_batch_delivery', 'report')
 );
 $isDepartmentRestrictedUser = $userType === 'knitting_operator_user'
     && isset($departmentMenus[$userOperatorDept])
@@ -28,7 +30,7 @@ $isKnittingOperator = $userType === 'operator';
 $isKnittingQc = $userType === 'qc';
 $isKnittingUser = $userId === 'k01' || $isPpqOperator || $isK01Equivalent || in_array($userType, array('operator', 'qc'), true);
 $isDyeingUser = in_array($userId, array('d01', 'd02', 'd03', 'd04'), true)
-    || $userType === 'dyeing_operator';
+    || in_array($userType, array('dyeing_operator', 'dyeing_operator_user'), true);
 $isFinishingUser = $userId === 'f01' || $userType === 'finishing_operator';
 $restrictedMenusByUserId = array(
     'kin' => array('subcontract_input'),
@@ -54,12 +56,20 @@ $moduleButtons = array(
     'uploadCSV' => array('Upload CSV', 'fas fa-upload')
 );
 $isModuleRestrictedUser = isset($restrictedMenusByUserId[$userId]);
-$isDashboardRestrictedUser = $isModuleRestrictedUser || $isDepartmentRestrictedUser || $isKnittingQc;
+$isDashboardRestrictedUser = $isModuleRestrictedUser || $isDepartmentRestrictedUser || $isKnittingQc || $isDyeingBatchUser;
 $allowedModuleActions = $isModuleRestrictedUser ? $restrictedMenusByUserId[$userId] : array();
 
 if ($isKnittingQc && count($_POST) > 0) {
     $requestedActions = array_keys($_POST);
     if (count($requestedActions) !== 1 || !in_array($requestedActions[0], array('knitting_inspection', 'report'), true)) {
+        http_response_code(403);
+        exit('You are not authorized to access this action.');
+    }
+}
+
+if ($isDyeingBatchUser && count($_POST) > 0) {
+    $requestedActions = array_keys($_POST);
+    if (count($requestedActions) !== 1 || !in_array($requestedActions[0], array('dyeing_batch_card', 'report'), true)) {
         http_response_code(403);
         exit('You are not authorized to access this action.');
     }
@@ -684,6 +694,15 @@ mysqli_close($db);
                     <div class="btn-grid">
                         <button class="w3-button w3-teal" name="knitting_inspection" id="knitting_inspection">
                             <i class="fas fa-clipboard-check"></i> Knitting Inspection
+                        </button>
+                        <button class="w3-button w3-teal" name="report" id="report">
+                            <i class="fas fa-chart-bar"></i> All Reports
+                        </button>
+                    </div>
+                <?php elseif ($isDyeingBatchUser): ?>
+                    <div class="btn-grid">
+                        <button class="w3-button w3-teal" name="dyeing_batch_card" id="dyeing_batch_card">
+                            <i class="fas fa-id-card"></i> Create Batch Card
                         </button>
                         <button class="w3-button w3-teal" name="report" id="report">
                             <i class="fas fa-chart-bar"></i> All Reports
