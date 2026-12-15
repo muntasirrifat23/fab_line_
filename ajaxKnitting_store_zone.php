@@ -222,19 +222,65 @@ foreach ($items as $index => $item) {
     $rolls[] = $roll;
 }
 
-$uname = trim((string) $_SESSION['username']);
-$uid = $uname;
-$userStatement = mysqli_prepare($db, 'SELECT USER_ID, USER_NAME FROM users WHERE USER_ID = ? OR USER_NAME = ? LIMIT 1');
-if ($userStatement) {
-    mysqli_stmt_bind_param($userStatement, 'ss', $uname, $uname);
-    if (mysqli_stmt_execute($userStatement)) {
-        $userResult = mysqli_stmt_get_result($userStatement);
-        if ($userResult && ($user = mysqli_fetch_assoc($userResult))) {
-            $uid = (string) $user['USER_ID'];
-            $uname = (string) $user['USER_NAME'];
-        }
+$loginId = trim((string) $_SESSION['username']);
+$userType = strtolower(trim((string) ($_SESSION['user_type'] ?? '')));
+if ($userType === 'knitting_operator_user') {
+    $userStatement = mysqli_prepare(
+        $db,
+        'SELECT USER_OPERATOR_ID AS UID, USER_OPERATOR_NAME AS UNAME
+         FROM knitting_operator_users
+         WHERE USER_OPERATOR_ID = ?
+         LIMIT 1'
+    );
+    if (!$userStatement) {
+        error_log('Unable to prepare Store Common Zone operator identity lookup: ' . mysqli_error($db));
+        respondStoreZone(['success' => false, 'error' => 'Unable to verify the logged-in user.'], 500);
     }
+    if (!mysqli_stmt_bind_param($userStatement, 's', $loginId)) {
+        error_log('Unable to bind Store Common Zone operator identity lookup: ' . mysqli_stmt_error($userStatement));
+        mysqli_stmt_close($userStatement);
+        respondStoreZone(['success' => false, 'error' => 'Unable to verify the logged-in user.'], 500);
+    }
+} else {
+    $userStatement = mysqli_prepare(
+        $db,
+        'SELECT USER_ID AS UID, USER_NAME AS UNAME
+         FROM users
+         WHERE USER_ID = ? OR USER_NAME = ?
+         LIMIT 1'
+    );
+    if (!$userStatement) {
+        error_log('Unable to prepare Store Common Zone user identity lookup: ' . mysqli_error($db));
+        respondStoreZone(['success' => false, 'error' => 'Unable to verify the logged-in user.'], 500);
+    }
+    if (!mysqli_stmt_bind_param($userStatement, 'ss', $loginId, $loginId)) {
+        error_log('Unable to bind Store Common Zone user identity lookup: ' . mysqli_stmt_error($userStatement));
+        mysqli_stmt_close($userStatement);
+        respondStoreZone(['success' => false, 'error' => 'Unable to verify the logged-in user.'], 500);
+    }
+}
+
+if (!mysqli_stmt_execute($userStatement)) {
+    error_log('Unable to execute Store Common Zone identity lookup: ' . mysqli_stmt_error($userStatement));
     mysqli_stmt_close($userStatement);
+    respondStoreZone(['success' => false, 'error' => 'Unable to verify the logged-in user.'], 500);
+}
+$userResult = mysqli_stmt_get_result($userStatement);
+if (!$userResult) {
+    error_log('Unable to read Store Common Zone identity result: ' . mysqli_stmt_error($userStatement));
+    mysqli_stmt_close($userStatement);
+    respondStoreZone(['success' => false, 'error' => 'Unable to verify the logged-in user.'], 500);
+}
+$user = mysqli_fetch_assoc($userResult);
+mysqli_stmt_close($userStatement);
+if (!$user) {
+    respondStoreZone(['success' => false, 'error' => 'The logged-in account could not be found. Please sign in again.'], 401);
+}
+
+$uid = trim((string) $user['UID']);
+$uname = trim((string) $user['UNAME']);
+if ($uname === '') {
+    $uname = $uid;
 }
 
 $insertSql = 'INSERT INTO knitting_store_zone
