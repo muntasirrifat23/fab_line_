@@ -195,16 +195,65 @@ foreach ($requiredColumns as $columnName => $definition) {
 $curUser = trim((string) $_SESSION['username']);
 $uname = $curUser;
 $uid = $curUser;
-$escapedUser = mysqli_real_escape_string($db, $curUser);
-$userResult = mysqli_query($db, "SELECT USER_ID, USER_NAME FROM users WHERE USER_ID = '$escapedUser' OR USER_NAME = '$escapedUser' LIMIT 1");
-if ($userResult && ($userRow = mysqli_fetch_assoc($userResult))) {
-    $uid = $userRow['USER_ID'];
-    $uname = $userRow['USER_NAME'];
+$userType = strtolower(trim((string) ($_SESSION['user_type'] ?? '')));
+
+if ($userType === 'knitting_operator_user' || $userType === 'user') {
+    if ($userType === 'knitting_operator_user') {
+        $identitySql = 'SELECT USER_OPERATOR_ID AS UID, USER_OPERATOR_NAME AS UNAME
+                        FROM knitting_operator_users
+                        WHERE USER_OPERATOR_ID = ?
+                        LIMIT 1';
+    } else {
+        $identitySql = 'SELECT USER_ID AS UID, USER_NAME AS UNAME
+                        FROM users
+                        WHERE USER_ID = ? OR USER_NAME = ?
+                        LIMIT 1';
+    }
+
+    $identityStatement = mysqli_prepare($db, $identitySql);
+    if (!$identityStatement) {
+        error_log('Unable to prepare Knitting Store user identity lookup: ' . mysqli_error($db));
+        respond(['success' => false, 'error' => 'Unable to verify the logged-in user.'], 500);
+    }
+
+    $bound = $userType === 'knitting_operator_user'
+        ? mysqli_stmt_bind_param($identityStatement, 's', $curUser)
+        : mysqli_stmt_bind_param($identityStatement, 'ss', $curUser, $curUser);
+    if (!$bound || !mysqli_stmt_execute($identityStatement)) {
+        error_log('Unable to execute Knitting Store user identity lookup: ' . mysqli_stmt_error($identityStatement));
+        mysqli_stmt_close($identityStatement);
+        respond(['success' => false, 'error' => 'Unable to verify the logged-in user.'], 500);
+    }
+
+    $identityResult = mysqli_stmt_get_result($identityStatement);
+    if (!$identityResult) {
+        error_log('Unable to read Knitting Store user identity: ' . mysqli_stmt_error($identityStatement));
+        mysqli_stmt_close($identityStatement);
+        respond(['success' => false, 'error' => 'Unable to verify the logged-in user.'], 500);
+    }
+
+    $identity = mysqli_fetch_assoc($identityResult);
+    mysqli_stmt_close($identityStatement);
+    if (!$identity) {
+        respond(['success' => false, 'error' => 'The logged-in account could not be found. Please sign in again.'], 401);
+    }
+    $uid = trim((string) $identity['UID']);
+    $uname = trim((string) $identity['UNAME']);
+    if ($uname === '') {
+        $uname = $uid;
+    }
 } else {
-    $operatorResult = mysqli_query($db, "SELECT OPERATOR_ID, OPERATOR_NAME FROM knitting_operator WHERE OPERATOR_ID = '$escapedUser' LIMIT 1");
-    if ($operatorResult && ($operatorRow = mysqli_fetch_assoc($operatorResult))) {
-        $uid = $operatorRow['OPERATOR_ID'];
-        $uname = $operatorRow['OPERATOR_NAME'];
+    $escapedUser = mysqli_real_escape_string($db, $curUser);
+    $userResult = mysqli_query($db, "SELECT USER_ID, USER_NAME FROM users WHERE USER_ID = '$escapedUser' OR USER_NAME = '$escapedUser' LIMIT 1");
+    if ($userResult && ($userRow = mysqli_fetch_assoc($userResult))) {
+        $uid = $userRow['USER_ID'];
+        $uname = $userRow['USER_NAME'];
+    } else {
+        $operatorResult = mysqli_query($db, "SELECT OPERATOR_ID, OPERATOR_NAME FROM knitting_operator WHERE OPERATOR_ID = '$escapedUser' LIMIT 1");
+        if ($operatorResult && ($operatorRow = mysqli_fetch_assoc($operatorResult))) {
+            $uid = $operatorRow['OPERATOR_ID'];
+            $uname = $operatorRow['OPERATOR_NAME'];
+        }
     }
 }
 
