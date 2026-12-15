@@ -787,7 +787,7 @@
                             <th>Feeder Plan</th>
                             <!-- <th>Shift</th> -->
                             <th>Lot No</th>
-                            <th>OP Name</th>
+                            <th>Program Creation</th>
                             <th>Remarks</th>
                             <!-- <th>Knit M Description</th> -->
                             <!-- <th>Knit Material Code</th> -->
