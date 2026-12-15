@@ -1191,6 +1191,12 @@
                                 <option value="Knitting (Outside)">Knitting (Outside)</option>
                             </select>
                         </div>
+                        <div class="info-item">
+                            <label for="knit_m_description_select">Material Description</label>
+                            <select id="knit_m_description_select" aria-label="Material Description">
+                                <option value="">Select Material Description</option>
+                            </select>
+                        </div>
                         <input type="hidden" id="knit_material_code">
                     </div>
                     <input type="hidden" id="knit_m_description">
@@ -1337,23 +1343,6 @@
                             allRowsData = resp.all_data || [];
                             allocatedByDescription = resp.allocated_by_description || {};
                             allocatedByDescriptionColor = resp.allocated_by_description_color || {};
-                            var poTotal = parseFloat(resp.po_total_qty || resp.data.KNITTING_TARGET_QTY || resp.data.QTY) || 0;
-                            originalTargetQty = poTotal;
-                            var allocated = parseFloat(allocatedByDescription[resp.data.KNIT_M_DESCRIPTION]) || 0;
-                            targetQty = originalTargetQty - allocated;
-
-                            // Populate color options based on PO-specific data
-                            if (allRowsData && allRowsData.length) {
-                                var colorSet = {};
-                                for (var i = 0; i < allRowsData.length; i++) {
-                                    var r = allRowsData[i];
-                                    if (r.COLOR) colorSet[String(r.COLOR).trim()] = true;
-                                }
-                                pendingColor = '';
-                                setColorOptions(Object.keys(colorSet).sort());
-                                setAvailableColor(resp.data.COLOR);
-                            }
-
                             renderForm(bookingData);
                             setKnitMDescription(resp);
                             $('#sl_vdq, #mc_dia, #feeder_plan').val('');
@@ -1402,18 +1391,63 @@ $('#mc_dia').val('');
             }
 
             function setKnitMDescription(resp) {
-                var desc = resp.data.KNIT_M_DESCRIPTION || '';
-                $('#knit_m_description').val(desc);
-                $('#display_knit_m_description').text(desc || '-');
-                loadDetailsForDescription(desc);
+                var descriptions = resp.descriptions || [];
+                if (!descriptions.length) {
+                    descriptions = allRowsData.map(function(row) {
+                        return row && row.KNIT_M_DESCRIPTION;
+                    });
+                }
+
+                var uniqueDescriptions = [];
+                var seenDescriptions = {};
+                descriptions.forEach(function(value) {
+                    var description = $.trim(String(value || ''));
+                    var key = normalizeDescription(description);
+                    if (key && !seenDescriptions[key]) {
+                        seenDescriptions[key] = true;
+                        uniqueDescriptions.push(description);
+                    }
+                });
+                if (!uniqueDescriptions.length && allRowsData.length) {
+                    uniqueDescriptions.push('');
+                }
+
+                var $descriptionSelect = $('#knit_m_description_select').empty();
+                if (uniqueDescriptions.length > 1) {
+                    $descriptionSelect.append($('<option>', {
+                        value: '',
+                        text: 'Select Material Description'
+                    }));
+                }
+                uniqueDescriptions.forEach(function(description) {
+                    $descriptionSelect.append($('<option>', {
+                        value: description,
+                        text: description || '(No Material Description)'
+                    }));
+                });
+
+                var requestedDescription = normalizeDescription(resp.data.KNIT_M_DESCRIPTION);
+                var selectedDescription = '';
+                for (var i = 0; i < uniqueDescriptions.length; i++) {
+                    if (normalizeDescription(uniqueDescriptions[i]) === requestedDescription) {
+                        selectedDescription = uniqueDescriptions[i];
+                        break;
+                    }
+                }
+                if (!selectedDescription && uniqueDescriptions.length) {
+                    selectedDescription = uniqueDescriptions[0];
+                }
+                $descriptionSelect.val(selectedDescription);
+                loadDetailsForDescription(selectedDescription);
             }
 
             function loadDetailsForDescription(description) {
                 if (!bookingData) return;
+                var selectedDescription = normalizeDescription(description);
                 var rowData = null;
                 if (allRowsData && allRowsData.length) {
                     for (var i = 0; i < allRowsData.length; i++) {
-                        if (allRowsData[i].KNIT_M_DESCRIPTION === description) {
+                        if (normalizeDescription(allRowsData[i].KNIT_M_DESCRIPTION) === selectedDescription) {
                             rowData = allRowsData[i];
                             break;
                         }
@@ -1429,7 +1463,9 @@ $('#mc_dia').val('');
                     var colorSet = {};
                     for (var i = 0; i < allRowsData.length; i++) {
                         var r = allRowsData[i];
-                        if (r.COLOR) colorSet[String(r.COLOR).trim()] = true;
+                        if (normalizeDescription(r.KNIT_M_DESCRIPTION) === selectedDescription && r.COLOR) {
+                            colorSet[String(r.COLOR).trim()] = true;
+                        }
                     }
                     pendingColor = '';
                     setColorOptions(Object.keys(colorSet).sort());
@@ -2002,10 +2038,19 @@ $('#mc_dia').val('');
                 function bookingFieldOptions(column, term) {
                     var search = $.trim(String(term || '')).toLowerCase();
                     var seen = {};
-                    var values = column === 'FINISH_GSM' ? finishGsmOptions.slice() : [];
-                    (allRowsData || []).forEach(function(row) {
-                        values.push(row && row[column]);
-                    });
+                    var values = [];
+                    if (bookingData && allRowsData.length) {
+                        var selectedDescription = normalizeDescription($('#knit_m_description').val());
+                        allRowsData.forEach(function(row) {
+                            if (normalizeDescription(row && row.KNIT_M_DESCRIPTION) === selectedDescription) {
+                                values.push(row && row[column]);
+                            }
+                        });
+                    } else if (bookingData) {
+                        values.push(bookingData[column]);
+                    } else if (column === 'FINISH_GSM') {
+                        values = finishGsmOptions.slice();
+                    }
                     return values.reduce(function(options, rawValue) {
                         var value = $.trim(String(rawValue || ''));
                         var key = value.toLowerCase();
@@ -2066,11 +2111,28 @@ $('#mc_dia').val('');
                     method: 'GET'
                 }).done(function(resp) {
                     if (resp && resp.success) {
-                        var values = (bookingData && allRowsData.length)
-                            ? allRowsData.map(function(row) { return row.COLOR; })
-                            : resp.data;
+                        var values = resp.data;
+                        var selectedDescriptionRow = null;
+                        if (bookingData) {
+                            values = [];
+                            if (allRowsData.length) {
+                                var currentDescription = normalizeDescription($('#knit_m_description').val());
+                                for (var i = 0; i < allRowsData.length; i++) {
+                                    var row = allRowsData[i];
+                                    if (normalizeDescription(row.KNIT_M_DESCRIPTION) === currentDescription) {
+                                        values.push(row.COLOR);
+                                        if (!selectedDescriptionRow) selectedDescriptionRow = row;
+                                    }
+                                }
+                            } else {
+                                values.push(bookingData.COLOR);
+                                selectedDescriptionRow = bookingData;
+                            }
+                        }
                         setColorOptions(values);
-                        if (!pendingColor && bookingData) setAvailableColor(bookingData.COLOR);
+                        if (!pendingColor && selectedDescriptionRow) {
+                            setAvailableColor(selectedDescriptionRow.COLOR);
+                        }
                     }
                 });
 
@@ -2116,10 +2178,19 @@ $('#mc_dia').val('');
                      // reset all display fields
                      $('#infoGrid span').text('-');
                      $('#finish_dia, #yarn_type, #open_tube, #fabrics_type, #customer, #sl_vdq, #mc_dia, #feeder_plan, #knit_m_description, #remarks').val('');
+                     $('#knit_m_description_select').empty().append($('<option>', {
+                         value: '',
+                         text: 'Select Material Description'
+                     }));
                      $('#category').val('In House (Bulk)');
                      addMcnoRow();
                      $('#submitBtn').prop('disabled', true);
                  });
+
+                $('#knit_m_description_select').on('change', function() {
+                    loadDetailsForDescription($(this).val() || '');
+                    checkSubmitButton();
+                });
 
                 $('#addMcnoRowBtn').on('click', function() {
                     addMcnoRow();
