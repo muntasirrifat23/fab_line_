@@ -3,11 +3,13 @@ session_start();
 require_once 'config.php';
 
 $userId = strtolower(trim((string)($_SESSION['username'] ?? '')));
+$isK01Equivalent = strtolower(trim((string) ($_SESSION['user_type'] ?? ''))) === 'knitting_operator_user'
+    && in_array($userId, array('2581', '3057'), true);
 if (!isset($_SESSION['username'])) {
     header('Location: login.php');
     exit();
 }
-if (!in_array($userId, array('k01', 'admin'), true)) {
+if (!in_array($userId, array('k01', 'admin'), true) && !$isK01Equivalent) {
     http_response_code(403);
     exit('You are not authorized to access this report.');
 }

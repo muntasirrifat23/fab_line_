@@ -11,6 +11,8 @@ $uname = $_SESSION['username'];
 $userId = strtolower(trim((string) $uname));
 $userType = isset($_SESSION['user_type']) ? strtolower(trim((string) $_SESSION['user_type'])) : '';
 $userOperatorDept = strtolower(trim((string) ($_SESSION['user_operator_dept'] ?? '')));
+$isK01Equivalent = $userType === 'knitting_operator_user'
+    && in_array($userId, array('2581', '3057'), true);
 $isPpqOperator = $userType === 'knitting_operator_user' && $userOperatorDept === 'ppq';
 $departmentMenus = array(
     'programmer' => array('knitting_program', 'report', 'uploadCSV'),
@@ -18,12 +20,13 @@ $departmentMenus = array(
     'store' => array('knitting_store_zone', 'knitting_store', 'knitting_data_transfer', 'knitting_roll_split', 'report')
 );
 $isDepartmentRestrictedUser = $userType === 'knitting_operator_user'
-    && isset($departmentMenus[$userOperatorDept]);
+    && isset($departmentMenus[$userOperatorDept])
+    && !$isK01Equivalent;
 $allowedDepartmentActions = $isDepartmentRestrictedUser ? $departmentMenus[$userOperatorDept] : array();
-$isKnittingMcnoAdmin = in_array($userId, array('k01', 'admin'), true) || $isPpqOperator;
+$isKnittingMcnoAdmin = in_array($userId, array('k01', 'admin'), true) || $isPpqOperator || $isK01Equivalent;
 $isKnittingOperator = $userType === 'operator';
 $isKnittingQc = $userType === 'qc';
-$isKnittingUser = $userId === 'k01' || $isPpqOperator || in_array($userType, array('operator', 'qc'), true);
+$isKnittingUser = $userId === 'k01' || $isPpqOperator || $isK01Equivalent || in_array($userType, array('operator', 'qc'), true);
 $isDyeingUser = in_array($userId, array('d01', 'd02', 'd03', 'd04'), true)
     || $userType === 'dyeing_operator';
 $isFinishingUser = $userId === 'f01' || $userType === 'finishing_operator';

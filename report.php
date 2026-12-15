@@ -8,17 +8,20 @@ if (!isset($_SESSION['username'])) {
 $user = strtolower(trim((string) ($_SESSION['username'] ?? '')));
 $userType = strtolower(trim((string) ($_SESSION['user_type'] ?? '')));
 $userOperatorDept = strtolower(trim((string) ($_SESSION['user_operator_dept'] ?? '')));
+$isK01Equivalent = $userType === 'knitting_operator_user'
+  && in_array($user, array('2581', '3057'), true);
 $isPpqOperator = $userType === 'knitting_operator_user' && $userOperatorDept === 'ppq';
 $isProgrammerDepartment = $userType === 'knitting_operator_user' && $userOperatorDept === 'programmer';
 $isKnitCardDepartment = $userType === 'knitting_operator_user' && $userOperatorDept === 'production/knitting card';
 $isStoreDepartment = $userType === 'knitting_operator_user' && $userOperatorDept === 'store';
-$isDepartmentRestrictedUser = $isProgrammerDepartment || $isKnitCardDepartment || $isStoreDepartment;
+$isDepartmentRestrictedUser = !$isK01Equivalent
+  && ($isProgrammerDepartment || $isKnitCardDepartment || $isStoreDepartment);
 $isKnittingOperator = $userType === 'operator';
 $isKnittingQc = $userType === 'qc';
 $isDyeingUser = in_array($user, array('d01', 'd02', 'd03', 'd04'), true)
   || $userType === 'dyeing_operator';
-$isMachineReportUser = in_array($user, array('k01', 'admin'), true) || $isPpqOperator || $isKnitCardDepartment;
-$isKnittingUser = $user === 'k01' || $isPpqOperator || in_array($userType, array('operator', 'qc'), true);
+$isMachineReportUser = in_array($user, array('k01', 'admin'), true) || $isPpqOperator || $isKnitCardDepartment || $isK01Equivalent;
+$isKnittingUser = $user === 'k01' || $isPpqOperator || $isK01Equivalent || in_array($userType, array('operator', 'qc'), true);
 $isFinishingUser = $user === 'f01' || $userType === 'finishing_operator';
 
 // $adminUsers = ['admin', 'ppq30', 'ppq34', 'ppq70'];
