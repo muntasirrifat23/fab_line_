@@ -189,7 +189,7 @@ function formatMachineReportDate($value, $format)
     <main class="page">
         <div class="header">
             <div class="header-actions">
-                <a class="button" href="report.php">← Back to Report</a>
+                <a class="button" href="report.php">&larr; Back to Report</a>
             </div>
             <h1>Knitting MC/NO Report</h1>
         </div>

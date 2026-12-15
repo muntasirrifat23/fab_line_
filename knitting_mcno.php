@@ -303,7 +303,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $databaseError === '') {
 <body>
     <main class="page">
         <div class="header">
-            <a class="header-back" href="initialPage.php">← Back</a>
+            <a class="header-back" href="initialPage.php">&larr; Back</a>
             <h1>Knitting MC/NO Add</h1>
         </div>
 
