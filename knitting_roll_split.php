@@ -379,6 +379,12 @@ if (isset($_POST['action']) && $_POST['action'] === 'split') {
             white-space: nowrap;
         }
 
+        .knitting-header-back .back-icon {
+            margin-right: 6px;
+            font-size: 1.25rem;
+            line-height: 1;
+        }
+
         .knitting-header-refresh {
             grid-column: 3;
             grid-row: 1;
@@ -1022,7 +1028,7 @@ if (isset($_POST['action']) && $_POST['action'] === 'split') {
 
     <main class="roll-split-card">
         <div class="knitting-page-header roll-split-page-header">
-            <a class="knitting-header-back" href="initialPage.php">← Back</a>
+            <a class="knitting-header-back" href="initialPage.php"><span class="back-icon" aria-hidden="true">&larr;</span> Back</a>
             <h1 class="title">Knitting Roll Split</h1>
             <button class="knitting-header-refresh" id="pageRefreshBtn" type="button" title="Reload the full page">
                 <i class="fa-solid fa-rotate-right"></i> Refresh
