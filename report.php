@@ -7,6 +7,7 @@ if (!isset($_SESSION['username'])) {
 
 $user = strtolower(trim((string) ($_SESSION['username'] ?? '')));
 $userType = strtolower(trim((string) ($_SESSION['user_type'] ?? '')));
+$isKstoreUser = $userType === 'user' && $user === 'kstore';
 $userOperatorDept = strtolower(trim((string) ($_SESSION['user_operator_dept'] ?? '')));
 $dyeingOperatorDept = strtolower(trim((string) ($_SESSION['dyeing_user_operator_dept'] ?? '')));
 $isK01Equivalent = $userType === 'knitting_operator_user'
@@ -15,7 +16,8 @@ $isDyeingBatchUser = $userType === 'dyeing_operator_user' && $dyeingOperatorDept
 $isPpqOperator = $userType === 'knitting_operator_user' && $userOperatorDept === 'ppq';
 $isProgrammerDepartment = $userType === 'knitting_operator_user' && $userOperatorDept === 'programmer';
 $isKnitCardDepartment = $userType === 'knitting_operator_user' && $userOperatorDept === 'production/knitting card';
-$isStoreDepartment = $userType === 'knitting_operator_user' && $userOperatorDept === 'store';
+$isStoreDepartment = ($userType === 'knitting_operator_user' && $userOperatorDept === 'store')
+  || $isKstoreUser;
 $isDepartmentRestrictedUser = !$isK01Equivalent
   && ($isProgrammerDepartment || $isKnitCardDepartment || $isStoreDepartment);
 $isKnittingOperator = $userType === 'operator';
