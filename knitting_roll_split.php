@@ -65,7 +65,25 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_roll') {
     $q = "SELECT * FROM knitting_store WHERE ROLL = '$s' ORDER BY KSTID DESC LIMIT 1";
     $res = mysqli_query($db, $q);
 
-    if ($res && mysqli_num_rows($res) > 0) {
+    if (!$res) {
+        error_log('Knitting Roll Split lookup failed: ' . mysqli_error($db));
+        http_response_code(500);
+        echo json_encode(['success' => false, 'error' => 'Unable to search Knitting Store. Please try again.']);
+        exit();
+    }
+
+    if (mysqli_num_rows($res) === 0) {
+        mysqli_free_result($res);
+        $res = mysqli_query($db, "SELECT * FROM knitting_store WHERE TRIM(ROLL) = '$s' ORDER BY KSTID DESC LIMIT 1");
+        if (!$res) {
+            error_log('Knitting Roll Split normalized lookup failed: ' . mysqli_error($db));
+            http_response_code(500);
+            echo json_encode(['success' => false, 'error' => 'Unable to search Knitting Store. Please try again.']);
+            exit();
+        }
+    }
+
+    if (mysqli_num_rows($res) > 0) {
         $data = mysqli_fetch_assoc($res);
         echo json_encode(['success' => true, 'data' => $data]);
     } else {
