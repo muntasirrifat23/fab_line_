@@ -9,10 +9,20 @@ if (!isset($_SESSION['username'])) {
 
 $uname = $_SESSION['username'];
 $userId = strtolower(trim((string) $uname));
-$isKnittingMcnoAdmin = in_array($userId, array('k01', 'admin'), true);
 $userType = isset($_SESSION['user_type']) ? strtolower(trim((string) $_SESSION['user_type'])) : '';
+$userOperatorDept = strtolower(trim((string) ($_SESSION['user_operator_dept'] ?? '')));
+$isPpqOperator = $userType === 'knitting_operator_user' && $userOperatorDept === 'ppq';
+$departmentMenus = array(
+    'programmer' => array('knitting_program', 'report', 'uploadCSV'),
+    'production/knitting card' => array('knit_card', 'report'),
+    'store' => array('knitting_store_zone', 'knitting_store', 'knitting_data_transfer', 'knitting_roll_split', 'report')
+);
+$isDepartmentRestrictedUser = $userType === 'knitting_operator_user'
+    && isset($departmentMenus[$userOperatorDept]);
+$allowedDepartmentActions = $isDepartmentRestrictedUser ? $departmentMenus[$userOperatorDept] : array();
+$isKnittingMcnoAdmin = in_array($userId, array('k01', 'admin'), true) || $isPpqOperator;
 $isKnittingOperator = $userType === 'operator';
-$isKnittingUser = $userId === 'k01' || in_array($userType, array('operator', 'qc'), true);
+$isKnittingUser = $userId === 'k01' || $isPpqOperator || in_array($userType, array('operator', 'qc'), true);
 $isDyeingUser = in_array($userId, array('d01', 'd02', 'd03', 'd04'), true)
     || $userType === 'dyeing_operator';
 $isFinishingUser = $userId === 'f01' || $userType === 'finishing_operator';
@@ -35,10 +45,21 @@ $moduleButtons = array(
     'knitting_store' => array('Knitting Store', 'fas fa-boxes-stacked'),
     'knitting_data_transfer' => array('Knitting Data Transfer', 'fas fa-right-left'),
     'knitting_roll_split' => array('Knitting Roll Split', 'fas fa-scissors'),
-    'knitting_batch_delivery' => array('Batch Delivery', 'fas fa-truck')
+    'knitting_batch_delivery' => array('Batch Delivery', 'fas fa-truck'),
+    'report' => array('All Reports', 'fas fa-chart-bar'),
+    'uploadCSV' => array('Upload CSV', 'fas fa-upload')
 );
 $isModuleRestrictedUser = isset($restrictedMenusByUserId[$userId]);
+$isDashboardRestrictedUser = $isModuleRestrictedUser || $isDepartmentRestrictedUser;
 $allowedModuleActions = $isModuleRestrictedUser ? $restrictedMenusByUserId[$userId] : array();
+
+if ($isDepartmentRestrictedUser && count($_POST) > 0) {
+    $requestedActions = array_keys($_POST);
+    if (count($requestedActions) !== 1 || !in_array($requestedActions[0], $allowedDepartmentActions, true)) {
+        http_response_code(403);
+        exit('You are not authorized to access this action.');
+    }
+}
 
 if ($isKnittingOperator && count($_POST) > 0) {
     $requestedActions = array_keys($_POST);
@@ -656,6 +677,23 @@ mysqli_close($db);
                             </button>
                         <?php endforeach; ?>
                     </div>
+                <?php elseif ($isDepartmentRestrictedUser): ?>
+                    <div class="btn-grid">
+                        <?php foreach ($allowedDepartmentActions as $action): ?>
+                            <?php if ($action === 'uploadCSV') continue; ?>
+                            <button class="w3-button w3-teal" name="<?php echo htmlspecialchars($action, ENT_QUOTES, 'UTF-8'); ?>" id="<?php echo htmlspecialchars($action, ENT_QUOTES, 'UTF-8'); ?>">
+                                <i class="<?php echo htmlspecialchars($moduleButtons[$action][1], ENT_QUOTES, 'UTF-8'); ?>"></i>
+                                <?php echo htmlspecialchars($moduleButtons[$action][0], ENT_QUOTES, 'UTF-8'); ?>
+                            </button>
+                        <?php endforeach; ?>
+                    </div>
+                    <?php if (in_array('uploadCSV', $allowedDepartmentActions, true)): ?>
+                        <div class="btn-grid">
+                            <button class="w3-button w3-black" name="uploadCSV" id="uploadCSV">
+                                <i class="fas fa-upload"></i> Upload CSV
+                            </button>
+                        </div>
+                    <?php endif; ?>
                 <?php elseif ($isFinishingUser): ?>
                     <div class="btn-grid">
                         <button class="w3-button w3-teal" name="finished_production" id="finished_production">
@@ -771,7 +809,7 @@ mysqli_close($db);
         </div>
     </div>
 
-    <?php if (!$isModuleRestrictedUser): ?>
+    <?php if (!$isDashboardRestrictedUser): ?>
     <!-- Line Selection Modal (for DASHBOARD TV) -->
     <div id="lineSelectionModal" class="w3-modal">
         <div class="w3-modal-content w3-card-4 w3-animate-zoom" style="max-width:600px">

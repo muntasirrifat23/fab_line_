@@ -7,11 +7,17 @@ if (!isset($_SESSION['username'])) {
 
 $user = strtolower(trim((string) ($_SESSION['username'] ?? '')));
 $userType = strtolower(trim((string) ($_SESSION['user_type'] ?? '')));
+$userOperatorDept = strtolower(trim((string) ($_SESSION['user_operator_dept'] ?? '')));
+$isPpqOperator = $userType === 'knitting_operator_user' && $userOperatorDept === 'ppq';
+$isProgrammerDepartment = $userType === 'knitting_operator_user' && $userOperatorDept === 'programmer';
+$isKnitCardDepartment = $userType === 'knitting_operator_user' && $userOperatorDept === 'production/knitting card';
+$isStoreDepartment = $userType === 'knitting_operator_user' && $userOperatorDept === 'store';
+$isDepartmentRestrictedUser = $isProgrammerDepartment || $isKnitCardDepartment || $isStoreDepartment;
 $isKnittingOperator = $userType === 'operator';
 $isDyeingUser = in_array($user, array('d01', 'd02', 'd03', 'd04'), true)
   || $userType === 'dyeing_operator';
-$isMachineReportUser = in_array($user, array('k01', 'admin'), true);
-$isKnittingUser = $user === 'k01' || in_array($userType, array('operator', 'qc'), true);
+$isMachineReportUser = in_array($user, array('k01', 'admin'), true) || $isPpqOperator || $isKnitCardDepartment;
+$isKnittingUser = $user === 'k01' || $isPpqOperator || in_array($userType, array('operator', 'qc'), true);
 $isFinishingUser = $user === 'f01' || $userType === 'finishing_operator';
 
 // $adminUsers = ['admin', 'ppq30', 'ppq34', 'ppq70'];
@@ -426,6 +432,7 @@ $isFinishingUser = $user === 'f01' || $userType === 'finishing_operator';
         <?php endif; ?>
 
         <?php if (!$isDyeingUser && !$isFinishingUser && !$isKnittingOperator): ?>
+          <?php if (!$isKnitCardDepartment && !$isStoreDepartment): ?>
           <!-- 1. Knitting Input Details Report -->
           <div class="col-6 col-md-4 mb-3 d-flex">
             <div class="report-card w-100 knitting-report-card knitting-report-card--input">
@@ -481,7 +488,9 @@ $isFinishingUser = $user === 'f01' || $userType === 'finishing_operator';
               </form>
             </div>
           </div>
+          <?php endif; ?>
 
+          <?php if (!$isProgrammerDepartment && !$isStoreDepartment): ?>
           <!-- 4. Knit Card Report -->
           <div class="col-6 col-md-4 mb-3 d-flex">
             <div class="report-card w-100 knitting-report-card knitting-report-card--card">
@@ -495,7 +504,9 @@ $isFinishingUser = $user === 'f01' || $userType === 'finishing_operator';
               </form>
             </div>
           </div>
+          <?php endif; ?>
 
+          <?php if (!$isDepartmentRestrictedUser): ?>
           <!-- 5. Knitting production Report -->
           <div class="col-6 col-md-4 mb-3 d-flex">
             <div class="report-card w-100 knitting-report-card knitting-report-card--production">
@@ -523,7 +534,9 @@ $isFinishingUser = $user === 'f01' || $userType === 'finishing_operator';
               </form>
             </div>
           </div>
+          <?php endif; ?>
 
+          <?php if (!$isProgrammerDepartment && !$isKnitCardDepartment): ?>
           <!-- 7. Knitting Store Zone Report -->
           <div class="col-6 col-md-4 mb-3 d-flex">
             <div class="report-card w-100 knitting-report-card knitting-report-card--store">
@@ -593,6 +606,7 @@ $isFinishingUser = $user === 'f01' || $userType === 'finishing_operator';
               </form>
             </div>
           </div>
+          <?php endif; ?>
 
           <?php if ($isMachineReportUser): ?>
             <div class="col-6 col-md-4 mb-3 d-flex">
@@ -611,7 +625,7 @@ $isFinishingUser = $user === 'f01' || $userType === 'finishing_operator';
         <?php endif; ?>
 
         <!-- Dyeing Part Start -->
-        <?php if (!$isKnittingUser && !$isFinishingUser): ?>
+        <?php if (!$isKnittingUser && !$isFinishingUser && !$isDepartmentRestrictedUser): ?>
           <!-- Dyeing workflow reports -->
           <div class="col-6 col-md-4 mb-3 d-flex">
             <div class="report-card w-100 dyeing-report-card dyeing-report-card--card">

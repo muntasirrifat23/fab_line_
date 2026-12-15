@@ -58,6 +58,47 @@ if (isset($_POST['login_user'])) {
         exit();
     }
     $finishingQuery->close();
+
+    // Knitting department users use their own account table.
+    $knittingUserQuery = $db->prepare(
+        'SELECT USER_OPERATOR_ID, USER_OPERATOR_DEPT
+         FROM knitting_operator_users
+         WHERE USER_OPERATOR_ID = ? AND USER_OPERATOR_PASSWORD = ?
+         LIMIT 1'
+    );
+    if (!$knittingUserQuery) {
+        error_log('Could not prepare knitting operator user login query: ' . $db->error);
+        http_response_code(500);
+        echo 'SERVER_ERROR';
+        exit();
+    }
+
+    $knittingUserPassword = md5($password);
+    $knittingUserQuery->bind_param('ss', $username, $knittingUserPassword);
+    if (!$knittingUserQuery->execute()) {
+        error_log('Could not execute knitting operator user login query: ' . $knittingUserQuery->error);
+        $knittingUserQuery->close();
+        http_response_code(500);
+        echo 'SERVER_ERROR';
+        exit();
+    }
+
+    $knittingUserResults = $knittingUserQuery->get_result();
+    if ($knittingUserResults && $knittingUserResults->num_rows === 1) {
+        $knittingUserData = $knittingUserResults->fetch_assoc();
+        $_SESSION['username'] = $knittingUserData['USER_OPERATOR_ID'];
+        $_SESSION['user_name'] = $knittingUserData['USER_OPERATOR_ID'];
+        $_SESSION['user_id'] = $knittingUserData['USER_OPERATOR_ID'];
+        $_SESSION['user_type'] = 'knitting_operator_user';
+        $_SESSION['user_operator_id'] = $knittingUserData['USER_OPERATOR_ID'];
+        $_SESSION['user_operator_dept'] = $knittingUserData['USER_OPERATOR_DEPT'];
+        $_SESSION['success'] = 'You are now logged in as knitting department user';
+        $_SESSION['expire_time'] = time() + 60000;
+        $knittingUserQuery->close();
+        echo 'OK';
+        exit();
+    }
+    $knittingUserQuery->close();
     
     // First, check in users table (regular users) – login by USER_ID
     $escapedUsername = mysqli_real_escape_string($db, $username);
