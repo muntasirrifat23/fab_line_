@@ -13,9 +13,6 @@ if (session_status() === PHP_SESSION_NONE) {
 
 $response = ['success' => false, 'message' => 'Failed to save program.'];
 
-// Logged-in user id (username / operator id)
-$uname = isset($_SESSION['username']) ? strtoupper(trim($_SESSION['username'])) : '';
-
 $hostname = 'localhost';
 $username = 'root';
 $password = 'pgadmin';
@@ -30,6 +27,92 @@ if (!$db) {
 }
 
 mysqli_set_charset($db, 'utf8mb4');
+
+$loginId = trim((string) ($_SESSION['username'] ?? ''));
+$userType = strtolower(trim((string) ($_SESSION['user_type'] ?? '')));
+if ($loginId === '') {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'message' => 'Login required.']);
+    mysqli_close($db);
+    exit();
+}
+
+if ($userType === 'knitting_operator_user') {
+    $identitySql = 'SELECT USER_OPERATOR_ID AS UID, USER_OPERATOR_NAME AS UNAME
+                    FROM knitting_operator_users
+                    WHERE USER_OPERATOR_ID = ?
+                    LIMIT 1';
+} elseif ($userType === 'user') {
+    $identitySql = 'SELECT USER_ID AS UID, USER_NAME AS UNAME
+                    FROM users
+                    WHERE USER_ID = ?
+                    LIMIT 1';
+} else {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'message' => 'This account type cannot create a knitting program.']);
+    mysqli_close($db);
+    exit();
+}
+
+$identityStmt = mysqli_prepare($db, $identitySql);
+if (!$identityStmt) {
+    error_log('Unable to prepare knitting program identity lookup: ' . mysqli_error($db));
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => 'Unable to verify the logged-in user.']);
+    mysqli_close($db);
+    exit();
+}
+
+if (!mysqli_stmt_bind_param($identityStmt, 's', $loginId) || !mysqli_stmt_execute($identityStmt)) {
+    error_log('Unable to execute knitting program identity lookup: ' . mysqli_stmt_error($identityStmt));
+    mysqli_stmt_close($identityStmt);
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => 'Unable to verify the logged-in user.']);
+    mysqli_close($db);
+    exit();
+}
+
+$identityResult = mysqli_stmt_get_result($identityStmt);
+if (!$identityResult) {
+    error_log('Unable to read knitting program identity: ' . mysqli_stmt_error($identityStmt));
+    mysqli_stmt_close($identityStmt);
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => 'Unable to verify the logged-in user.']);
+    mysqli_close($db);
+    exit();
+}
+
+$identity = mysqli_fetch_assoc($identityResult);
+mysqli_stmt_close($identityStmt);
+if (!$identity) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'message' => 'The logged-in account could not be found. Please sign in again.']);
+    mysqli_close($db);
+    exit();
+}
+
+$uid = trim((string) $identity['UID']);
+$uname = trim((string) $identity['UNAME']);
+if ($uname === '') {
+    $uname = $uid;
+}
+
+// Keep UID available for old and imported knitting_program schemas.
+$uidColumnResult = mysqli_query($db, "SHOW COLUMNS FROM knitting_program LIKE 'UID'");
+if (!$uidColumnResult) {
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => 'Unable to inspect knitting_program UID column: ' . mysqli_error($db)]);
+    mysqli_close($db);
+    exit();
+}
+$uidColumn = mysqli_fetch_assoc($uidColumnResult);
+mysqli_free_result($uidColumnResult);
+if (!$uidColumn && !mysqli_query($db, 'ALTER TABLE knitting_program ADD COLUMN UID VARCHAR(100) DEFAULT NULL AFTER UNAME')) {
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => 'Unable to add UID to knitting_program: ' . mysqli_error($db)]);
+    mysqli_close($db);
+    exit();
+}
 
 try {
     require_once __DIR__ . '/quantity_precision.php';
@@ -385,8 +468,9 @@ $insertSql = "INSERT INTO knitting_program (
     KNIT_M_DESCRIPTION,
     REMARKS,
     UNAME,
+    UID,
     `CATEGORY`
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
 $stmt = mysqli_prepare($db, $insertSql);
 
@@ -399,6 +483,7 @@ if (!$stmt) {
 }
 
 $insertedCount = 0;
+$insertTypes = str_repeat('s', 6) . 'd' . str_repeat('s', 19);
 
 foreach ($mcnoQtyData as $row) {
     $qty = isset($row['qty']) ? (float)$row['qty'] : 0;
@@ -418,7 +503,7 @@ foreach ($mcnoQtyData as $row) {
 
     mysqli_stmt_bind_param(
         $stmt,
-        "ssssssdssssssssssssssssss",
+        $insertTypes,
         $programNo,
         $booking,
         $sono,
@@ -443,6 +528,7 @@ foreach ($mcnoQtyData as $row) {
         $knitDescription,
         $remarks,
         $uname,
+        $uid,
         $category
     );
 
