@@ -164,17 +164,18 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_status') {
                         <tr>
                             <th>Date</th>
                             <th class="program-no-cell">Program No</th>
-                            <th>PO number</th>
+                            <th>PO Number</th>
+                            <th>Color</th>
+                            <th>Qty (Input)</th>
+                            <th>Qty (Program)</th>
+                            <th>Qty (Remaining)</th>
                             <th>Sono</th>
                             <th>Buyer</th>
                             <th>Style</th>
-                            <th>Color</th>
-                            <th>Material Description</th>
-                            <th>Category</th>
-                            <th>Fgsm</th>
-                            <th>Fdia</th>
+                            <th>Finish GSM</th>
+                            <th>Finish Dia</th>
                             <th>O/T</th>
-                            <th>F Type</th>
+                            <th>Finish Type</th>
                             <th>Yarn Type</th>
                             <th>Customer</th>
                             <th>Yarn Count</th>
@@ -185,9 +186,8 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_status') {
                             <th>Feeder Plan</th>
                             <th>Lot</th>
                             <th>Shift</th>
-                            <th>Input Qty</th>
-                            <th>Qty (Program)</th>
-                            <th>Remaining</th>
+                            <th>Category</th>
+                            <th>Material Description</th>
                         </tr>
                     </thead>
                     <tbody id="tableBody">
@@ -240,12 +240,13 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_status') {
                         '<td>' + esc(formatDate(r.BUDAT)) + '</td>' +
                         '<td class="program-no-cell">' + esc(r.PROGRAM_NO) + '</td>' +
                         '<td class="fw-bold">' + esc(r.PO_NUMBER) + '</td>' +
+                        '<td>' + esc(r.COLOR) + '</td>' +
+                        '<td class="text-center text-dark">' + Number(input).toFixed(3) + '</td>' +
+                        '<td class="text-center fw-bold text-dark">' + Number(qty).toFixed(3) + '</td>' +
+                        '<td class="text-center text-danger fw-bold">' + Number(rem).toFixed(3) + '</td>' +
                         '<td>' + esc(r.SONO) + '</td>' +
                         '<td>' + esc(r.BUYER) + '</td>' +
                         '<td>' + esc(r.STYLE) + '</td>' +
-                        '<td>' + esc(r.COLOR) + '</td>' +
-                        '<td>' + esc(r.KNIT_M_DESCRIPTION) + '</td>' +
-                        '<td><span class="badge text-white" style="background-color:#111827;">' + esc(r.CATEGORY || 'N/A') + '</span></td>' +
                         '<td>' + esc(r.FGSM) + '</td>' +
                         '<td>' + esc(r.FDIA) + '</td>' +
                         '<td>' + esc(r.O_T) + '</td>' +
@@ -256,12 +257,11 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_status') {
                         '<td>' + esc(r.YBRAND) + '</td>' +
                         '<td>' + esc(r.SL) + '</td>' +
                         '<td>' + esc(r.MCDIA) + '</td>' +
-                                                '<td>' + esc(r.FEEDER_PLAN) + '</td>' +
+                        '<td>' + esc(r.FEEDER_PLAN) + '</td>' +
                         '<td>' + esc(r.LOT) + '</td>' +
                         '<td>' + esc(r.SHIFT) + '</td>' +
-                        '<td class="text-center text-dark">' + Number(input).toFixed(3) + '</td>' +
-                        '<td class="text-center fw-bold text-dark">' + Number(qty).toFixed(3) + '</td>' +
-                        '<td class="text-center text-danger fw-bold">' + Number(rem).toFixed(3) + '</td>' +
+                        '<td><span class="badge text-white" style="background-color:#111827;">' + esc(r.CATEGORY || 'N/A') + '</span></td>' +
+                        '<td>' + esc(r.KNIT_M_DESCRIPTION) + '</td>' +
                         '</tr>';
                 });
 
