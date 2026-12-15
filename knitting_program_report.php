@@ -767,12 +767,14 @@
                             <th>Date</th>
                             <th>PO No</th>
                             <th>Program No</th>
+                            <th>Color</th>
+                            <th>QTY (KG)</th>
+                            <th>Shift</th>
                             <th>SONO</th>
                             <th>Buyer</th>
                             <th>Style</th>
                             <th class="text-nowrap">Category</th>
                             <th>Customer</th>
-                            <th>QTY (KG)</th>
                             <th>O / T</th>
                             <th>Finish GSM</th>
                             <th>Finish Dia</th>
@@ -780,12 +782,10 @@
                             <th>Yarn Type</th>
                             <th>Yarn Count</th>
                             <th>Yarn Brand</th>
-                            <th>Color</th>
                             <th>SL/VDQ</th>
                             <th>M/C Dia</th>
                             
                             <th>Feeder Plan</th>
-                            <!-- <th>Shift</th> -->
                             <th>Lot No</th>
                             <th>Program Creation</th>
                             <th>Remarks</th>
@@ -795,7 +795,7 @@
                     </thead>
                     <tbody id="tableBody">
                         <tr>
-                             <td colspan="24" class="state-cell">
+                             <td colspan="25" class="state-cell">
                                  <span class="loading-spinner"></span>
                                  <div class="state-text mt-2">Loading data...</div>
                              </td>
@@ -857,7 +857,7 @@
             updateStats(data);
 
             if (!data || data.length === 0) {
-                tbody.append('<tr><td colspan="24" class="state-cell">' +
+                tbody.append('<tr><td colspan="25" class="state-cell">' +
                     '<i class="fa-regular fa-folder-open state-icon"></i>' +
                     '<div class="state-text">No data found</div></td></tr>');
                 return;
@@ -884,12 +884,14 @@
                 appendCell(formatProgramDate(row.CREATED_DATE));
                 appendCell(row.PO_NUMBER);
                 appendCell(row.PROGRAM_NO);
+                appendCell(row.COLOR);
+                tr.append($('<td class="qty-cell">').text(row.QTY || ''));
+                tr.append($('<td>').html(shiftChip(row.SHIFT)));
                 appendCell(row.SONO);
                 appendCell(row.BUYER);
                 appendCell(row.STYLE);
                 appendCell(row.CATEGORY || 'N/A');
                 appendCell(row.CUSTOMER);
-                tr.append($('<td class="qty-cell">').text(row.QTY || ''));
                 appendCell(row.O_T);
                 appendCell(row.FGSM);
                 appendCell(row.FDIA);
@@ -897,7 +899,6 @@
                 appendCell(row.YTYPE);
                 tr.append($('<td>').text(row.YCOUNT || ''));
                 tr.append($('<td>').text(row.YBRAND || ''));
-                tr.append($('<td>').text(row.COLOR || ''));
                 appendCell(row.SL);
                 appendCell(row.MCDIA);
                 appendCell(row.FEEDER_PLAN);
@@ -910,7 +911,7 @@
 
         function showState(icon, text) {
             updateStats([]);
-            $('#tableBody').html('<tr><td colspan="24" class="state-cell">' +
+            $('#tableBody').html('<tr><td colspan="25" class="state-cell">' +
                 '<i class="' + icon + ' state-icon"></i>' +
                 '<div class="state-text">' + text + '</div></td></tr>');
         }
