@@ -17,12 +17,25 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_status') {
     $where = count($conditions) > 0 ? 'WHERE ' . implode(' AND ', $conditions) : '';
 
     $q = "SELECT p.KPTID, p.PROGRAM_NO, p.CREATED_DATE AS BUDAT, p.PO_NUMBER, p.SONO, p.BUYER, p.STYLE, p.COLOR, p.CATEGORY,
+                 p.KNIT_M_DESCRIPTION,
                  p.FGSM, p.FDIA, p.O_T, p.FTYPE, p.YTYPE, p.CUSTOMER, p.YCOUNT, p.YBRAND, p.SL,
                  p.MCDIA, p.FEEDER_PLAN, p.LOT, p.SHIFT,
                  CAST(p.QTY AS DECIMAL(12,3)) AS QTY,
-                 (SELECT CAST(i.QTY AS DECIMAL(12,3)) FROM knitting_input i WHERE i.PO_NUMBER = p.PO_NUMBER LIMIT 1) AS INPUT_QTY,
-                 (SELECT CAST(i.QTY AS DECIMAL(12,3)) FROM knitting_input i WHERE i.PO_NUMBER = p.PO_NUMBER LIMIT 1)
-                 - (SELECT COALESCE(SUM(CAST(p2.QTY AS DECIMAL(12,3))), 0) FROM knitting_program p2 WHERE p2.PO_NUMBER = p.PO_NUMBER) AS REMAINING_QTY
+                 (SELECT COALESCE(SUM(CAST(i.QTY AS DECIMAL(12,3))), 0)
+                    FROM knitting_input i
+                   WHERE TRIM(COALESCE(i.PO_NUMBER, '')) = TRIM(COALESCE(p.PO_NUMBER, ''))
+                     AND UPPER(TRIM(COALESCE(i.KNIT_M_DESCRIPTION, ''))) = UPPER(TRIM(COALESCE(p.KNIT_M_DESCRIPTION, '')))
+                     AND UPPER(TRIM(COALESCE(i.COLOR, ''))) = UPPER(TRIM(COALESCE(p.COLOR, '')))) AS INPUT_QTY,
+                 (SELECT COALESCE(SUM(CAST(i.QTY AS DECIMAL(12,3))), 0)
+                    FROM knitting_input i
+                   WHERE TRIM(COALESCE(i.PO_NUMBER, '')) = TRIM(COALESCE(p.PO_NUMBER, ''))
+                     AND UPPER(TRIM(COALESCE(i.KNIT_M_DESCRIPTION, ''))) = UPPER(TRIM(COALESCE(p.KNIT_M_DESCRIPTION, '')))
+                     AND UPPER(TRIM(COALESCE(i.COLOR, ''))) = UPPER(TRIM(COALESCE(p.COLOR, ''))))
+                 - (SELECT COALESCE(SUM(CAST(p2.QTY AS DECIMAL(12,3))), 0)
+                      FROM knitting_program p2
+                     WHERE TRIM(COALESCE(p2.PO_NUMBER, '')) = TRIM(COALESCE(p.PO_NUMBER, ''))
+                       AND UPPER(TRIM(COALESCE(p2.KNIT_M_DESCRIPTION, ''))) = UPPER(TRIM(COALESCE(p.KNIT_M_DESCRIPTION, '')))
+                       AND UPPER(TRIM(COALESCE(p2.COLOR, ''))) = UPPER(TRIM(COALESCE(p.COLOR, '')))) AS REMAINING_QTY
            FROM knitting_program p
            $where
            ORDER BY p.KPTID DESC";
@@ -74,6 +87,15 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_status') {
         .status-search-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
         .status-search-row .form-control { flex: 1 1 100%; min-width: 0; }
         .status-search-row .btn { margin: 0 !important; }
+        .program-status-table th,
+        .program-status-table td {
+            white-space: nowrap;
+            vertical-align: middle;
+        }
+        .program-status-table .program-no-cell {
+            white-space: nowrap;
+            min-width: 130px;
+        }
         .program-status-header i,
         .status-search-row i { border: 0 !important; border-width: 0 !important; padding: 0 !important; box-shadow: none !important; }
         @media (max-width: 1100px) {
@@ -137,25 +159,26 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_status') {
 
         <div class="panel">
             <div style="overflow-x:auto;">
-                <table class="table table-bordered table-striped table-hover table-sm">
+                <table class="table table-bordered table-striped table-hover table-sm program-status-table">
                     <thead class="table-dark">
                         <tr>
                             <th>Date</th>
-                            <th>Program No</th>
+                            <th class="program-no-cell">Program No</th>
                             <th>PO number</th>
                             <th>Sono</th>
                             <th>Buyer</th>
                             <th>Style</th>
                             <th>Color</th>
+                            <th>Material Description</th>
                             <th>Category</th>
                             <th>Fgsm</th>
                             <th>Fdia</th>
                             <th>O/T</th>
                             <th>F Type</th>
-                            <th>Y Type</th>
+                            <th>Yarn Type</th>
                             <th>Customer</th>
-                            <th>Y Count</th>
-                            <th>Y Brand</th>
+                            <th>Yarn Count</th>
+                            <th>Yarn Brand</th>
                             <th>SL</th>
                             <th>MC Dia</th>
                             
@@ -184,31 +207,44 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_status') {
             $.get(url, function(resp) {
                 if (!resp || !resp.success || !resp.data || resp.data.length === 0) {
                     $('#tableBody').html('<tr><td colspan="25" class="text-center small-muted">No data found</td></tr>');
-                    renderStats(0, 0, 0);
+                    renderStats(0, 0, 0, 0);
                     return;
                 }
 
                 var rows = resp.data;
-                var tInput = 0, tProg = 0, totalRows = rows.length;
+                var tInput = 0, tProg = 0, tRemaining = 0;
                 var inputAdded = {};
+                var poNumbers = {};
 
                 var tbody = '';
                 rows.forEach(function(r) {
                     var qty = r.QTY || 0;
                     var input = r.INPUT_QTY || 0;
                     var rem = r.REMAINING_QTY || 0;
+                    var poKey = normalizeKey(r.PO_NUMBER);
+                    var targetKey = JSON.stringify([
+                        poKey,
+                        normalizeKey(r.KNIT_M_DESCRIPTION),
+                        normalizeKey(r.COLOR)
+                    ]);
 
                     tProg += qty;
-                    if (!inputAdded[r.PO_NUMBER]) { inputAdded[r.PO_NUMBER] = true; tInput += input; }
+                    if (poKey) poNumbers[poKey] = true;
+                    if (!inputAdded[targetKey]) {
+                        inputAdded[targetKey] = true;
+                        tInput += input;
+                        tRemaining += rem;
+                    }
 
                     tbody += '<tr>' +
-                        '<td>' + esc(r.BUDAT) + '</td>' +
-                        '<td>' + esc(r.PROGRAM_NO) + '</td>' +
+                        '<td>' + esc(formatDate(r.BUDAT)) + '</td>' +
+                        '<td class="program-no-cell">' + esc(r.PROGRAM_NO) + '</td>' +
                         '<td class="fw-bold">' + esc(r.PO_NUMBER) + '</td>' +
                         '<td>' + esc(r.SONO) + '</td>' +
                         '<td>' + esc(r.BUYER) + '</td>' +
                         '<td>' + esc(r.STYLE) + '</td>' +
                         '<td>' + esc(r.COLOR) + '</td>' +
+                        '<td>' + esc(r.KNIT_M_DESCRIPTION) + '</td>' +
                         '<td><span class="badge text-white" style="background-color:#111827;">' + esc(r.CATEGORY || 'N/A') + '</span></td>' +
                         '<td>' + esc(r.FGSM) + '</td>' +
                         '<td>' + esc(r.FDIA) + '</td>' +
@@ -229,21 +265,30 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_status') {
                         '</tr>';
                 });
 
-                renderStats(totalRows, tInput, tProg);
+                renderStats(Object.keys(poNumbers).length, tInput, tProg, tRemaining);
                 $('#tableBody').html(tbody);
             }, 'json').fail(function() {
                     $('#tableBody').html('<tr><td colspan="25" class="text-center text-danger small-muted">Error loading data</td></tr>');
             });
         }
 
-        function renderStats(totalPO, totalInput, totalProg) {
-            var totalRem = Math.max(totalInput - totalProg, 0);
+        function renderStats(totalPO, totalInput, totalProg, totalRem) {
             $('#statCards').html(
                 '<div class="stat-card blue"><div class="stat-label">Total PO</div><div class="stat-value">' + totalPO + '</div></div>' +
                 '<div class="stat-card gray"><div class="stat-label">Total Input QTY</div><div class="stat-value">' + totalInput.toFixed(3) + '</div></div>' +
                 '<div class="stat-card green"><div class="stat-label">Total Program QTY</div><div class="stat-value">' + totalProg.toFixed(3) + '</div></div>' +
                 '<div class="stat-card red"><div class="stat-label">Total Remaining</div><div class="stat-value">' + totalRem.toFixed(3) + '</div></div>'
             );
+        }
+
+        function normalizeKey(value) {
+            return String(value == null ? '' : value).trim().toUpperCase();
+        }
+
+        function formatDate(value) {
+            var datePart = String(value == null ? '' : value).trim().slice(0, 10);
+            var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(datePart);
+            return match ? match[3] + '-' + match[2] + '-' + match[1] : datePart;
         }
 
         function esc(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
