@@ -21,11 +21,11 @@ $isStoreDepartment = ($userType === 'knitting_operator_user' && $userOperatorDep
 $isDepartmentRestrictedUser = !$isK01Equivalent
   && ($isProgrammerDepartment || $isKnitCardDepartment || $isStoreDepartment);
 $isKnittingOperator = $userType === 'operator';
-$isKnittingQc = $userType === 'qc';
+$isKnittingQc = $userType === 'qc' || $userType === 'user' && $user === 'kqc';
 $isDyeingUser = in_array($user, array('d01', 'd02', 'd03', 'd04'), true)
   || in_array($userType, array('dyeing_operator', 'dyeing_operator_user'), true);
 $isMachineReportUser = in_array($user, array('k01', 'admin'), true) || $isPpqOperator || $isKnitCardDepartment || $isK01Equivalent;
-$isKnittingUser = $user === 'k01' || $isPpqOperator || $isK01Equivalent || in_array($userType, array('operator', 'qc'), true);
+$isKnittingUser = $user === 'k01' || $isPpqOperator || $isK01Equivalent || $isKnittingOperator || $isKnittingQc;
 $isFinishingUser = $user === 'f01' || $userType === 'finishing_operator';
 
 // $adminUsers = ['admin', 'ppq30', 'ppq34', 'ppq70'];

@@ -27,8 +27,8 @@ $isDepartmentRestrictedUser = $userType === 'knitting_operator_user'
 $allowedDepartmentActions = $isDepartmentRestrictedUser ? $departmentMenus[$userOperatorDept] : array();
 $isKnittingMcnoAdmin = in_array($userId, array('k01', 'admin'), true) || $isPpqOperator || $isK01Equivalent;
 $isKnittingOperator = $userType === 'operator';
-$isKnittingQc = $userType === 'qc';
-$isKnittingUser = $userId === 'k01' || $isPpqOperator || $isK01Equivalent || in_array($userType, array('operator', 'qc'), true);
+$isKnittingQc = $userType === 'qc' || $userType === 'user' && $userId === 'kqc';
+$isKnittingUser = $userId === 'k01' || $isPpqOperator || $isK01Equivalent || $isKnittingOperator || $isKnittingQc;
 $isDyeingUser = in_array($userId, array('d01', 'd02', 'd03', 'd04'), true)
     || in_array($userType, array('dyeing_operator', 'dyeing_operator_user'), true);
 $isFinishingUser = $userId === 'f01' || $userType === 'finishing_operator';
@@ -37,7 +37,7 @@ $restrictedMenusByUserId = array(
     'kpg' => array('knitting_program'),
     'kcard' => array('knit_card'),
     'kpro' => array('knitting_production'),
-    'kqc' => array('knitting_inspection'),
+    'kqc' => array('knitting_inspection', 'report'),
     'kstore' => array('knitting_store_zone', 'knitting_store', 'knitting_data_transfer', 'knitting_roll_split', 'knitting_batch_delivery', 'report'),
     'kbd' => array('knitting_batch_delivery')
 );
