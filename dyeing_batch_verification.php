@@ -189,12 +189,27 @@ ensureDyeingBatchLineIdColumn($db, 'dyeing_batch_verification');
                                END AS VERIFICATION_STATUS
                         FROM knitting_batch_delivery d
                         LEFT JOIN dyeing_batch_verification v
-                            ON v.BCARD = d.BCARD AND v.BATCH_LINE_ID = d.BATCH_LINE_ID
+                            ON v.BCARD = d.BCARD
+                           AND (
+                               (d.BATCH_LINE_ID IS NOT NULL AND v.BATCH_LINE_ID = d.BATCH_LINE_ID)
+                               OR (
+                                   d.BATCH_LINE_ID IS NULL
+                                   AND v.BATCH_LINE_ID IS NULL
+                                   AND TRIM(v.ROLL) = TRIM(d.ROLL)
+                               )
+                           )
                            AND v.DCOUNT = (
                                SELECT MAX(v2.DCOUNT)
                                FROM dyeing_batch_verification v2
                                WHERE v2.BCARD = d.BCARD
-                                 AND v2.BATCH_LINE_ID = d.BATCH_LINE_ID
+                                 AND (
+                                     (d.BATCH_LINE_ID IS NOT NULL AND v2.BATCH_LINE_ID = d.BATCH_LINE_ID)
+                                     OR (
+                                         d.BATCH_LINE_ID IS NULL
+                                         AND v2.BATCH_LINE_ID IS NULL
+                                         AND TRIM(v2.ROLL) = TRIM(d.ROLL)
+                                     )
+                                 )
                            )";
         } else {
             $sql = "SELECT d.ROLL, d.BCARD, d.PO_NUMBER, d.COLOR,
