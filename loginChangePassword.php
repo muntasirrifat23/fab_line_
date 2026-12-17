@@ -79,6 +79,32 @@ if (isset($_POST['change_password'])) {
     exit;
   }
 
+  // Dyeing department accounts use their own table when it is provisioned.
+  $dyeingUserTableResult = $db->query("SHOW TABLES LIKE 'dyeing_operator_users'");
+  if (!$dyeingUserTableResult) {
+    echo 'Failed to update password';
+    exit;
+  }
+  $hasDyeingUserTable = $dyeingUserTableResult->num_rows > 0;
+  $dyeingUserTableResult->free();
+  if ($hasDyeingUserTable) {
+    $result = change_password_in_table(
+      $db,
+      'dyeing_operator_users',
+      'DUSER_OPERATOR_ID',
+      'DUSER_OPERATOR_PASSWORD',
+      $username,
+      $oldp,
+      $newp
+    );
+    if ($result !== 'not_found') {
+      if ($result === 'OK') echo 'OK';
+      elseif ($result === 'wrong_old') echo 'Old password not correct';
+      else echo 'Failed to update password';
+      exit;
+    }
+  }
+
   // 1) users table
   $result = change_password_in_table($db, 'users', 'USER_ID', 'password', $username, $oldp, $newp);
   if ($result !== 'not_found') {

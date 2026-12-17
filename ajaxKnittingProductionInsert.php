@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 ob_start();
 error_reporting(E_ALL);
 ini_set('display_errors', 0);
@@ -6,7 +6,26 @@ ini_set('log_errors', 1);
 
 header('Content-Type: application/json; charset=utf-8');
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
-session_start();
+
+set_exception_handler(function ($e) {
+    error_log('Knitting production insert error: ' . $e->getMessage());
+    if (ob_get_length()) {
+        ob_clean();
+    }
+    if (!headers_sent()) {
+        http_response_code(500);
+        header('Content-Type: application/json; charset=utf-8');
+    }
+    echo json_encode([
+        'success' => false,
+        'message' => 'Server error while saving production.'
+    ]);
+    exit;
+});
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 require_once "config.php";
 require_once "quantity_precision.php";
@@ -92,6 +111,9 @@ $knit_material_code = val("knit_material_code");
 $knit_m_des   = val("knit_m_desc") ? val("knit_m_desc") : val("knit_m_description");
 $pqtyRaw      = val("pqty");
 $pqty         = is_numeric($pqtyRaw) ? (float) $pqtyRaw : 0.0;
+
+// Normalize numeric fields for strict SQL modes
+$sl_vdq = ($sl_vdq !== '' && is_numeric($sl_vdq)) ? number_format((float)$sl_vdq, 2, '.', '') : '0.00';
 
 if ($pqty <= 0 || !is_finite($pqty) || !preg_match('/^(?:\d+(?:\.\d{1,3})?|\.\d{1,3})$/', $pqtyRaw)) {
     echo json_encode([

@@ -100,6 +100,58 @@ if (isset($_POST['login_user'])) {
     }
     $knittingUserQuery->close();
 
+    // Dyeing department users may be managed in a separate account table.
+    $dyeingUserTableResult = $db->query("SHOW TABLES LIKE 'dyeing_operator_users'");
+    if (!$dyeingUserTableResult) {
+        error_log('Could not inspect dyeing operator user table: ' . $db->error);
+        http_response_code(500);
+        echo 'SERVER_ERROR';
+        exit();
+    }
+
+    $hasDyeingUserTable = $dyeingUserTableResult->num_rows > 0;
+    $dyeingUserTableResult->free();
+    if ($hasDyeingUserTable) {
+        $dyeingUserQuery = $db->prepare(
+            'SELECT DUSER_OPERATOR_ID, DUSER_OPERATOR_DEPT
+             FROM dyeing_operator_users
+             WHERE DUSER_OPERATOR_ID = ? AND DUSER_OPERATOR_PASSWORD = ?
+             LIMIT 1'
+        );
+        if (!$dyeingUserQuery) {
+            error_log('Could not prepare dyeing operator user login query: ' . $db->error);
+            http_response_code(500);
+            echo 'SERVER_ERROR';
+            exit();
+        }
+
+        $dyeingUserPassword = md5($password);
+        $dyeingUserQuery->bind_param('ss', $username, $dyeingUserPassword);
+        if (!$dyeingUserQuery->execute()) {
+            error_log('Could not execute dyeing operator user login query: ' . $dyeingUserQuery->error);
+            $dyeingUserQuery->close();
+            http_response_code(500);
+            echo 'SERVER_ERROR';
+            exit();
+        }
+
+        $dyeingUserResults = $dyeingUserQuery->get_result();
+        if ($dyeingUserResults && $dyeingUserResults->num_rows === 1) {
+            $dyeingUserData = $dyeingUserResults->fetch_assoc();
+            $_SESSION['username'] = $dyeingUserData['DUSER_OPERATOR_ID'];
+            $_SESSION['user_name'] = $dyeingUserData['DUSER_OPERATOR_ID'];
+            $_SESSION['user_type'] = 'dyeing_operator_user';
+            $_SESSION['dyeing_user_operator_id'] = $dyeingUserData['DUSER_OPERATOR_ID'];
+            $_SESSION['dyeing_user_operator_dept'] = $dyeingUserData['DUSER_OPERATOR_DEPT'];
+            $_SESSION['success'] = 'You are now logged in as dyeing department user';
+            $_SESSION['expire_time'] = time() + 60000;
+            $dyeingUserQuery->close();
+            echo 'OK';
+            exit();
+        }
+        $dyeingUserQuery->close();
+    }
+
     // Dedicated QC accounts must retain their QC role even if the ID also exists in users.
     $qcQuery = $db->prepare(
         'SELECT KNITTING_QC_ID, KNITTING_QC_NAME

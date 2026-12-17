@@ -2233,7 +2233,9 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
             method: "POST",
 
             headers: {
-              "Content-Type": "application/json"
+              "Content-Type": "application/json",
+              "Accept": "application/json",
+              "X-Requested-With": "XMLHttpRequest"
             },
 
             body: JSON.stringify(payload)
@@ -2243,10 +2245,22 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
           .then(async res => {
 
             const txt = await res.text();
+            console.log('Production save response:', txt);
 
-            console.log(txt);
+            const cleaned = String(txt || '').replace(/^\uFEFF/, '').trim();
+            if (!cleaned) {
+              throw new Error(res.ok ? 'Empty server response while saving production.' : ('Server error (' + res.status + ') while saving production.'));
+            }
+            if (cleaned === 'SESSION_EXPIRED') {
+              throw new Error('Session expired. Please login again.');
+            }
 
-            return JSON.parse(txt);
+            try {
+              return JSON.parse(cleaned);
+            } catch (e) {
+              const preview = cleaned.slice(0, 120);
+              throw new Error('Invalid server response while saving production: ' + preview);
+            }
 
           })
 

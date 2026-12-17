@@ -7,21 +7,26 @@ if (!isset($_SESSION['username'])) {
 
 $user = strtolower(trim((string) ($_SESSION['username'] ?? '')));
 $userType = strtolower(trim((string) ($_SESSION['user_type'] ?? '')));
+$isKstoreUser = $userType === 'user' && $user === 'kstore';
 $userOperatorDept = strtolower(trim((string) ($_SESSION['user_operator_dept'] ?? '')));
+$dyeingOperatorDept = strtolower(trim((string) ($_SESSION['dyeing_user_operator_dept'] ?? '')));
 $isK01Equivalent = $userType === 'knitting_operator_user'
   && in_array($user, array('2581', '3057'), true);
+$isDyeingBatchUser = $userType === 'dyeing_operator_user' && $dyeingOperatorDept === 'batch';
 $isPpqOperator = $userType === 'knitting_operator_user' && $userOperatorDept === 'ppq';
-$isProgrammerDepartment = $userType === 'knitting_operator_user' && $userOperatorDept === 'programmer';
+$isProgrammerDepartment = $userType === 'knitting_operator_user'
+  && in_array($userOperatorDept, array('programmer', 'r&d', 'sub-contract'), true);
 $isKnitCardDepartment = $userType === 'knitting_operator_user' && $userOperatorDept === 'production/knitting card';
-$isStoreDepartment = $userType === 'knitting_operator_user' && $userOperatorDept === 'store';
+$isStoreDepartment = ($userType === 'knitting_operator_user' && $userOperatorDept === 'store')
+  || $isKstoreUser;
 $isDepartmentRestrictedUser = !$isK01Equivalent
   && ($isProgrammerDepartment || $isKnitCardDepartment || $isStoreDepartment);
 $isKnittingOperator = $userType === 'operator';
-$isKnittingQc = $userType === 'qc';
+$isKnittingQc = $userType === 'qc' || $userType === 'user' && $user === 'kqc';
 $isDyeingUser = in_array($user, array('d01', 'd02', 'd03', 'd04'), true)
-  || $userType === 'dyeing_operator';
+  || in_array($userType, array('dyeing_operator', 'dyeing_operator_user'), true);
 $isMachineReportUser = in_array($user, array('k01', 'admin'), true) || $isPpqOperator || $isKnitCardDepartment || $isK01Equivalent;
-$isKnittingUser = $user === 'k01' || $isPpqOperator || $isK01Equivalent || in_array($userType, array('operator', 'qc'), true);
+$isKnittingUser = $user === 'k01' || $isPpqOperator || $isK01Equivalent || $isKnittingOperator || $isKnittingQc;
 $isFinishingUser = $user === 'f01' || $userType === 'finishing_operator';
 
 // $adminUsers = ['admin', 'ppq30', 'ppq34', 'ppq70'];
@@ -398,6 +403,8 @@ $isFinishingUser = $user === 'f01' || $userType === 'finishing_operator';
           echo 'Finished Production Report';
         } elseif ($isKnittingOperator) {
           echo 'Knitting Report Section';
+        } elseif ($isDyeingBatchUser) {
+          echo 'Batch Report Section';
         } else {
           echo $isDyeingUser ? 'Dyeing Report Section' : 'Knitting Report Section';
         }
@@ -414,6 +421,39 @@ $isFinishingUser = $user === 'f01' || $userType === 'finishing_operator';
                   <span class="floor-text">
                     <span>Finished Production Report</span>
                   </span>
+                </button>
+              </form>
+            </div>
+          </div>
+        <?php endif; ?>
+
+        <?php if ($isDyeingBatchUser): ?>
+          <div class="col-6 col-md-4 mb-3 d-flex">
+            <div class="report-card w-100 knitting-report-card knitting-report-card--store">
+              <form method="POST" action="knitting_store_report.php" class="h-100 w-100">
+                <button type="submit" class="btn btn-report">
+                  <i class="fa-solid fa-warehouse card-btn"></i>
+                  <span class="floor-text"><span>Store Report</span></span>
+                </button>
+              </form>
+            </div>
+          </div>
+          <div class="col-6 col-md-4 mb-3 d-flex">
+            <div class="report-card w-100 knitting-report-card knitting-report-card--card">
+              <form method="POST" action="dyeing_batch_card_report.php" class="h-100 w-100">
+                <button type="submit" class="btn btn-report">
+                  <i class="fa-solid fa-id-card card-btn"></i>
+                  <span class="floor-text"><span>Batch Card Report</span></span>
+                </button>
+              </form>
+            </div>
+          </div>
+          <div class="col-6 col-md-4 mb-3 d-flex">
+            <div class="report-card w-100 knitting-report-card knitting-report-card--delivery">
+              <form method="POST" action="knitting_batch_delivery_report.php" class="h-100 w-100">
+                <button type="submit" class="btn btn-report">
+                  <i class="fa-solid fa-truck card-btn"></i>
+                  <span class="floor-text"><span>Knitting Batch Delivery</span></span>
                 </button>
               </form>
             </div>
@@ -644,7 +684,7 @@ $isFinishingUser = $user === 'f01' || $userType === 'finishing_operator';
         <?php endif; ?>
 
         <!-- Dyeing Part Start -->
-        <?php if (!$isKnittingUser && !$isFinishingUser && !$isDepartmentRestrictedUser): ?>
+        <?php if (!$isKnittingUser && !$isFinishingUser && !$isDepartmentRestrictedUser && !$isDyeingBatchUser): ?>
           <!-- Dyeing workflow reports -->
           <div class="col-6 col-md-4 mb-3 d-flex">
             <div class="report-card w-100 dyeing-report-card dyeing-report-card--card">
