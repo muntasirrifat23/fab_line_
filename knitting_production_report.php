@@ -78,7 +78,7 @@
         }
 
         .report-table {
-            min-width: 1700px;
+            min-width: 1800px;
             margin-bottom: 0;
         }
 
@@ -177,8 +177,8 @@
 
         .pdf-item {
             grid-column: span 2;
-            font-size: 26px;
-            font-weight: 800;
+            font-size: 28px;
+            font-weight: 600;
             line-height: 1.15;
             margin-left: 3px;
             padding: 3px 0;
@@ -193,13 +193,18 @@
             grid-column: 1 / -1;
         }
 
+        .pdf-item.pdf-yarn-lot {
+            white-space: normal;
+            height: 2.3em;
+        }
+
         .pdf-top-detail {
             max-width: 100%;
         }
 
         .pdf-label,
         .pdf-value {
-            font-weight: 800;
+            font-weight: 600;
             color: #000000;
         }
 
@@ -476,13 +481,14 @@
                                 <th>YARN COUNT</th>
                                 <th>YARN BRAND</th>
                                 <th>YARN LOT</th>
+                                <th>SL</th>
                                 <th>CATEGORY</th>
                                 <th>OP NAME</th>
                             </tr>
                         </thead>
                         <tbody id="tableBody">
                             <tr>
-                                <td colspan="21" class="text-center small-muted">Loading data...</td>
+                                <td colspan="22" class="text-center small-muted">Loading data...</td>
                             </tr>
                         </tbody>
                     </table>
@@ -539,14 +545,14 @@
                 ['F. TYPE', row.FABRICS_TYPE, 'vertical'],
                 ['Y. COUNT', row.YARN_COUNT, 'vertical'],
                 ['Y. BRAND', row.YBRAND],
-                ['SL', row.SL_VDQ],
-                ['Y. LOT', row.YARN_LOT, 'vertical'],
+                ['SL', getSlVdq(row)],
+                ['Y. LOT', row.YARN_LOT, 'vertical', 'yarn-lot'],
                 ['CATEGORY', row.CATEGORY, 'vertical']
             ];
 
             var rowsHTML = fieldHTML.map(function(f) {
                 var val = (f[1] === null || f[1] === undefined) ? '' : f[1];
-                return '<div class="pdf-item' + (f[2] ? ' pdf-' + f[2] : '') + '"><span class="pdf-label">' + f[0] + ':</span> <span class="pdf-value">' + escapeLabelValue(val) + '</span></div>';
+                return '<div class="pdf-item' + (f[2] ? ' pdf-' + f[2] : '') + (f[3] ? ' pdf-' + f[3] : '') + '"><span class="pdf-label">' + f[0] + ':</span> <span class="pdf-value">' + escapeLabelValue(val) + '</span></div>';
             }).join('');
 
             var content = '' +
@@ -605,8 +611,20 @@
             return tempDiv;
         }
 
+        function getSlVdq(row) {
+            var value = row.SL_VDQ;
+            var valueText = String(value === null || value === undefined ? '' : value).trim();
+            var cardValue = row.CARD_SL_VDQ;
+            var cardValueText = String(cardValue === null || cardValue === undefined ? '' : cardValue).trim();
+            if ((!valueText || /^[-+]?0+(?:\.0+)?$/.test(valueText)) && cardValueText !== '') {
+                return cardValue;
+            }
+            return value;
+        }
+
         function fitPrintableText(element, minimumFontSize) {
             if (!element) return;
+            if (element.classList.contains('pdf-yarn-lot')) return;
 
             var fontSize = parseFloat(window.getComputedStyle(element).fontSize) || 30;
             var minSize = minimumFontSize || 12;
@@ -728,7 +746,7 @@
             var tbody = $('#tableBody');
             tbody.empty();
             if (!data || data.length === 0) {
-                tbody.append('<tr><td colspan="21" class="text-center small-muted">No Roll Or PO No found</td></tr>');
+                tbody.append('<tr><td colspan="22" class="text-center small-muted">No Roll Or PO No found</td></tr>');
                 return;
             }
 
@@ -769,6 +787,8 @@
                 tr.append($('<td>').text(row.YARN_COUNT || ''));
                 tr.append($('<td>').text(row.YBRAND || ''));
                 tr.append($('<td>').text(row.YARN_LOT || ''));
+                var slValue = getSlVdq(row);
+                tr.append($('<td>').text(slValue === null || slValue === undefined ? '' : slValue));
                 tr.append($('<td>').text(row.CATEGORY || ''));
                 tr.append($('<td>').text(row.UNAME || ''));
                 tbody.append(tr);
@@ -798,13 +818,13 @@
                         renderTableRows(resp.data);
                     } else {
                         $('#tableBody').html(
-                            '<tr><td colspan="21" class="text-center small-muted">No data found</td></tr>'
+                            '<tr><td colspan="22" class="text-center small-muted">No data found</td></tr>'
                         );
                     }
                 })
                 .fail(function() {
                     $('#tableBody').html(
-                        '<tr><td colspan="21" class="text-center text-danger">Error searching</td></tr>'
+                        '<tr><td colspan="22" class="text-center text-danger">Error searching</td></tr>'
                     );
                 })
                 .always(function() {
@@ -815,7 +835,7 @@
         }
 
         function loadAll() {
-            $('#tableBody').html('<tr><td colspan="21" class="text-center small-muted">Loading data...</td></tr>');
+            $('#tableBody').html('<tr><td colspan="22" class="text-center small-muted">Loading data...</td></tr>');
             $.ajax({
                     url: 'ajaxKnittingProduction_Report.php',
                     dataType: 'json',
@@ -823,10 +843,10 @@
                 })
                 .done(function(resp) {
                     if (resp && resp.success) renderTableRows(resp.data);
-                    else $('#tableBody').html('<tr><td colspan="21" class="text-center small-muted">No data returned</td></tr>');
+                    else $('#tableBody').html('<tr><td colspan="22" class="text-center small-muted">No data returned</td></tr>');
                 })
                 .fail(function() {
-                    $('#tableBody').html('<tr><td colspan="21" class="text-center text-danger">Error loading data</td></tr>');
+                    $('#tableBody').html('<tr><td colspan="22" class="text-center text-danger">Error loading data</td></tr>');
                 });
         }
 

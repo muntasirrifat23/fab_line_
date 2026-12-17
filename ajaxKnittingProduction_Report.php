@@ -40,7 +40,11 @@ $query = "SELECT p.*,
                        WHERE TRIM(k.KNITCARD) = TRIM(p.KNITCARD)
                        LIMIT 1),
                      NULLIF(TRIM(p.LOT_NO), '')
-                 ) AS YARN_LOT
+                 ) AS YARN_LOT,
+                 (SELECT NULLIF(TRIM(k.SL), '')
+                    FROM knit_card k
+                   WHERE TRIM(k.KNITCARD) = TRIM(p.KNITCARD)
+                   LIMIT 1) AS CARD_SL_VDQ
           FROM knitting_production p 
           $where 
           ORDER BY p.PID DESC";

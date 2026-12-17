@@ -60,3 +60,58 @@ if (!function_exists('ensureThreeDecimalQuantity')) {
         }
     }
 }
+
+if (!function_exists('ensureStringValueColumn')) {
+    function ensureStringValueColumn(mysqli $db, string $tableName, string $columnName): void
+    {
+        $allowedColumns = [
+            'knitting_production' => ['SL_VDQ'],
+        ];
+        if (!isset($allowedColumns[$tableName]) || !in_array($columnName, $allowedColumns[$tableName], true)) {
+            throw new InvalidArgumentException('Unsupported string-value column.');
+        }
+
+        $result = $db->query("SHOW COLUMNS FROM `{$tableName}`");
+        if (!$result) {
+            throw new RuntimeException('Unable to inspect ' . $tableName . '.' . $columnName . ': ' . $db->error);
+        }
+
+        $column = null;
+        while ($candidate = $result->fetch_assoc()) {
+            if (($candidate['Field'] ?? '') === $columnName) {
+                $column = $candidate;
+                break;
+            }
+        }
+        $result->free();
+        if (!$column) {
+            throw new RuntimeException('Required column ' . $tableName . '.' . $columnName . ' was not found.');
+        }
+
+        $type = strtolower((string)($column['Type'] ?? ''));
+        $isTextType = preg_match('/^(?:tinytext|text|mediumtext|longtext)$/', $type) === 1;
+        $isWideCharacterType = preg_match('/^(?:var)?char\((\d+)\)/', $type, $matches) === 1
+            && (int)$matches[1] >= 500;
+        if ($isTextType || $isWideCharacterType) {
+            return;
+        }
+
+        $nullable = strtoupper((string)($column['Null'] ?? 'NO')) === 'YES';
+        $nullClause = $nullable ? ' NULL' : ' NOT NULL';
+        $defaultClause = '';
+        if (array_key_exists('Default', $column)) {
+            if ($column['Default'] === null) {
+                if ($nullable) {
+                    $defaultClause = ' DEFAULT NULL';
+                }
+            } else {
+                $defaultClause = " DEFAULT '" . $db->real_escape_string((string)$column['Default']) . "'";
+            }
+        }
+
+        $sql = "ALTER TABLE `{$tableName}` MODIFY COLUMN `{$columnName}` VARCHAR(500){$nullClause}{$defaultClause}";
+        if (!$db->query($sql)) {
+            throw new RuntimeException('Unable to preserve full values in ' . $tableName . '.' . $columnName . ': ' . $db->error);
+        }
+    }
+}

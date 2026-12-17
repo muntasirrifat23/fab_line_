@@ -14,10 +14,11 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_roll') {
 
   try {
     ensureThreeDecimalQuantity($db, 'knitting_production', 'PQTY');
+    ensureStringValueColumn($db, 'knitting_production', 'SL_VDQ');
   } catch (Throwable $error) {
-    error_log('Unable to prepare knitting production quantity precision: ' . $error->getMessage());
+    error_log('Unable to prepare knitting production storage: ' . $error->getMessage());
     http_response_code(500);
-    echo json_encode(['success' => false, 'error' => 'Unable to prepare production quantity storage.']);
+    echo json_encode(['success' => false, 'error' => 'Unable to prepare production storage.']);
     exit();
   }
 
@@ -2380,6 +2381,12 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
 
       function renderLabelAndPrint(row) {
         var roll = row.ROLL || window.__kpSavedRoll || '';
+        var slValue = row.SL_VDQ;
+        var slText = String(slValue === null || slValue === undefined ? '' : slValue).trim();
+        var cardSlText = String(row.CARD_SL_VDQ === null || row.CARD_SL_VDQ === undefined ? '' : row.CARD_SL_VDQ).trim();
+        if ((!slText || /^[-+]?0+(?:\.0+)?$/.test(slText)) && cardSlText !== '') {
+          slValue = cardSlText;
+        }
 
         var fieldHTML = [
           ['Shift', row.SHIFT],
@@ -2396,12 +2403,12 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
           ['F. TYPE', row.FABRICS_TYPE, 'vertical'],
           ['Y. COUNT', row.YARN_COUNT, 'vertical'],
           ['Y. BRAND', row.YBRAND],
-          ['SL', row.SL_VDQ],
-          ['Y. LOT', row.YARN_LOT, 'vertical'],
+          ['SL', slValue],
+          ['Y. LOT', row.YARN_LOT, 'vertical', 'yarn-lot'],
           ['CATEGORY', row.CATEGORY, 'vertical']
         ].map(function(f) {
           var val = (f[1] === null || f[1] === undefined) ? '' : f[1];
-          return '<div class="pdf-item' + (f[2] ? ' pdf-' + f[2] : '') + '"><span class="pdf-label">' + f[0] + ':</span> <span class="pdf-value">' + escHtml(val) + '</span></div>';
+          return '<div class="pdf-item' + (f[2] ? ' pdf-' + f[2] : '') + (f[3] ? ' pdf-' + f[3] : '') + '"><span class="pdf-label">' + f[0] + ':</span> <span class="pdf-value">' + escHtml(val) + '</span></div>';
         }).join('');
 
         var content = '' +
@@ -2457,13 +2464,15 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
         var style = document.createElement('style');
         style.textContent = '' +
           '.pdf-grid{display:grid;grid-template-columns:repeat(4,1fr);column-gap:8px;row-gap:2px;background:#ffffff;}' +
-          '.pdf-item{grid-column:span 2;font-size:26px;font-weight:800;line-height:1.15;margin-left:3px;padding:3px 0;word-break:break-word;background:#ffffff;color:#000000;white-space:nowrap;overflow:hidden;}' +
+          '.pdf-item{grid-column:span 2;font-size:28px;font-weight:600;line-height:1.15;margin-left:3px;padding:3px 0;word-break:break-word;background:#ffffff;color:#000000;white-space:nowrap;overflow:hidden;}' +
           '.pdf-item.pdf-vertical{grid-column:1 / -1;}' +
+          '.pdf-item.pdf-yarn-lot{white-space:normal;height:2.3em;}' +
           '.pdf-top-detail{max-width:100%;}' +
-          '.pdf-label,.pdf-value{font-weight:800;color:#000000;text-transform:uppercase;}';
+          '.pdf-label,.pdf-value{font-weight:600;color:#000000;text-transform:uppercase;}';
         document.body.appendChild(style);
 
         tempDiv.querySelectorAll('.pdf-top-detail, .pdf-item').forEach(function(item) {
+          if (item.classList.contains('pdf-yarn-lot')) return;
           var fontSize = parseFloat(window.getComputedStyle(item).fontSize) || 26;
           item.style.whiteSpace = 'nowrap';
           item.style.overflow = 'hidden';

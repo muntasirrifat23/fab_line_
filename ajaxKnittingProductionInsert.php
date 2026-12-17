@@ -49,12 +49,13 @@ if (!isset($_SESSION['username'])) {
 
 try {
     ensureThreeDecimalQuantity($db, 'knitting_production', 'PQTY');
+    ensureStringValueColumn($db, 'knitting_production', 'SL_VDQ');
 } catch (Throwable $error) {
-    error_log('Unable to prepare knitting production quantity precision: ' . $error->getMessage());
+    error_log('Unable to prepare knitting production storage: ' . $error->getMessage());
     http_response_code(500);
     echo json_encode([
         "success" => false,
-        "message" => "Unable to prepare production quantity storage."
+        "message" => "Unable to prepare production storage."
     ]);
     exit;
 }
