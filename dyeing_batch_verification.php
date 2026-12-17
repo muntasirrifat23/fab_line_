@@ -126,9 +126,9 @@ ensureDyeingBatchLineIdColumn($db, 'dyeing_batch_verification');
             $sql = "SELECT d.ROLL, d.BCARD,
                                COALESCE(v.PO_NUMBER, d.PO_NUMBER) AS PO_NUMBER,
                                COALESCE(v.COLOR, d.COLOR) AS COLOR,
-                               COALESCE(v.BODY_QTY, d.BODY_QTY) AS BODY_QTY,
-                               COALESCE(v.RIB_QTY, d.RIB_QTY) AS RIB_QTY,
-                               COALESCE(v.NECK_QTY, d.NECK_QTY) AS NECK_QTY,
+                               COALESCE(v.BODY_QTY, d.BODY_QTY, 0) AS BODY_QTY,
+                               COALESCE(v.RIB_QTY, d.RIB_QTY, 0) AS RIB_QTY,
+                               COALESCE(v.NECK_QTY, d.NECK_QTY, 0) AS NECK_QTY,
                                COALESCE(v.DYMCNO, d.DYMCNO) AS DYMCNO,
                                COALESCE(v.SONO, d.SONO) AS SONO,
                                COALESCE(v.BUYER, d.BUYER) AS BUYER,
@@ -191,25 +191,19 @@ ensureDyeingBatchLineIdColumn($db, 'dyeing_batch_verification');
                         FROM knitting_batch_delivery d
                         LEFT JOIN dyeing_batch_verification v
                             ON v.BCARD = d.BCARD
+                           AND TRIM(v.ROLL) = TRIM(d.ROLL)
                            AND (
                                (d.BATCH_LINE_ID IS NOT NULL AND v.BATCH_LINE_ID = d.BATCH_LINE_ID)
-                               OR (
-                                   d.BATCH_LINE_ID IS NULL
-                                   AND v.BATCH_LINE_ID IS NULL
-                                   AND TRIM(v.ROLL) = TRIM(d.ROLL)
-                               )
+                               OR (d.BATCH_LINE_ID IS NULL AND v.BATCH_LINE_ID IS NULL)
                            )
                            AND v.DCOUNT = (
                                SELECT MAX(v2.DCOUNT)
                                FROM dyeing_batch_verification v2
                                WHERE v2.BCARD = d.BCARD
+                                 AND TRIM(v2.ROLL) = TRIM(d.ROLL)
                                  AND (
                                      (d.BATCH_LINE_ID IS NOT NULL AND v2.BATCH_LINE_ID = d.BATCH_LINE_ID)
-                                     OR (
-                                         d.BATCH_LINE_ID IS NULL
-                                         AND v2.BATCH_LINE_ID IS NULL
-                                         AND TRIM(v2.ROLL) = TRIM(d.ROLL)
-                                     )
+                                     OR (d.BATCH_LINE_ID IS NULL AND v2.BATCH_LINE_ID IS NULL)
                                  )
                            )";
         } else {
