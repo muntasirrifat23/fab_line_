@@ -72,6 +72,7 @@ function getInspectionRollForZone($db, $roll)
     }
 
     $row['ROLL'] = $roll;
+    $row['BUDAT'] = date('Y-m-d');
     return $row;
 }
 
@@ -96,10 +97,10 @@ function ensureRollNotInZone($db, $roll)
     }
 }
 
-function storeInspectionRollInZone($statement, $row, $uname, $uid)
+function storeInspectionRollInZone(mysqli_stmt $statement, array $row, string $uname, string $uid)
 {
     $values = [
-        (string) (($row['BUDAT'] ?? '') ?: date('Y-m-d')),
+        (string) $row['BUDAT'],
         (string) $row['ROLL'],
         (string) ($row['PO_NUMBER'] ?? ''),
         (string) ($row['QTY'] ?? ''),

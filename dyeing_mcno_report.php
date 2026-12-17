@@ -70,7 +70,7 @@ function formatDyeingMcnoDate($value, $format)
             color: #172033;
             font-family: "Segoe UI", Arial, sans-serif;
         }
-        .page { width: 100%; margin: 0; }
+        .page { width: 100%; max-width: 900px; margin: 0 auto; }
         .header {
             display: grid;
             grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -125,26 +125,65 @@ function formatDyeingMcnoDate($value, $format)
             font: inherit;
         }
         .table-wrap { width: 100%; overflow-x: auto; }
-        table { width: 100%; border-collapse: collapse; min-width: 700px; }
+        table { width: 850px; border-collapse: collapse; min-width: 850px; table-layout: fixed; }
         th, td { padding: 10px 12px; border: 1px solid #dbe3ee; text-align: left; white-space: nowrap; }
         th { background: #243b53; color: #fff; font-weight: 800; }
         tbody tr:nth-child(even) { background: #f8fafc; }
+        .print-btn {
+            padding: 7px 12px;
+            border: 0;
+            border-radius: 7px;
+            background: #0f766e;
+            color: #fff;
+            font: inherit;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .print-btn:hover { background: #115e59; }
+        .bulk-print-btn { margin: 0 0 12px; }
+        .qr-print-area { display: none; }
+        .qr-print-row {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8mm;
+            margin-bottom: 8mm;
+            break-inside: avoid;
+        }
+        .qr-label-card {
+            min-width: 0;
+            text-align: center;
+            color: #000;
+            font-family: Arial, sans-serif;
+            break-inside: avoid;
+        }
+        .qr-print-text { font-size: 10pt; font-weight: 700; overflow-wrap: anywhere; }
+        .qr-code { margin: 4px auto; width: 25mm; height: 25mm; }
+        .qr-code img, .qr-code canvas { display: block; width: 25mm !important; height: 25mm !important; margin: 0 auto; }
+        .table-actions { display: flex; justify-content: flex-start; }
+        .select-column { width: 130px; min-width: 130px; }
         .notice { padding: 12px 14px; border-radius: 8px; font-weight: 700; }
         .notice.error { background: #fee2e2; color: #991b1b; }
         .empty, .no-results td { color: #64748b; text-align: center; }
         @media (max-width: 600px) {
             body { padding: 14px 10px; }
-            .header { gap: 8px; padding: 10px; }
-            .header h1 { font-size: 1.05rem; }
+            .header {
+                grid-template-columns: minmax(0, 1fr) auto;
+                grid-template-rows: auto auto;
+                gap: 8px;
+                padding: 10px;
+            }
+            .header h1 { grid-column: 1 / -1; grid-row: 2; font-size: 1.05rem; }
             .button { min-height: 36px; padding: 7px 9px; font-size: .85rem; }
+            .print-btn { padding: 7px 9px; font-size: .85rem; }
             .card { padding: 14px; }
+            .qr-print-row { gap: 4mm; }
+            .qr-print-text { font-size: 8pt; }
         }
+        @page { size: A4; margin: 8mm; }
         @media print {
-            body { padding: 0; background: #fff; }
-            .header { background: #fff; border: 1px solid #333; box-shadow: none; }
-            .header h1 { color: #000; }
-            .header-actions, .search-input { display: none; }
-            .card { padding: 0; border: 0; box-shadow: none; }
+            body { margin: 0; padding: 0; background: #fff; }
+            body > *:not(.qr-print-area) { display: none !important; }
+            .qr-print-area { display: block !important; }
         }
     </style>
 </head>
@@ -161,20 +200,34 @@ function formatDyeingMcnoDate($value, $format)
             <?php if ($reportError !== ''): ?>
                 <div class="notice error"><?= dyeingMcnoEscape($reportError) ?></div>
             <?php else: ?>
-                <input class="search-input" id="machineSearch" type="search" placeholder="Search DMC/NO Date / DMC/NO No / DMC/NO Capacity" aria-label="Search dyeing machine records">
+                <input class="search-input" id="machineSearch" type="search" placeholder="Search DMC/NO Date / DMC/NO No / DMC/NO Capacity (KG)" aria-label="Search dyeing machine records">
                 <p class="summary" id="reportSummary"><?= count($rows) ?> machine record(s)</p>
+                <?php if (!empty($rows)): ?>
+                    <div class="table-actions">
+                        <button class="print-btn bulk-print-btn" id="printSelectedMachines" type="button">Print Selected (4 per row)</button>
+                    </div>
+                <?php endif; ?>
                 <div class="table-wrap">
                     <table id="machineReportTable">
+                        <colgroup>
+                            <col style="width: 130px">
+                            <col style="width: 150px">
+                            <col style="width: 190px">
+                            <col style="width: 160px">
+                            <col style="width: 220px">
+                        </colgroup>
                         <thead>
                             <tr>
+                                <th class="select-column"><label><input type="checkbox" id="selectAllMachines"> Select All</label></th>
+                                <th>Print MC/NO</th>
                                 <th>DMC/NO Date</th>
                                 <th>DMC/NO No</th>
-                                <th>DMC/NO Capacity</th>
+                                <th>DMC/NO Capacity (KG)</th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php if (empty($rows)): ?>
-                                <tr><td class="empty" colspan="3">No dyeing machine records found.</td></tr>
+                                <tr><td class="empty" colspan="5">No dyeing machine records found.</td></tr>
                             <?php else: ?>
                                 <?php foreach ($rows as $row): ?>
                                     <tr data-search="<?= dyeingMcnoEscape(strtoupper(
@@ -182,13 +235,23 @@ function formatDyeingMcnoDate($value, $format)
                                         (string)($row['DMCNO'] ?? '') . ' ' .
                                         (string)($row['DCAPACITY'] ?? '')
                                     )) ?>">
+                                        <td><input type="checkbox" class="machine-select" aria-label="Select DMC/NO <?= dyeingMcnoEscape($row['DMCNO'] ?? '') ?>"></td>
+                                        <td>
+                                            <button
+                                                class="print-btn"
+                                                type="button"
+                                                data-dmcno="<?= dyeingMcnoEscape($row['DMCNO'] ?? '') ?>"
+                                                data-capacity="<?= dyeingMcnoEscape($row['DCAPACITY'] ?? '') ?>">
+                                                Print MC/NO
+                                            </button>
+                                        </td>
                                         <td><?= dyeingMcnoEscape(formatDyeingMcnoDate($row['BUDAT'] ?? '', 'd-m-Y')) ?></td>
                                         <td><?= dyeingMcnoEscape($row['DMCNO'] ?? '') ?></td>
-                                        <td><?= dyeingMcnoEscape($row['DCAPACITY'] ?? '') ?></td>
+                                        <td><strong><?= dyeingMcnoEscape($row['DCAPACITY'] ?? '') ?><?= trim((string)($row['DCAPACITY'] ?? '')) !== '' ? ' KG' : '' ?></strong></td>
                                     </tr>
                                 <?php endforeach; ?>
                                 <tr class="no-results" id="noSearchResults" hidden>
-                                    <td colspan="3">No matching dyeing machine records found.</td>
+                                    <td colspan="5">No matching dyeing machine records found.</td>
                                 </tr>
                             <?php endif; ?>
                         </tbody>
@@ -197,6 +260,10 @@ function formatDyeingMcnoDate($value, $format)
             <?php endif; ?>
         </section>
     </main>
+    <div class="qr-print-area" aria-hidden="true">
+        <div id="qrPrintBox"></div>
+    </div>
+    <script src="js/qrcode.min.js"></script>
     <script>
         var machineSearch = document.getElementById('machineSearch');
         if (machineSearch) {
@@ -214,6 +281,116 @@ function formatDyeingMcnoDate($value, $format)
                 });
                 if (noSearchResults) noSearchResults.hidden = visibleCount !== 0;
                 reportSummary.textContent = visibleCount + ' machine record(s)';
+                updateSelectAllState();
+            });
+        }
+
+        function updateSelectAllState() {
+            var selectAll = document.getElementById('selectAllMachines');
+            if (!selectAll) return;
+
+            var visibleCheckboxes = Array.from(document.querySelectorAll('#machineReportTable tbody tr[data-search]:not([hidden]) .machine-select'));
+            var selectedCount = visibleCheckboxes.filter(function (checkbox) { return checkbox.checked; }).length;
+            selectAll.checked = visibleCheckboxes.length > 0 && selectedCount === visibleCheckboxes.length;
+            selectAll.indeterminate = selectedCount > 0 && selectedCount < visibleCheckboxes.length;
+        }
+
+        var selectAllMachines = document.getElementById('selectAllMachines');
+        if (selectAllMachines) {
+            selectAllMachines.addEventListener('change', function () {
+                document.querySelectorAll('#machineReportTable tbody tr[data-search]:not([hidden]) .machine-select').forEach(function (checkbox) {
+                    checkbox.checked = selectAllMachines.checked;
+                });
+                updateSelectAllState();
+            });
+        }
+
+        var machineReportTable = document.getElementById('machineReportTable');
+        if (machineReportTable) {
+            machineReportTable.addEventListener('change', function (event) {
+                if (event.target.classList.contains('machine-select')) updateSelectAllState();
+            });
+            machineReportTable.addEventListener('click', function (event) {
+                var button = event.target.closest('.print-btn');
+                if (!button) return;
+
+                printQrRecords([{
+                    dmcno: button.dataset.dmcno || '',
+                    capacity: button.dataset.capacity || ''
+                }]);
+            });
+        }
+
+        function printQrRecords(records) {
+            if (!records.length) {
+                alert('Please select at least one machine record to print.');
+                return;
+            }
+            if (records.some(function (record) { return !record.dmcno.trim(); })) {
+                alert('A DMC/NO number is missing; QR codes cannot be printed.');
+                return;
+            }
+            if (typeof QRCode === 'undefined') {
+                alert('QR code library failed to load. Please refresh and try again.');
+                return;
+            }
+
+            var printBox = document.getElementById('qrPrintBox');
+            printBox.innerHTML = '';
+            records.forEach(function (record, index) {
+                if (index % 4 === 0) {
+                    var row = document.createElement('div');
+                    row.className = 'qr-print-row';
+                    printBox.appendChild(row);
+                }
+
+                var card = document.createElement('div');
+                card.className = 'qr-label-card';
+                var machineLabel = document.createElement('div');
+                machineLabel.className = 'qr-print-text';
+                machineLabel.textContent = 'DMC/NO: ' + record.dmcno;
+                var qrHolder = document.createElement('div');
+                qrHolder.className = 'qr-code';
+                var capacityLabel = document.createElement('div');
+                capacityLabel.className = 'qr-print-text';
+                var capacity = String(record.capacity || '').trim();
+                capacityLabel.textContent = 'Capacity: ' + capacity + (capacity ? ' KG' : '');
+                card.appendChild(machineLabel);
+                card.appendChild(qrHolder);
+                card.appendChild(capacityLabel);
+                printBox.lastElementChild.appendChild(card);
+
+                new QRCode(qrHolder, {
+                    text: record.dmcno,
+                    width: 96,
+                    height: 96,
+                    colorDark: '#000000',
+                    colorLight: '#ffffff',
+                    correctLevel: QRCode.CorrectLevel.H
+                });
+            });
+
+            window.setTimeout(function () {
+                window.print();
+            }, 200);
+        }
+
+        function getSelectedMachineRecords() {
+            return Array.from(document.querySelectorAll('#machineReportTable tbody tr[data-search]'))
+                .filter(function (row) { return row.querySelector('.machine-select').checked; })
+                .map(function (row) {
+                    var button = row.querySelector('.print-btn');
+                    return {
+                        dmcno: button.dataset.dmcno || '',
+                        capacity: button.dataset.capacity || ''
+                    };
+                });
+        }
+
+        var printSelectedMachines = document.getElementById('printSelectedMachines');
+        if (printSelectedMachines) {
+            printSelectedMachines.addEventListener('click', function () {
+                printQrRecords(getSelectedMachineRecords());
             });
         }
     </script>
