@@ -1,2 +1,3 @@
 <?php
-require __DIR__ . '/knitting_batch_delivery_report.php';
+$_GET['delivery_report'] = '1';
+require __DIR__ . '/dyeing_batch_card_report.php';

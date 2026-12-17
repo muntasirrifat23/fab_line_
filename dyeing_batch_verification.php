@@ -42,6 +42,7 @@ ensureDyeingBatchLineIdColumn($db, 'dyeing_batch_verification');
     $conditions = [];
     $values = [];
     $types = '';
+    $hasVerificationTable = false;
     $verificationTableResult = $db->query(
         "SELECT 1 FROM information_schema.tables
          WHERE table_schema = DATABASE()
