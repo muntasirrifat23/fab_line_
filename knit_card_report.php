@@ -325,7 +325,7 @@ $page_rows = $rows_array;
             border: 1px solid #e2e8f0;
         }
 
-        .custom-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+        .custom-table { width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0; }
         .custom-table thead th {
             position: sticky;   /* header stays visible while scrolling the table */
             top: 0;
@@ -350,10 +350,11 @@ $page_rows = $rows_array;
         .custom-table tbody td small,
         .custom-table tbody td span { color: #334155; }
 
-        /* Keep all rows visible while allowing wide tables to scroll horizontally. */
+        /* Keep the table heading visible while rows scroll horizontally and vertically. */
         .content-panel .table-responsive {
             overflow-x: auto;
-            overflow-y: visible;
+            overflow-y: auto;
+            max-height: max(120px, calc(100vh - var(--knit-card-report-sticky-height, 260px) - 24px));
             -webkit-overflow-scrolling: touch;
             border-radius: 12px;
         }
@@ -426,6 +427,17 @@ $page_rows = $rows_array;
             color: #334155;
         }
         .report-container { width: 100%; max-width: none; padding: 0; }
+        .report-page-header.knitting-report-header {
+            position: sticky !important;
+            top: 0;
+            z-index: 1030;
+        }
+        .knit-card-report-sticky-controls {
+            position: sticky;
+            top: var(--knit-card-report-header-height, 90px);
+            z-index: 1020;
+            background: var(--surface-bg);
+        }
         .report-page-header {
             position: relative;
             margin-bottom: 20px;
@@ -490,6 +502,15 @@ $page_rows = $rows_array;
         .content-panel .table-responsive {
             border: 1px solid #e2e8f0;
             border-radius: 10px;
+        }
+        .table-title-panel {
+            padding-bottom: 0;
+            margin-bottom: 0;
+            border-radius: 14px 14px 0 0;
+        }
+        .table-data-panel {
+            padding-top: 0;
+            border-radius: 0 0 14px 14px;
         }
         .custom-table thead th {
             background: #0f172a;
@@ -579,6 +600,7 @@ $page_rows = $rows_array;
             </div>
         </div>
 
+        <div class="knit-card-report-sticky-controls">
         <div class="filter-panel search-panel">
             <form method="get" class="single-search-form">
                 <label for="reportSearch" class="search-label">Search PO / SO / Buyer / Style</label>
@@ -597,12 +619,16 @@ $page_rows = $rows_array;
         </div>
 
         <!-- Table -->
-        <div class="content-panel">
+        <div class="content-panel table-title-panel">
             <div class="table-head">
                 <div class="table-title">
                     <i class="fa-solid fa-table-list"></i> Knit Card List
                 </div>
             </div>
+        </div>
+        </div>
+
+        <div class="content-panel table-data-panel">
             <div class="table-responsive">
                 <table class="table custom-table align-middle mb-0">
                     <thead>
@@ -705,6 +731,33 @@ $page_rows = $rows_array;
     <script src="jquery.min.js"></script>
     <script src="js/bootstrap.bundle.min.js"></script>
     <script>
+        (function() {
+            var stickyHeader = document.querySelector('.report-page-header');
+            var stickyControls = document.querySelector('.knit-card-report-sticky-controls');
+            if (!stickyHeader || !stickyControls) return;
+
+            var updateTableHeight = function() {
+                var headerHeight = stickyHeader.getBoundingClientRect().height;
+                var controlsHeight = stickyControls.getBoundingClientRect().height;
+                document.documentElement.style.setProperty(
+                    '--knit-card-report-header-height',
+                    headerHeight + 'px'
+                );
+                document.documentElement.style.setProperty(
+                    '--knit-card-report-sticky-height',
+                    (headerHeight + controlsHeight) + 'px'
+                );
+            };
+
+            updateTableHeight();
+            window.addEventListener('resize', updateTableHeight);
+            if (typeof ResizeObserver !== 'undefined') {
+                var stickyObserver = new ResizeObserver(updateTableHeight);
+                stickyObserver.observe(stickyHeader);
+                stickyObserver.observe(stickyControls);
+            }
+        })();
+
         function printKnitCard(cardId) {
             var frame = document.getElementById('knitCardPrintFrame');
             frame.src = 'knit_card_view.php?id=' + encodeURIComponent(cardId) + '&print=1&from=report';
