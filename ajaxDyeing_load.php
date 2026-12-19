@@ -24,6 +24,32 @@ function currentDyeingShift()
     return 'C';
 }
 
+function findDyeingMachineNumber($db, $machineNumber)
+{
+    $machineStmt = $db->prepare(
+        'SELECT DMCNO FROM dyeing_mcno WHERE TRIM(DMCNO) = ? LIMIT 1'
+    );
+    if (!$machineStmt) {
+        throw new RuntimeException('Could not prepare dyeing machine lookup: ' . $db->error);
+    }
+
+    $machineStmt->bind_param('s', $machineNumber);
+    if (!$machineStmt->execute()) {
+        $error = $machineStmt->error;
+        $machineStmt->close();
+        throw new RuntimeException('Could not verify dyeing machine number: ' . $error);
+    }
+
+    $result = $machineStmt->get_result();
+    $machine = $result ? $result->fetch_assoc() : null;
+    if ($result) {
+        $result->free();
+    }
+    $machineStmt->close();
+
+    return $machine ? trim((string) $machine['DMCNO']) : null;
+}
+
 if (!isset($_SESSION['username'])) {
     respond(['success' => false, 'message' => 'Unauthorized. Please login.'], 401);
 }
@@ -37,6 +63,7 @@ try {
     ensureDyeingProcessColumns($db, 'knitting_batch_delivery');
     ensureDyeingProcessColumns($db, 'dyeing_batch_verification');
     ensureDyeingProcessColumns($db, 'dyeing_load');
+    ensureDyeingOriginalMachineColumn($db);
     ensureDyeingProcessColumns($db, 'dyeing_roll_verification');
     ensureDyeingCountColumn($db, 'dyeing_batch_verification');
     ensureDyeingCountColumn($db, 'dyeing_load');
@@ -74,6 +101,26 @@ $failCount = "(COALESCE(UPPER(TRIM(approved.SINCHARGE)) = 'FAIL', 0) +
     COALESCE(UPPER(TRIM(approved.BINCHARGE)) = 'FAIL', 0) +
     COALESCE(UPPER(TRIM(approved.BMANAGER)) = 'FAIL', 0))";
 $passFilter = '(' . $passCount . ' > 0 AND ' . $failCount . ' = 0)';
+if ($action === 'verify_machine') {
+    if (isset($_GET['manual']) && $_GET['manual'] === '1' && empty($_SESSION['roll_manual_entry_authorized'])) {
+        respond(['success' => false, 'message' => 'Verify the manual-entry password before entering a machine number.'], 403);
+    }
+
+    $machineNumber = isset($_GET['mcno']) ? trim((string) $_GET['mcno']) : '';
+    if ($machineNumber === '' || strlen($machineNumber) > 100) {
+        respond(['success' => false, 'message' => 'Scan a valid Dyeing MC/NO first.'], 400);
+    }
+    try {
+        $verifiedMachineNumber = findDyeingMachineNumber($db, $machineNumber);
+    } catch (Throwable $error) {
+        respond(['success' => false, 'message' => 'Could not verify dyeing machine number: ' . $error->getMessage()], 500);
+    }
+    if ($verifiedMachineNumber === null) {
+        respond(['success' => false, 'message' => 'Dyeing MC/NO ' . $machineNumber . ' does not match any registered machine.'], 404);
+    }
+    respond(['success' => true, 'mcno' => $verifiedMachineNumber]);
+}
+
 if ($action === 'verify_operator') {
     if (isset($_GET['manual']) && $_GET['manual'] === '1' && empty($_SESSION['roll_manual_entry_authorized'])) {
         respond(['success' => false, 'message' => 'Verify the manual-entry password before entering an operator ID.'], 403);
@@ -125,6 +172,18 @@ if ($action === 'load_batch') {
     }
     if ($card === '' || strlen($card) > 30) {
         respond(['success' => false, 'message' => 'Enter a valid Batch Card number.'], 400);
+    }
+    $machineNumber = isset($_GET['mcno']) ? trim((string) $_GET['mcno']) : '';
+    if ($machineNumber === '' || strlen($machineNumber) > 100) {
+        respond(['success' => false, 'message' => 'Scan a Dyeing MC/NO first.'], 400);
+    }
+    try {
+        $verifiedMachineNumber = findDyeingMachineNumber($db, $machineNumber);
+    } catch (Throwable $error) {
+        respond(['success' => false, 'message' => 'Could not verify dyeing machine number: ' . $error->getMessage()], 500);
+    }
+    if ($verifiedMachineNumber === null) {
+        respond(['success' => false, 'message' => 'Dyeing MC/NO ' . $machineNumber . ' does not match any registered machine.'], 404);
     }
 
     $operatorStmt = $db->prepare(
@@ -240,6 +299,11 @@ if ($action === 'load_batch') {
     if (!$rows) {
         respond(['success' => false, 'message' => 'No PASS verified roll data was found for Batch ' . $card . '.'], 404);
     }
+    foreach ($rows as &$row) {
+        $row['OMCNO'] = $row['MCNO'];
+        $row['MCNO'] = $verifiedMachineNumber;
+    }
+    unset($row);
     respond([
         'success' => true,
         'card_no' => $card,
@@ -253,11 +317,23 @@ if ($action === 'load_batch') {
 if ($action === 'start_load') {
     $operatorId = isset($requestData['operator_id']) ? trim((string) $requestData['operator_id']) : '';
     $card = isset($requestData['card_no']) ? trim((string) $requestData['card_no']) : '';
+    $machineNumber = isset($requestData['mcno']) ? trim((string) $requestData['mcno']) : '';
     if ($operatorId === '' || strlen($operatorId) > 50) {
         respond(['success' => false, 'message' => 'Scan a valid Dyeing Operator ID first.'], 400);
     }
     if ($card === '' || strlen($card) > 30) {
         respond(['success' => false, 'message' => 'Load a valid Batch Card first.'], 400);
+    }
+    if ($machineNumber === '' || strlen($machineNumber) > 100) {
+        respond(['success' => false, 'message' => 'Scan a Dyeing MC/NO first.'], 400);
+    }
+    try {
+        $verifiedMachineNumber = findDyeingMachineNumber($db, $machineNumber);
+    } catch (Throwable $error) {
+        respond(['success' => false, 'message' => 'Could not verify dyeing machine number: ' . $error->getMessage()], 500);
+    }
+    if ($verifiedMachineNumber === null) {
+        respond(['success' => false, 'message' => 'Dyeing MC/NO ' . $machineNumber . ' does not match any registered machine.'], 404);
     }
 
     $operatorStmt = $db->prepare(
@@ -388,11 +464,11 @@ if ($action === 'start_load') {
         'INSERT INTO dyeing_load
          (BUDAT, BCARD, ROLL, DCOUNT, BATCH_LINE_ID, PO_NUMBER, QTY, BODY_QTY, RIB_QTY, NECK_QTY,
           SONO, SHIFT, BUYER, STYLE, COLOR,
-          MCNO, MCDIA, CUSTOMER, O_T, SL, FTYPE, FGSM, FDIA, FEEDER_PLAN, LOT_NO,
+          OMCNO, MCNO, MCDIA, CUSTOMER, O_T, SL, FTYPE, FGSM, FDIA, FEEDER_PLAN, LOT_NO,
           YTYPE, YCOUNT, YBRAND, CATEGORY, FT, DOP, DID, SILICON, NONSILICON, NWASH,
           EWASH, ENZYME, NONENZYME, PEACH, BRUSH, AOP, SOFTENER, NONSOFTENER, OTHERS,
           SHEARING, SINGEING, HEAT_SET)
-          VALUES (' . implode(', ', array_fill(0, 47, '?')) . ')'
+          VALUES (' . implode(', ', array_fill(0, 48, '?')) . ')'
     );
     if (!$insertStmt) {
         $db->rollback();
@@ -415,7 +491,8 @@ if ($action === 'start_load') {
         $buyer = $row['BUYER'];
         $style = $row['STYLE'];
         $color = $row['COLOR'];
-        $mcno = $row['MCNO'];
+        $originalMcno = $row['MCNO'];
+        $mcno = $verifiedMachineNumber;
         $mcDia = $row['MCDIA'];
         $customer = $row['CUSTOMER'];
         $openTube = $row['O_T'];
@@ -438,7 +515,7 @@ if ($action === 'start_load') {
         $verifiedOperatorId = $operator['DY_OP_ID'];
 
         if (!$insertStmt->bind_param(
-            'sssii' . str_repeat('s', 42),
+            'sssii' . str_repeat('s', 43),
             $budat,
             $batchCard,
             $roll,
@@ -454,6 +531,7 @@ if ($action === 'start_load') {
             $buyer,
             $style,
             $color,
+            $originalMcno,
             $mcno,
             $mcDia,
             $customer,

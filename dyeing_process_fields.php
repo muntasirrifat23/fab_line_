@@ -513,6 +513,22 @@ function ensureDyeingProcessColumnOrder($db, $table)
     }
 }
 
+function ensureDyeingOriginalMachineColumn($db)
+{
+    $result = $db->query("SHOW COLUMNS FROM `dyeing_load` LIKE 'OMCNO'");
+    if (!$result) {
+        throw new RuntimeException('Could not inspect dyeing_load OMCNO column: ' . $db->error);
+    }
+    $columnExists = $result->num_rows > 0;
+    $result->free();
+
+    if (!$columnExists && !$db->query(
+        'ALTER TABLE `dyeing_load` ADD COLUMN `OMCNO` VARCHAR(100) DEFAULT NULL AFTER `COLOR`'
+    )) {
+        throw new RuntimeException('Could not add OMCNO to dyeing_load: ' . $db->error);
+    }
+}
+
 function ensureDyeingCategoryQuantityColumns($db, $table)
 {
     $allowedTables = [

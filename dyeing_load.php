@@ -221,7 +221,7 @@ if (!isset($_SESSION['username'])) {
         </div>
 
         <section class="panel" id="scanPanel">
-            <h2 class="panel-title">Scan Dyeing Operator ID, Then Batch Card</h2>
+            <h2 class="panel-title">Scan Dyeing MC/NO, Operator ID, Then Batch Card</h2>
             <div class="scanner-layout">
                 <div class="scanner-stage"><div id="qr-reader"></div></div>
                 <div class="scan-controls">
@@ -236,16 +236,17 @@ if (!isset($_SESSION['username'])) {
                         <button class="button" type="submit" id="unlockManualButton">Unlock</button>
                     </form>
                 </div>
-                <div class="scan-state" id="scanState">First scan or enter a Dyeing Operator ID.</div>
+                <div class="scan-state" id="scanState">First scan or enter a Dyeing MC/NO.</div>
                 <form class="scan-entry locked" id="scanForm">
-                    <input type="text" id="scanInput" autocomplete="off" placeholder="Dyeing Operator ID" aria-label="Dyeing Operator ID" readonly>
-                    <button class="button" type="submit" id="scanButton">Verify Operator</button>
+                    <input type="text" id="scanInput" data-min-scan-length="2" autocomplete="off" placeholder="Dyeing MC/NO" aria-label="Dyeing MC/NO" readonly>
+                    <button class="button" type="submit" id="scanButton">Verify MC/NO</button>
                 </form>
             </div>
         </section>
 
         <section class="panel" id="batchPanel" hidden>
             <div class="operator-summary" id="operatorSummary" hidden>
+                <div class="summary-item">Scanned MC/NO: <span id="machineNumberValue">-</span></div>
                 <div class="summary-item">Dyeing Operator: <span id="operatorId">-</span></div>
                 <div class="summary-item">Name: <span id="operatorName">-</span></div>
                 <div class="summary-item">Batch: <span id="batchNumber">-</span></div>
@@ -257,7 +258,7 @@ if (!isset($_SESSION['username'])) {
                 <table>
                     <thead><tr id="tableHead"></tr></thead>
                     <tbody id="batchRows">
-                        <tr><td class="empty">Scan an operator ID, then a batch card to load verified roll data.</td></tr>
+                        <tr><td class="empty">Scan a machine number, operator ID, then a batch card to load verified roll data.</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -290,6 +291,7 @@ if (!isset($_SESSION['username'])) {
             var messageTitle = document.getElementById('messageTitle');
             var messageText = document.getElementById('messageText');
             var messageIcon = document.getElementById('messageIcon');
+            var machineNumber = '';
             var operator = null;
             var loadedBatch = '';
             var manualEntryAuthorized = false;
@@ -307,7 +309,7 @@ if (!isset($_SESSION['username'])) {
             var columns = [
                 ['ROLL', 'Roll'], ['BCARD', 'Batch'], ['FT', 'F/T'], ['PO_NUMBER', 'PO Number'], ['COLOR', 'Color'],
                 ['BODY_QTY', 'Body Qty'], ['RIB_QTY', 'Rib Qty'], ['NECK_QTY', 'Neck Qty'],
-                ['MCNO', 'MC NO'], ['DCOUNT', 'Load Count'], ['SONO', 'SONO'], ['BUYER', 'Buyer'],
+                ['OMCNO', 'Original MC NO'], ['MCNO', 'MC NO'], ['DCOUNT', 'Load Count'], ['SONO', 'SONO'], ['BUYER', 'Buyer'],
                 ['STYLE', 'Style'], ['MCDIA', 'MC Dia'], ['CUSTOMER', 'Customer'], ['O_T', 'O / T'],
                 ['SL', 'SL/VQ'], ['FTYPE', 'Fabrics Type'], ['FGSM', 'GSM'], ['FDIA', 'Dia'],
                 ['YTYPE', 'Yarn Type'], ['YCOUNT', 'Yarn Count'], ['YBRAND', 'Yarn Brand'],
@@ -329,7 +331,7 @@ if (!isset($_SESSION['username'])) {
                 var text = String(value || '').trim();
                 if (!text) return '';
                 if (text.indexOf('|') !== -1) text = text.split('|')[0].trim();
-                return text.replace(/^(DY_OP_ID|DYEING_OPERATOR_ID|OPERATOR_ID|BCARD|BATCH_CARD|BATCH)\s*[:=]\s*/i, '').trim();
+                return text.replace(/^(DMCNO|MCNO|DYEING_MCNO|DY_OP_ID|DYEING_OPERATOR_ID|OPERATOR_ID|BCARD|BATCH_CARD|BATCH)\s*[:=]\s*/i, '').trim();
             }
 
             function showMessage(title, text, kind) {
@@ -349,9 +351,18 @@ if (!isset($_SESSION['username'])) {
             }
 
             function updateScanStep() {
-                if (!operator) {
+                if (!machineNumber) {
                     scanState.className = 'scan-state';
-                    scanState.textContent = 'First scan or enter a Dyeing Operator ID.';
+                    scanState.textContent = 'First scan or enter a Dyeing MC/NO.';
+                    scanInput.placeholder = 'Dyeing MC/NO';
+                    scanInput.setAttribute('aria-label', 'Dyeing MC/NO');
+                    scanButton.textContent = 'Verify MC/NO';
+                    return;
+                }
+                document.getElementById('machineNumberValue').textContent = machineNumber;
+                if (!operator) {
+                    scanState.className = 'scan-state operator-ready';
+                    scanState.textContent = 'Machine ' + machineNumber + ' verified. Now scan or enter a Dyeing Operator ID.';
                     scanInput.placeholder = 'Dyeing Operator ID';
                     scanInput.setAttribute('aria-label', 'Dyeing Operator ID');
                     scanButton.textContent = 'Verify Operator';
@@ -457,7 +468,7 @@ if (!isset($_SESSION['username'])) {
             }
 
             function startDyeingLoad() {
-                if (!operator || !loadedBatch || loadStarted) return;
+                if (!machineNumber || !operator || !loadedBatch || loadStarted) return;
                 loadStarted = true;
                 startDyeingLoadButton.disabled = true;
                 fetch('ajaxDyeing_load.php', {
@@ -466,6 +477,7 @@ if (!isset($_SESSION['username'])) {
                     body: JSON.stringify({
                         action: 'start_load',
                         operator_id: operator.DY_OP_ID,
+                        mcno: machineNumber,
                         card_no: loadedBatch
                     })
                 }).then(function(response) {
@@ -514,6 +526,34 @@ if (!isset($_SESSION['username'])) {
                     showMessage('Manual Entry Locked', 'Enter a valid password and select Unlock before manual entry.', 'error');
                     return;
                 }
+                if (!machineNumber) {
+                    processing = true;
+                    scanButton.disabled = true;
+                    request('verify_machine', {
+                        mcno: value,
+                        manual: manual ? '1' : '0'
+                    }).then(function(data) {
+                        machineNumber = data.mcno;
+                        updateScanStep();
+                        showMessage(
+                            'MC/NO Match Successful',
+                            'Scanned Dyeing MC/NO ' + machineNumber + ' matches a registered machine.',
+                            'success'
+                        );
+                    }).catch(function(error) {
+                        showMessage(
+                            error.status === 404 ? 'No MC/NO Match' : 'Machine Verification Failed',
+                            error.message,
+                            'error'
+                        );
+                    }).finally(function() {
+                        processing = false;
+                        scanButton.disabled = !manualEntryAuthorized;
+                        scanInput.value = '';
+                        scanInput.focus();
+                    });
+                    return;
+                }
                 if (!operator) {
                     processing = true;
                     scanButton.disabled = true;
@@ -540,6 +580,7 @@ if (!isset($_SESSION['username'])) {
                 scanButton.disabled = true;
                 request('load_batch', {
                     operator_id: operator.DY_OP_ID,
+                    mcno: machineNumber,
                     card_no: value,
                     manual: manual ? '1' : '0'
                 }).then(function(data) {
@@ -619,7 +660,7 @@ if (!isset($_SESSION['username'])) {
                     });
                 }).then(function() {
                     setManualEntryAuthorized(true);
-                    showMessage('Manual Entry Unlocked', 'Manual operator and batch entry is ready.', 'success');
+                    showMessage('Manual Entry Unlocked', 'Manual machine, operator, and batch entry is ready.', 'success');
                 }).catch(function(error) {
                     showMessage('Unlock Failed', error.message || 'Incorrect password.', 'error');
                 }).finally(function() {
@@ -696,6 +737,7 @@ if (!isset($_SESSION['username'])) {
                             if (!value || (value === lastScanValue && now - lastScanTime < 2000)) return;
                             lastScanValue = value;
                             lastScanTime = now;
+                            if (machineNumber && value === machineNumber) return;
                             if (operator && value === String(operator.DY_OP_ID)) return;
                             if (loadedBatch && value === loadedBatch) return;
                             if (navigator.vibrate) navigator.vibrate(20);
@@ -754,6 +796,7 @@ if (!isset($_SESSION['username'])) {
 
             updateScanStep();
             setManualEntryAuthorized(false);
+            scanInput.focus();
             startScanner('environment');
         })();
     </script>

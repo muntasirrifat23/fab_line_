@@ -10,6 +10,14 @@
     var minimumScanLength = 3;
     var statusIndicator = null;
 
+    function minimumLengthForTarget(target) {
+        if (target instanceof HTMLInputElement) {
+            var configuredLength = Number(target.getAttribute('data-min-scan-length'));
+            if (Number.isInteger(configuredLength) && configuredLength > 0) return configuredLength;
+        }
+        return minimumScanLength;
+    }
+
     function setScannerStatus(message) {
         if (!statusIndicator) {
             if (!document.body) return;
@@ -55,9 +63,9 @@
         fastSequence = true;
     }
 
-    function dispatchScan(value) {
+    function dispatchScan(value, target) {
         value = normalizeScan(value);
-        if (value.length < minimumScanLength) return;
+        if (value.length < minimumLengthForTarget(target)) return;
         setScannerStatus('Scan input received at ' + new Date().toLocaleTimeString());
         document.dispatchEvent(new CustomEvent('fabline:barcode', {
             detail: {text: value}
@@ -81,14 +89,14 @@
 
         if (event.key === 'Enter' || event.key === 'Tab') {
             var value = scanBuffer.trim();
-            var isBarcode = value.length >= minimumScanLength && fastSequence;
+            var isBarcode = value.length >= minimumLengthForTarget(event.target) && fastSequence;
             var shouldDispatch = isBarcode && !isEditableInput(event.target);
             resetBuffer();
             if (!shouldDispatch) return;
 
             event.preventDefault();
             event.stopPropagation();
-            dispatchScan(value);
+            dispatchScan(value, event.target);
             return;
         }
 
@@ -113,10 +121,10 @@
         scanTimer = setTimeout(function() {
             var value = scanBuffer.trim();
             var target = lastTarget;
-            var shouldDispatch = value.length >= minimumScanLength &&
+            var shouldDispatch = value.length >= minimumLengthForTarget(target) &&
                 fastSequence && !isEditableInput(target);
             resetBuffer();
-            if (shouldDispatch) dispatchScan(value);
+            if (shouldDispatch) dispatchScan(value, target);
         }, maxInterKeyDelay);
     }, true);
 
@@ -124,12 +132,12 @@
         if (isRestrictedTarget(event.target) || isEditableInput(event.target)) return;
         var clipboard = event.clipboardData || window.clipboardData;
         var value = normalizeScan(clipboard && clipboard.getData('text'));
-        if (value.length < minimumScanLength) return;
+        if (value.length < minimumLengthForTarget(event.target)) return;
 
         event.preventDefault();
         event.stopPropagation();
         resetBuffer();
-        dispatchScan(value);
+        dispatchScan(value, event.target);
     }, true);
 
 })();
