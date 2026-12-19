@@ -1191,12 +1191,6 @@
                                 <option value="Knitting (Outside)">Knitting (Outside)</option>
                             </select>
                         </div>
-                        <div class="info-item">
-                            <label for="knit_m_description_select">Material Description</label>
-                            <select id="knit_m_description_select" aria-label="Material Description">
-                                <option value="">Select Material Description</option>
-                            </select>
-                        </div>
                         <input type="hidden" id="knit_material_code">
                     </div>
                     <input type="hidden" id="knit_m_description">
@@ -1226,6 +1220,7 @@
                         <tr>
                             <th>Yarn Count</th>
                             <th>Yarn Brand</th>
+                            <th>Material Description</th>
                             <th>Color</th>
                             <th>Lot No</th>
                             <th>QTY</th>
@@ -1236,7 +1231,7 @@
                     <tbody id="mcnoQtyTableBody"></tbody>
                     <tfoot>
                         <tr class="summary-row">
-                            <td colspan="4"></td>
+                            <td colspan="5"></td>
                             <td class="summary-label">Total: <span class="summary-total" id="totalQtyDisplay">0.00</span></td>
                             <td class="summary-remaining">Remaining: <span id="totalRemainingDisplay">0.00</span></td>
                             <td></td>
@@ -1275,42 +1270,32 @@
             var originalTargetQty = 0;
             var allocatedByDescription = {};
             var allocatedByDescriptionColor = {};
-            var pendingColor = '';
-            var colorOptions = [];
+            var materialDescriptions = [];
             var finishGsmOptions = [];
 
-            function setAvailableColor(value) {
-                pendingColor = $.trim(value || '');
-                if (pendingColor && colorOptions.indexOf(pendingColor) === -1) {
-                    colorOptions.push(pendingColor);
-                }
-                $('#mcnoQtyTableBody .color_row').each(function() {
-                    populateColorSelect($(this), pendingColor);
-                });
-            }
-
-            function setColorOptions(values) {
-                colorOptions = (values || []).map(function(value) {
-                    return $.trim(String(value || ''));
-                }).filter(function(value, index, list) {
-                    return value !== '' && list.indexOf(value) === index;
-                });
-                if (pendingColor && colorOptions.indexOf(pendingColor) === -1) {
-                    colorOptions.push(pendingColor);
-                }
-                $('#mcnoQtyTableBody .color_row').each(function() {
-                    var select = $(this);
-                    populateColorSelect(select, select.val() || pendingColor);
-                });
-            }
-
-            function populateColorSelect(select, selectedValue) {
+            function populateColorSelectForDescription(select, description, selectedValue) {
                 var selected = $.trim(selectedValue || '');
+                var selectedDescription = normalizeDescription(description);
+                var colors = [];
+                var seenColors = {};
+                allRowsData.forEach(function(rowData) {
+                    if (normalizeDescription(rowData.KNIT_M_DESCRIPTION) !== selectedDescription) return;
+                    var color = $.trim(String(rowData.COLOR || ''));
+                    var colorKey = normalizeColor(color);
+                    if (color && !seenColors[colorKey]) {
+                        seenColors[colorKey] = true;
+                        colors.push(color);
+                    }
+                });
+                if (!allRowsData.length && bookingData &&
+                    normalizeDescription(bookingData.KNIT_M_DESCRIPTION) === selectedDescription && bookingData.COLOR) {
+                    colors.push($.trim(String(bookingData.COLOR)));
+                }
                 select.empty().append($('<option>', { value: '', text: 'Select Color' }));
-                colorOptions.forEach(function(value) {
+                colors.sort().forEach(function(value) {
                     select.append($('<option>', { value: value, text: value }));
                 });
-                if (selected && colorOptions.indexOf(selected) === -1) {
+                if (selected && !colors.some(function(color) { return normalizeColor(color) === normalizeColor(selected); })) {
                     select.append($('<option>', { value: selected, text: selected }));
                 }
                 select.val(selected);
@@ -1412,19 +1397,7 @@ $('#mc_dia').val('');
                     uniqueDescriptions.push('');
                 }
 
-                var $descriptionSelect = $('#knit_m_description_select').empty();
-                if (uniqueDescriptions.length > 1) {
-                    $descriptionSelect.append($('<option>', {
-                        value: '',
-                        text: 'Select Material Description'
-                    }));
-                }
-                uniqueDescriptions.forEach(function(description) {
-                    $descriptionSelect.append($('<option>', {
-                        value: description,
-                        text: description || '(No Material Description)'
-                    }));
-                });
+                materialDescriptions = uniqueDescriptions;
 
                 var requestedDescription = normalizeDescription(resp.data.KNIT_M_DESCRIPTION);
                 var selectedDescription = '';
@@ -1437,7 +1410,7 @@ $('#mc_dia').val('');
                 if (!selectedDescription && uniqueDescriptions.length) {
                     selectedDescription = uniqueDescriptions[0];
                 }
-                $descriptionSelect.val(selectedDescription);
+                $('#knit_m_description').val(selectedDescription);
                 loadDetailsForDescription(selectedDescription);
             }
 
@@ -1458,21 +1431,7 @@ $('#mc_dia').val('');
                 $('#display_customer').text(rowData.CUSTOMER || '-');
                 $('#customer').val(rowData.CUSTOMER || '');
 
-                // Rebuild color options for this specific knit_m_description if available
-                if (allRowsData && allRowsData.length) {
-                    var colorSet = {};
-                    for (var i = 0; i < allRowsData.length; i++) {
-                        var r = allRowsData[i];
-                        if (normalizeDescription(r.KNIT_M_DESCRIPTION) === selectedDescription && r.COLOR) {
-                            colorSet[String(r.COLOR).trim()] = true;
-                        }
-                    }
-                    pendingColor = '';
-                    setColorOptions(Object.keys(colorSet).sort());
-                }
-
                 setAvailableFinishGsm(rowData.FINISH_GSM);
-                setAvailableColor(rowData.COLOR);
                 $('#finish_dia').val(rowData.FINISH_DIA || '');
                 $('#open_tube').val(rowData.OPEN_TUBE || '');
                 $('#fabrics_type').val(rowData.FABRICS_TYPE || '');
@@ -1489,9 +1448,10 @@ $('#mc_dia').val('');
                 $('#lot_no').val('');
 
                 var poTotal = parseFloat((window.bookingResponse && window.bookingResponse.po_total_qty) || rowData.KNITTING_TARGET_QTY || rowData.QTY) || 0;
-                originalTargetQty = getDescriptionTargetQty(description, poTotal);
-                var allocated = getDescriptionAllocatedQty(description);
-                targetQty = originalTargetQty - allocated;
+                originalTargetQty = allRowsData.length ? allRowsData.reduce(function(total, item) {
+                    return total + (parseFloat(item.QTY) || 0);
+                }, 0) : poTotal;
+                targetQty = getTotalRemainingTargetQty(poTotal);
                 $('#display_target_qty').text(targetQty > 0 ? targetQty.toFixed(3) : '0.000');
                 $('#knitting_target_qty').val(originalTargetQty);
                 $('#remarks').val('');
@@ -1530,6 +1490,16 @@ $('#mc_dia').val('');
                 return allocated;
             }
 
+            function getTotalRemainingTargetQty(fallback) {
+                if (!materialDescriptions.length) {
+                    return Math.max(0, (parseFloat(fallback) || 0) - getDescriptionAllocatedQty($('#knit_m_description').val()));
+                }
+                return materialDescriptions.reduce(function(total, description) {
+                    var descriptionFallback = allRowsData.length ? 0 : fallback;
+                    return total + Math.max(0, getDescriptionTargetQty(description, descriptionFallback) - getDescriptionAllocatedQty(description));
+                }, 0);
+            }
+
             function getColorRemainingQty(description, color) {
                 var normalizedDescription = normalizeDescription(description);
                 var normalizedColor = normalizeColor(color);
@@ -1542,24 +1512,31 @@ $('#mc_dia').val('');
                         target += parseFloat(rowData.QTY) || 0;
                     }
                 });
+                if (!allRowsData.length && bookingData &&
+                    normalizeDescription(bookingData.KNIT_M_DESCRIPTION) === normalizedDescription &&
+                    normalizeColor(bookingData.COLOR) === normalizedColor) {
+                    target = parseFloat(bookingData.QTY) || 0;
+                }
                 var allocations = allocatedByDescriptionColor[normalizedDescription] || {};
                 var allocated = parseFloat(allocations[normalizedColor]) || 0;
                 return Math.max(0, target - allocated);
             }
 
             function areRowsWithinColorTargets() {
-                var totalByColor = {};
+                var totalByDescriptionColor = {};
                 var valid = true;
                 $('#mcnoQtyTableBody tr').each(function() {
+                    var description = $.trim($(this).find('.material_description_row').val() || '');
                     var color = normalizeColor($(this).find('.color_row').val());
                     var qty = parseFloat($(this).find('.qty-input').val()) || 0;
                     if (qty <= 0) return true;
-                    if (!color) {
+                    if (!description || !color) {
                         valid = false;
                         return false;
                     }
-                    totalByColor[color] = (totalByColor[color] || 0) + qty;
-                    if (totalByColor[color] - getColorRemainingQty($('#knit_m_description').val(), color) > 0.000001) {
+                    var key = normalizeDescription(description) + '|' + color;
+                    totalByDescriptionColor[key] = (totalByDescriptionColor[key] || 0) + qty;
+                    if (totalByDescriptionColor[key] - getColorRemainingQty(description, color) > 0.000001) {
                         valid = false;
                         return false;
                     }
@@ -1569,14 +1546,15 @@ $('#mc_dia').val('');
 
             function resetMcnoRows() {
                 $('#mcnoQtyTableBody').html('');
-                addMcnoRow();
+                addMcnoRow($('#knit_m_description').val());
                 updateRemainingQty();
             }
 
             // ---------- row management ----------
-            function addMcnoRow() {
+            function addMcnoRow(description) {
                 var tbody = $('#mcnoQtyTableBody');
                 var row = $('<tr>');
+                var selectedDescription = $.trim(description || $('#knit_m_description').val() || '');
                 var yarnCountInput = $('<input>', {
                     type: 'text',
                     class: 'yarn_count_row',
@@ -1593,8 +1571,23 @@ $('#mc_dia').val('');
                     $('<div>', { class: 'yarn-count-control' }).append(yarnCountInput, yarnMaterialToggle)
                 ));
                 row.append($('<td>', { 'data-label': 'Yarn Brand' }).html('<input type="text" class="yarn_brand_row" placeholder="Yarn Brand">'));
+                var descriptionSelect = $('<select>', {
+                    class: 'material_description_row',
+                    'aria-label': 'Material Description'
+                }).append($('<option>', { value: '', text: 'Select Material Description' }));
+                materialDescriptions.forEach(function(value) {
+                    descriptionSelect.append($('<option>', {
+                        value: value,
+                        text: value || '(No Material Description)'
+                    }));
+                });
+                if (!materialDescriptions.length && selectedDescription) {
+                    descriptionSelect.append($('<option>', { value: selectedDescription, text: selectedDescription }));
+                }
+                descriptionSelect.val(selectedDescription);
+                row.append($('<td>', { 'data-label': 'Material Description' }).append(descriptionSelect));
                 var colorSelect = $('<select>', { class: 'color_row', 'aria-label': 'Color' });
-                populateColorSelect(colorSelect, pendingColor);
+                populateColorSelectForDescription(colorSelect, selectedDescription, '');
                 row.append($('<td>', { 'data-label': 'Color' }).append(colorSelect));
                 row.append($('<td>', { 'data-label': 'Lot No' }).html('<input type="text" class="lot_no_row" placeholder="Lot No">'));
                 row.append($('<td>', { 'data-label': 'QTY' }).html('<input type="number" class="qty-input" placeholder="QTY" step="0.001">'));
@@ -1612,6 +1605,13 @@ $('#mc_dia').val('');
 
                 tbody.append(row);
 
+                 descriptionSelect.on('change', function() {
+                     populateColorSelectForDescription(colorSelect, descriptionSelect.val(), '');
+                     row.find('.qty-input, .remaining-qty').val('');
+                     updateRemainingQty();
+                     checkSubmitButton();
+                     updateAddRowButton();
+                 });
                  row.find('.qty-input, .yarn_count_row, .yarn_brand_row, .color_row, .lot_no_row').on('input change', function() {
                      updateRemainingQty();
                      checkSubmitButton();
@@ -1628,6 +1628,7 @@ $('#mc_dia').val('');
                 var totalQty = 0;
 
                 rows.each(function() {
+                    var description = $.trim($(this).find('.material_description_row').val() || '');
                     var yarnCount = $.trim($(this).find('.yarn_count_row').val() || '');
                     var yarnBrand = $.trim($(this).find('.yarn_brand_row').val() || '');
                     var lotNo = $.trim($(this).find('.lot_no_row').val() || '');
@@ -1635,7 +1636,7 @@ $('#mc_dia').val('');
                     var qty = parseFloat(qtyValue);
 
                     var color = normalizeColor($(this).find('.color_row').val());
-                    if (!yarnCount || !yarnBrand || !lotNo || !color || !qtyValue || isNaN(qty) || qty <= 0) {
+                    if (!description || !yarnCount || !yarnBrand || !lotNo || !color || !qtyValue || isNaN(qty) || qty <= 0) {
                         allRowsComplete = false;
                     } else {
                         totalQty += qty;
@@ -1650,24 +1651,25 @@ $('#mc_dia').val('');
                 var totalQty = 0;
                 var rows = $('#mcnoQtyTableBody tr');
                 var overAlertShown = false;
-                var usedByColor = {};
-                var description = $('#knit_m_description').val();
+                var usedByDescriptionColor = {};
                 rows.each(function() {
                     var rowQty = parseFloat($(this).find('.qty-input').val()) || 0;
+                    var description = $.trim($(this).find('.material_description_row').val() || '');
                     var color = normalizeColor($(this).find('.color_row').val());
-                    if (!color) {
+                    if (!description || !color) {
                         $(this).find('.remaining-qty').val('');
                         totalQty += rowQty;
                         return true;
                     }
-                    var availableBefore = Math.max(0, getColorRemainingQty(description, color) - (usedByColor[color] || 0));
+                    var key = normalizeDescription(description) + '|' + color;
+                    var availableBefore = Math.max(0, getColorRemainingQty(description, color) - (usedByDescriptionColor[key] || 0));
                     if (!overAlertShown && rowQty > availableBefore) {
                         showPageAlert('Over QTY for color ' + color + '. Remaining color quantity is ' + availableBefore.toFixed(3) + '.', 'error', 3000);
                         overAlertShown = true;
                     }
-                    usedByColor[color] = (usedByColor[color] || 0) + rowQty;
+                    usedByDescriptionColor[key] = (usedByDescriptionColor[key] || 0) + rowQty;
                     totalQty += rowQty;
-                    var newRemaining = getColorRemainingQty(description, color) - usedByColor[color];
+                    var newRemaining = getColorRemainingQty(description, color) - usedByDescriptionColor[key];
                     $(this).find('.remaining-qty').val(newRemaining >= 0 ? newRemaining.toFixed(3) : '0.000');
                 });
                 $('#totalQtyDisplay').text(totalQty.toFixed(3));
@@ -1927,15 +1929,16 @@ $('#mc_dia').val('');
                  var hasData = false;
 
                  rows.each(function() {
+                     var description = $(this).find('.material_description_row').val().trim();
                      var yarnCount = $(this).find('.yarn_count_row').val().trim();
                      var yarnBrand = $(this).find('.yarn_brand_row').val().trim();
                      var color = $.trim($(this).find('.color_row').val() || '');
                      var lotNoRow = $(this).find('.lot_no_row').val().trim();
                      var qty = $(this).find('.qty-input').val().trim();
-                     var isEmpty = !qty && !yarnCount && !yarnBrand && !color && !lotNoRow;
+                     var isEmpty = !qty && !yarnCount && !yarnBrand && !description && !color && !lotNoRow;
                      if (isEmpty) return true;
                      hasData = true;
-                     if (!qty || !yarnCount || !yarnBrand || !lotNoRow) {
+                     if (!qty || !yarnCount || !yarnBrand || !description || !lotNoRow) {
                          allValid = false;
                          return false;
                      }
@@ -1971,14 +1974,15 @@ $('#mc_dia').val('');
                     isValid: false
                 };
                 rows.each(function() {
+                    var description = $(this).find('.material_description_row').val().trim();
                     var yarnCount = $(this).find('.yarn_count_row').val().trim();
                     var yarnBrand = $(this).find('.yarn_brand_row').val().trim();
                     var color = $.trim($(this).find('.color_row').val() || '');
                     var lotNoRow = $(this).find('.lot_no_row').val().trim();
                     var qty = $(this).find('.qty-input').val().trim();
-                    var isEmpty = !qty && !yarnCount && !yarnBrand && !color && !lotNoRow;
+                    var isEmpty = !qty && !yarnCount && !yarnBrand && !description && !color && !lotNoRow;
                     if (isEmpty) return true;
-                    if (!qty || !yarnCount || !yarnBrand || !lotNoRow) {
+                    if (!qty || !yarnCount || !yarnBrand || !description || !lotNoRow) {
                         isValid = false;
                         return false;
                     }
@@ -1993,6 +1997,8 @@ $('#mc_dia').val('');
                     }
                     data.push({
                         qty: qtyNum,
+                        material_description: description,
+                        knit_material_code: getMaterialCodeForDescription(description),
                         yarn_count: yarnCount,
                         yarn_brand: yarnBrand,
                         color: $.trim($(this).find('.color_row').val() || ''),
@@ -2003,6 +2009,20 @@ $('#mc_dia').val('');
                     data: data,
                     isValid: isValid
                 };
+            }
+
+            function getMaterialCodeForDescription(description) {
+                var normalizedDescription = normalizeDescription(description);
+                for (var index = 0; index < allRowsData.length; index += 1) {
+                    if (normalizeDescription(allRowsData[index].KNIT_M_DESCRIPTION) === normalizedDescription) {
+                        return allRowsData[index].KNIT_MATERIAL_CODE || '';
+                    }
+                }
+                if (bookingData &&
+                    normalizeDescription(bookingData.KNIT_M_DESCRIPTION) === normalizedDescription) {
+                    return bookingData.KNIT_MATERIAL_CODE || '';
+                }
+                return '';
             }
 
             // ---------- alert ----------
@@ -2101,41 +2121,6 @@ $('#mc_dia').val('');
                     }
                 });
 
-                // Load all available colors for the per-yarn-row dropdowns.
-                $.ajax({
-                    url: 'ajaxKnittingProgram.php',
-                    data: {
-                        action: 'color_list'
-                    },
-                    dataType: 'json',
-                    method: 'GET'
-                }).done(function(resp) {
-                    if (resp && resp.success) {
-                        var values = resp.data;
-                        var selectedDescriptionRow = null;
-                        if (bookingData) {
-                            values = [];
-                            if (allRowsData.length) {
-                                var currentDescription = normalizeDescription($('#knit_m_description').val());
-                                for (var i = 0; i < allRowsData.length; i++) {
-                                    var row = allRowsData[i];
-                                    if (normalizeDescription(row.KNIT_M_DESCRIPTION) === currentDescription) {
-                                        values.push(row.COLOR);
-                                        if (!selectedDescriptionRow) selectedDescriptionRow = row;
-                                    }
-                                }
-                            } else {
-                                values.push(bookingData.COLOR);
-                                selectedDescriptionRow = bookingData;
-                            }
-                        }
-                        setColorOptions(values);
-                        if (!pendingColor && selectedDescriptionRow) {
-                            setAvailableColor(selectedDescriptionRow.COLOR);
-                        }
-                    }
-                });
-
                 $('#backBtn').on('click', function() {
                     window.location.href = 'initialPage.php';
                 });
@@ -2164,9 +2149,7 @@ $('#mc_dia').val('');
                     targetQty = 0;
                     allocatedByDescription = {};
                     allocatedByDescriptionColor = {};
-                    pendingColor = '';
-                    setColorOptions([]);
-                    pendingColor = '';
+                    materialDescriptions = [];
                     $('#finish_gsm').val('');
                     $('#detailsContainer').removeClass('visible');
                     $('#display_target_qty').text('0.00');
@@ -2178,22 +2161,13 @@ $('#mc_dia').val('');
                      // reset all display fields
                      $('#infoGrid span').text('-');
                      $('#finish_dia, #yarn_type, #open_tube, #fabrics_type, #customer, #sl_vdq, #mc_dia, #feeder_plan, #knit_m_description, #remarks').val('');
-                     $('#knit_m_description_select').empty().append($('<option>', {
-                         value: '',
-                         text: 'Select Material Description'
-                     }));
                      $('#category').val('In House (Bulk)');
                      addMcnoRow();
                      $('#submitBtn').prop('disabled', true);
                  });
 
-                $('#knit_m_description_select').on('change', function() {
-                    loadDetailsForDescription($(this).val() || '');
-                    checkSubmitButton();
-                });
-
                 $('#addMcnoRowBtn').on('click', function() {
-                    addMcnoRow();
+                    addMcnoRow($('#knit_m_description').val());
                 });
 
                 $('#mcnoQtyTableBody').on('click', '.btn-delete-row', function() {
@@ -2227,8 +2201,7 @@ $('#mc_dia').val('');
                     '#customer',
                     '#sl_vdq',
                     '#mc_dia',
-                    '#feeder_plan',
-                    '#knit_m_description'
+                    '#feeder_plan'
                 ].join(', ');
 
                  $(manualFieldSelectors).on('input change', function() {
