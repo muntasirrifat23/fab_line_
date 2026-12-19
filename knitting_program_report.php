@@ -43,8 +43,10 @@
 
         /* ============ HEADER BANNER ============ */
         .top-banner {
-            position: relative;
-            background: transparent;
+            position: sticky;
+            top: 0;
+            z-index: 20;
+            background: var(--surface-bg);
             color: white;
             padding: 0;
             border-radius: 0;
@@ -298,14 +300,16 @@
         }
 
         .table-scroll {
-            overflow: auto;
+            overflow-x: auto;
+            overflow-y: auto;
             max-height: 68vh;
             border-radius: 14px;
             border: 1px solid #eef2f7;
         }
 
         .custom-table {
-            width: 100%;
+            width: max-content;
+            min-width: 100%;
             border-collapse: separate;
             border-spacing: 0;
             margin: 0;

@@ -29,6 +29,13 @@
             box-shadow: 0 6px 18px rgba(20, 30, 50, 0.12);
         }
 
+        .production-report-sticky-controls {
+            position: sticky;
+            top: 0;
+            z-index: 1030;
+            background: #f5f7fa;
+        }
+
         h1.title {
             position: absolute;
             left: 0;
@@ -77,9 +84,23 @@
             background: transparent;
         }
 
+        .table-responsive {
+            max-width: 100%;
+            overflow-x: auto;
+            overflow-y: auto;
+            max-height: calc(100vh - 280px);
+        }
+
         .report-table {
+            width: max-content;
             min-width: 1800px;
             margin-bottom: 0;
+        }
+
+        .report-table thead th {
+            position: sticky;
+            top: 0;
+            z-index: 5;
         }
 
         .table {
@@ -424,34 +445,36 @@
 <body>
 
     <div class="container-fluid">
-        <div class="page-header d-flex justify-content-between align-items-center mb-3 knitting-report-header">
-            <button class="back-btn" id="backBtn">
-                <i class="fa-solid fa-arrow-left" style="margin-right:6px;background:none;border:none;box-shadow:none;transform:none;"></i>
-                Back To Report
-            </button>
-            <h1 class="title">Knitting Production Report</h1>
-        </div>
+        <div class="production-report-sticky-controls">
+            <div class="page-header d-flex justify-content-between align-items-center mb-3 knitting-report-header">
+                <button class="back-btn" id="backBtn">
+                    <i class="fa-solid fa-arrow-left" style="margin-right:6px;background:none;border:none;box-shadow:none;transform:none;"></i>
+                    Back To Report
+                </button>
+                <h1 class="title">Knitting Production Report</h1>
+            </div>
 
-        <div class="panel mb-3">
-            <div class="row g-3 align-items-end controls">
-                <div class="col-md-8">
-                    <label class="form-label fw-semibold" style="font-size: larger; color: black;">
-                        Search Roll Or PO Number
-                    </label>
+            <div class="panel mb-3">
+                <div class="row g-3 align-items-end controls">
+                    <div class="col-md-8">
+                        <label class="form-label fw-semibold" style="font-size: larger; color: black;">
+                            Search Roll Or PO Number
+                        </label>
 
-                    <div class="input-group input-group-sm d-flex align-items-center gap-2">
-                        <input type="text" id="bookingInput" class="form-control" placeholder="Enter Roll / PO No">
-                        <button class="btn px-4" id="searchBtn" style="margin-top:8px; background:#2563eb; border:1px solid #2563eb; color:#fff; border-radius:8px;">
-                            <i class="fa-solid fa-magnifying-glass me-1" style="margin-right:6px;background:none;border:none;box-shadow:none;transform:none;"></i>
-                            Search
-                        </button>
+                        <div class="input-group input-group-sm d-flex align-items-center gap-2">
+                            <input type="text" id="bookingInput" class="form-control" placeholder="Enter Roll / PO No">
+                            <button class="btn px-4" id="searchBtn" style="margin-top:8px; background:#2563eb; border:1px solid #2563eb; color:#fff; border-radius:8px;">
+                                <i class="fa-solid fa-magnifying-glass me-1" style="margin-right:6px;background:none;border:none;box-shadow:none;transform:none;"></i>
+                                Search
+                            </button>
 
-                        <button class="btn px-4" id="clearBtn" style="margin-top:8px; margin-left:8px; background:#6b7280; border:1px solid #6b7280; color:#fff; border-radius:8px;">
-                            <i class="fa-solid fa-rotate-left me-1" style="margin-right:6px;background:none;border:none;box-shadow:none;transform:none;"></i>
-                            Clear
-                        </button>
+                            <button class="btn px-4" id="clearBtn" style="margin-top:8px; margin-left:8px; background:#6b7280; border:1px solid #6b7280; color:#fff; border-radius:8px;">
+                                <i class="fa-solid fa-rotate-left me-1" style="margin-right:6px;background:none;border:none;box-shadow:none;transform:none;"></i>
+                                Clear
+                            </button>
+                        </div>
+
                     </div>
-
                 </div>
             </div>
         </div>
