@@ -169,19 +169,19 @@
         /* ---- Printable label styles (shared by preview & print) ---- */
         .pdf-grid {
             display: grid;
-            grid-template-columns: repeat(4, 1fr);
+            grid-template-columns: 9fr 9fr 11fr 11fr;
             column-gap: 8px;
-            row-gap: 2px;
+            row-gap: 0;
             background: #ffffff;
         }
 
         .pdf-item {
             grid-column: span 2;
-            font-size: 28px;
-            font-weight: 600;
+            font-size: 38px;
+            font-weight: 500;
             line-height: 1.15;
             margin-left: 3px;
-            padding: 3px 0;
+            padding: 0;
             word-break: break-word;
             background: #ffffff;
             color: #000000;
@@ -194,8 +194,9 @@
         }
 
         .pdf-item.pdf-yarn-lot {
+            font-size: 34px;
             white-space: normal;
-            height: 2.3em;
+            min-height: 2.3em;
         }
 
         .pdf-top-detail {
@@ -204,7 +205,7 @@
 
         .pdf-label,
         .pdf-value {
-            font-weight: 600;
+            font-weight: 500;
             color: #000000;
         }
 
@@ -532,13 +533,11 @@
 
             var fieldHTML = [
                 ['Shift', row.SHIFT],
-                ['OP NAME', row.UNAME],
-                ['SONO', row.SONO],
+                ['OP', row.UNAME],
                 ['BUYER', row.BUYER],
                 ['Style', row.STYLE],
                 ['MCNO', row.MCNO],
                 ['MC Dia', row.MC_DIA],
-                ['Customer', row.CUSTOMER],
                 ['FGSM', row.FINISH_GSM],
                 ['F. DIA', row.FINISH_DIA],
                 ['Color', row.COLOR, 'vertical'],
@@ -546,8 +545,7 @@
                 ['Y. COUNT', row.YARN_COUNT, 'vertical'],
                 ['Y. BRAND', row.YBRAND],
                 ['SL', getSlVdq(row)],
-                ['Y. LOT', row.YARN_LOT, 'vertical', 'yarn-lot'],
-                ['CATEGORY', row.CATEGORY, 'vertical']
+                ['Y. LOT', row.YARN_LOT, 'vertical', 'yarn-lot']
             ];
 
             var rowsHTML = fieldHTML.map(function(f) {
@@ -556,21 +554,21 @@
             }).join('');
 
             var content = '' +
-                '<div id="rowPdfCard" style="width:700px;height:700px;padding:0 3px;background: white;font-family:Arial,Helvetica,sans-serif;color:#000000;box-sizing:border-box;border:0;font-weight:800;text-transform:uppercase;display:flex;flex-direction:column;">' +
+                '<div id="rowPdfCard" style="width:700px;height:700px;padding:0 3px;background: white;font-family:Arial,Helvetica,sans-serif;color:#000000;box-sizing:border-box;border:0;font-weight:500;-webkit-text-stroke:0.2px currentColor;text-transform:uppercase;display:flex;flex-direction:column;">' +
                 '<div style="display:flex;gap:0;align-items:stretch;margin-bottom:0;">' +
                 '<div style="flex:1;min-height:215px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#ffffff;border:0;padding:0;box-sizing:border-box;">' +
-                '<div style="background:white;color:#000000;text-align:center;font-size:26px;font-weight:800;padding:2px 0;margin-bottom:8px;letter-spacing:0;white-space:nowrap;display:inline-block;">' +
+                '<div style="background:white;color:#000000;text-align:center;font-size:32px;font-weight:500;padding:2px 0;margin-bottom:8px;letter-spacing:0;white-space:nowrap;display:inline-block;">' +
                 '<span style="text-decoration:none;">PURBANI FABRICS LTD.</span>' +
                 '<span style="display:block;width:100%;height:3px;background:#000000;margin-top:2px;"></span>' +
                 '</div>' +
-                '<div style="font-weight:800;color:#000000;line-height:1.3;word-break:break-word;">' +
-                '<div class="pdf-top-detail" style="font-size:26px;">ROLL: ' + escapeLabelValue(row.ROLL || '') + '</div>' +
-                '<div class="pdf-top-detail" style="font-size:25px;">QTY: ' + escapeLabelValue(Number(row.PQTY || 0).toFixed(3)) + '</div>' +
-                '<div class="pdf-top-detail" style="font-size:24px;">PO NO: ' + escapeLabelValue(row.PO_NUMBER || '') + '</div>' +
-                '<div class="pdf-top-detail" style="font-size:22px;">DATE: ' + escapeLabelValue(row.BUDAT || '') + '</div>' +
+                '<div style="font-weight:500;color:#000000;line-height:1.3;word-break:break-word;">' +
+                '<div class="pdf-top-detail" style="font-size:36px;">ROLL: ' + escapeLabelValue(row.ROLL || '') + '</div>' +
+                '<div class="pdf-top-detail" style="font-size:33px;">QTY: ' + escapeLabelValue(Number(row.PQTY || 0).toFixed(3)) + '</div>' +
+                '<div class="pdf-top-detail" style="font-size:36px;">PO NO: ' + escapeLabelValue(row.PO_NUMBER || '') + '</div>' +
+                '<div class="pdf-top-detail" style="font-size:29px;">DATE: ' + escapeLabelValue(row.BUDAT || '') + '</div>' +
                 '</div>' +
                 '</div>' +
-                '<div id="rowQrBoxRight" style="flex:none;width:200px;min-height:200px;height:auto;align-self:stretch;box-sizing:border-box;display:flex;align-items:center;justify-content:flex-end;padding-right:2px;border:0;background:#ffffff;"></div>' +
+                '<div id="rowQrBoxRight" style="flex:none;width:230px;min-height:200px;height:auto;align-self:stretch;box-sizing:border-box;display:flex;align-items:center;justify-content:flex-start;padding-left:4px;border:0;background:#ffffff;"></div>' +
                 '</div>' +
                 '<div class="pdf-grid">' + rowsHTML + '</div>' +
                 '</div>';
@@ -602,7 +600,6 @@
                     img.src = canvas.toDataURL('image/png');
                     img.width = 194;
                     img.height = 194;
-                    img.style.transform = 'translateX(-2px)';
                     qrBox.innerHTML = '';
                     qrBox.appendChild(img);
                 }
@@ -637,11 +634,45 @@
             }
         }
 
+        function fitStickerFieldsToHeight(card) {
+            var root = card.querySelector('#rowPdfCard');
+            var header = root.firstElementChild;
+            var grid = root.querySelector('.pdf-grid');
+            var items = Array.prototype.slice.call(grid.querySelectorAll('.pdf-item'));
+            var targetHeight = root.clientHeight - header.offsetHeight - 12;
+
+            for (var iteration = 0; iteration < 24; iteration += 1) {
+                var currentHeight = grid.scrollHeight;
+                var direction = currentHeight < targetHeight ? 1 : -1;
+                if (Math.abs(currentHeight - targetHeight) <= 2) break;
+
+                var previousSizes = items.map(function(item) {
+                    return window.getComputedStyle(item).fontSize;
+                });
+                items.forEach(function(item) {
+                    var fontSize = parseFloat(window.getComputedStyle(item).fontSize) || 38;
+                    if ((direction > 0 && fontSize >= 48) || (direction < 0 && fontSize <= 12)) return;
+                    item.style.fontSize = (fontSize + direction) + 'px';
+                    fitPrintableText(item, 12);
+                });
+
+                var nextHeight = grid.scrollHeight;
+                if (nextHeight === currentHeight) break;
+                if (direction > 0 && nextHeight > targetHeight) {
+                    items.forEach(function(item, index) {
+                        item.style.fontSize = previousSizes[index];
+                    });
+                    break;
+                }
+            }
+        }
+
         function renderCardImage(row, done, fail) {
             var card = buildRowCardElement(row);
             card.querySelectorAll('.pdf-top-detail, .pdf-item').forEach(function(item) {
                 fitPrintableText(item, 12);
             });
+            fitStickerFieldsToHeight(card);
 
             setTimeout(function() {
                 html2canvas(card, {

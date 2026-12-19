@@ -90,6 +90,74 @@ if (empty($card_ids)) {
 }
 
 $focus_card_id = $card_ids[0];
+if (empty($_GET['ids']) &&
+    count($card_ids) === 1 &&
+    empty($_GET['print']) &&
+    empty($_GET['download'])) {
+    $po_stmt = $db->prepare("SELECT PO_NUMBER FROM knit_card WHERE KCTID = ?");
+    if (!$po_stmt) {
+        error_log('Knit Card PO lookup failed: ' . $db->error);
+        http_response_code(500);
+        exit('Could not load Knit Card records. Please contact the administrator.');
+    }
+    $po_stmt->bind_param('i', $focus_card_id);
+    if (!$po_stmt->execute()) {
+        error_log('Knit Card PO lookup failed: ' . $po_stmt->error);
+        $po_stmt->close();
+        http_response_code(500);
+        exit('Could not load Knit Card records. Please contact the administrator.');
+    }
+    $po_result = $po_stmt->get_result();
+    if (!$po_result) {
+        error_log('Knit Card PO lookup result failed: ' . $po_stmt->error);
+        $po_stmt->close();
+        http_response_code(500);
+        exit('Could not load Knit Card records. Please contact the administrator.');
+    }
+    $po_row = $po_result->fetch_assoc();
+    $po_result->free();
+    $po_stmt->close();
+    $selected_po = trim((string)($po_row['PO_NUMBER'] ?? ''));
+
+    if ($selected_po !== '') {
+        $po_cards_stmt = $db->prepare(
+            "SELECT KCTID
+             FROM knit_card
+             WHERE LOWER(TRIM(COALESCE(PO_NUMBER, ''))) = LOWER(TRIM(?))
+             ORDER BY KCTID ASC"
+        );
+        if (!$po_cards_stmt) {
+            error_log('Knit Card PO list lookup failed: ' . $db->error);
+            http_response_code(500);
+            exit('Could not load Knit Card records. Please contact the administrator.');
+        }
+        $po_cards_stmt->bind_param('s', $selected_po);
+        if (!$po_cards_stmt->execute()) {
+            error_log('Knit Card PO list lookup failed: ' . $po_cards_stmt->error);
+            $po_cards_stmt->close();
+            http_response_code(500);
+            exit('Could not load Knit Card records. Please contact the administrator.');
+        }
+        $po_cards_result = $po_cards_stmt->get_result();
+        if (!$po_cards_result) {
+            error_log('Knit Card PO list result failed: ' . $po_cards_stmt->error);
+            $po_cards_stmt->close();
+            http_response_code(500);
+            exit('Could not load Knit Card records. Please contact the administrator.');
+        }
+        $po_card_ids = [];
+        while ($po_card = $po_cards_result->fetch_assoc()) {
+            $po_card_ids[] = intval($po_card['KCTID']);
+        }
+        $po_cards_result->free();
+        $po_cards_stmt->close();
+
+        if (count($po_card_ids) > 1 && in_array($focus_card_id, $po_card_ids, true)) {
+            $card_ids = $po_card_ids;
+        }
+    }
+}
+
 if (empty($_GET['ids']) && count($card_ids) === 1) {
     $batch_col = get_knit_card_program_col($db);
     $batch_sql = "SELECT b.KCTID
