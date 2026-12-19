@@ -135,16 +135,16 @@ if ($rackNo !== '' || $rackLocation !== '') {
     if (!preg_match('/^(?:0?[1-9]|[1-4][0-9]|50)$/', $rackNo)) {
         respond(['success' => false, 'error' => 'Invalid Rack Number. Use 01 to 50.'], 400);
     }
-    if (!preg_match('/^[A-C][1-3]$/', $rackLocation)) {
-        respond(['success' => false, 'error' => 'Invalid Rack Location. Use A1, A2, A3, B1, B2, B3, C1, C2 or C3.'], 400);
+    if (!preg_match('/^[A-H][1-3]$/', $rackLocation)) {
+        respond(['success' => false, 'error' => 'Invalid Rack Location. Use a location from A1 to H3.'], 400);
     }
     $rackNo = str_pad((string) ((int) $rackNo), 2, '0', STR_PAD_LEFT);
 } elseif ($rack !== '') {
     $rack = strtoupper($rack);
-    if (!preg_match('/^(?:0?[1-9]|[1-4][0-9]|50)[A-C][1-3]$/', $rack)) {
-        respond(['success' => false, 'error' => 'Invalid rack format. Use 01A1 to 50C3.'], 400);
+    if (!preg_match('/^(?:0?[1-9]|[1-4][0-9]|50)[A-H][1-3]$/', $rack)) {
+        respond(['success' => false, 'error' => 'Invalid rack format. Use a rack from 01A1 to 50H3.'], 400);
     }
-    preg_match('/^(\d+)([A-C][1-3])$/', $rack, $rackParts);
+    preg_match('/^(\d+)([A-H][1-3])$/', $rack, $rackParts);
     $rackNo = str_pad((string) ((int) $rackParts[1]), 2, '0', STR_PAD_LEFT);
     $rackLocation = $rackParts[2];
 } else {

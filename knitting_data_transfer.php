@@ -819,6 +819,9 @@ for ($r = 1; $r <= 50; $r++) {
       width: 190px;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 6px;
+      max-height: calc(100vh - 16px);
+      overflow-y: auto;
+      align-content: start;
       padding: 8px;
       border: 1px solid #cbd5e1;
       border-radius: 9px;
@@ -2013,7 +2016,12 @@ for ($r = 1; $r <= 50; $r++) {
           dataType: 'json',
           success: function(resp) {
             if (resp && resp.success && resp.data && resp.data.length > 0) {
-              const shelfOrder = ['A1', 'A2', 'A3', 'B1', 'B2', 'B3', 'C1', 'C2', 'C3'];
+              const shelfOrder = [];
+              'ABCDEFGH'.split('').forEach(function(section) {
+                [1, 2, 3].forEach(function(level) {
+                  shelfOrder.push(section + level);
+                });
+              });
               const order = new Map(shelfOrder.map(function(shelf, index) { return [shelf, index]; }));
               const shelves = resp.data.slice().sort(function(a, b) {
                 const aOrder = order.has(a.shelf) ? order.get(a.shelf) : shelfOrder.length;
@@ -2088,7 +2096,7 @@ for ($r = 1; $r <= 50; $r++) {
 
           if (!$picker.closest('.batch-center').length) {
             const bounds = this.getBoundingClientRect();
-            const menuHeight = Math.min(160, Math.ceil($menu.children().length / 3) * 40 + 18);
+            const menuHeight = Math.min(window.innerHeight - 16, Math.ceil($menu.children().length / 3) * 48 + 18);
             const top = bounds.bottom + menuHeight + 8 > window.innerHeight
               ? Math.max(8, bounds.top - menuHeight - 4)
               : bounds.bottom + 4;

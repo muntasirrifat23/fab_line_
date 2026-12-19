@@ -135,8 +135,18 @@ if ($action === 'get_roll_info') {
 // -------------------------------------------------------------
 // HELPER: GET RACK OCCUPANCY & FIXED SHELF AVAILABILITY
 // -------------------------------------------------------------
+function knittingDataTransferShelfCodes() {
+    $shelves = [];
+    foreach (range('A', 'H') as $section) {
+        foreach (range(1, 3) as $level) {
+            $shelves[] = $section . $level;
+        }
+    }
+    return $shelves;
+}
+
 function getRackOccupancy($db, $rackNoPad, $excludeRoll = '') {
-    $fixedShelves = ['A1', 'A2', 'A3', 'B1', 'B2', 'B3', 'C1', 'C2', 'C3'];
+    $fixedShelves = knittingDataTransferShelfCodes();
     
     $sql = "SELECT TRIM(ROLL) AS ROLL, UPPER(TRIM(RACKLOCATION)) AS LOC, BUYER, STYLE, QTY, PO_NUMBER 
             FROM knitting_store 
@@ -222,8 +232,7 @@ if ($action === 'get_racks') {
         SELECT TRIM(RACKNO) AS rack_no,
                COUNT(DISTINCT KSTID) AS rolls_stored,
                COUNT(DISTINCT CASE
-                   WHEN UPPER(TRIM(RACKLOCATION)) IN
-                       ('A1', 'A2', 'A3', 'B1', 'B2', 'B3', 'C1', 'C2', 'C3')
+                   WHEN UPPER(TRIM(RACKLOCATION)) REGEXP '^[A-H][1-3]$'
                    THEN UPPER(TRIM(RACKLOCATION))
                END) AS occupied_shelves
         FROM knitting_store
@@ -306,7 +315,7 @@ if ($action === 'get_shelves') {
 
     $rackNoPad = str_pad($rackNo, 2, '0', STR_PAD_LEFT);
 
-    $shelfCodes = ['A1', 'A2', 'A3', 'B1', 'B2', 'B3', 'C1', 'C2', 'C3'];
+    $shelfCodes = knittingDataTransferShelfCodes();
     $sql = "SELECT UPPER(TRIM(RACKLOCATION)) AS shelf, ROLL AS roll, BUYER, STYLE, QTY, PO_NUMBER
             FROM knitting_store
             WHERE LPAD(TRIM(RACKNO), 2, '0') = ?
@@ -398,8 +407,8 @@ if ($action === 'transfer_rack') {
             exit();
         }
 
-        if (!preg_match('/^[A-Z][0-9]{1,2}$/', $toRackLocation)) {
-            echo json_encode(['success' => false, 'message' => 'Invalid Shelf/Location format. Please select a valid shelf (e.g., A1, B2, C3).']);
+        if (!preg_match('/^[A-H][1-3]$/', $toRackLocation)) {
+            echo json_encode(['success' => false, 'message' => 'Invalid Shelf/Location. Select a location from A1 to H3.']);
             exit();
         }
     }
@@ -568,8 +577,8 @@ if ($action === 'batch_transfer') {
             exit();
         }
 
-        if (!preg_match('/^[A-Z][0-9]{1,2}$/', $toRackLocation)) {
-            echo json_encode(['success' => false, 'message' => 'Invalid Shelf/Location format. Please select a valid shelf (e.g., A1, B2, C3).']);
+        if (!preg_match('/^[A-H][1-3]$/', $toRackLocation)) {
+            echo json_encode(['success' => false, 'message' => 'Invalid Shelf/Location. Select a location from A1 to H3.']);
             exit();
         }
     }

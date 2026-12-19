@@ -1272,6 +1272,16 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
       background: transparent;
     }
 
+    @media (min-width: 1000px) {
+      .store-inventory-controls {
+        grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+      }
+
+      .store-rack-panel {
+        grid-template-columns: minmax(120px, 0.65fr) minmax(0, 1.35fr);
+      }
+    }
+
     .store-rack-primary {
       display: flex;
       flex-direction: column;
@@ -1305,17 +1315,17 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
 
     .store-rack-locations {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 5px;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      gap: 4px;
     }
 
     .store-rack-panel .store-rack-location-button {
-      min-height: 34px;
-      padding: 5px 8px;
+      min-height: 30px;
+      padding: 3px 2px;
       border: 1px solid #b5d8d2;
       background: #fff;
       color: #174e46;
-      font-size: 0.9rem;
+      font-size: 0.8rem;
     }
 
     .store-rack-panel .store-rack-location-button.active {
@@ -1474,9 +1484,12 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
             </div>
             <div class="store-rack-field">
               <div class="store-rack-locations" id="storeRackLocations" role="group" aria-label="Rack Location">
-                <?php foreach (['A3', 'B3', 'C3', 'A2', 'B2', 'C2', 'A1', 'B1', 'C1'] as $rackLocation): ?>
-                  <button type="button" class="store-rack-location-button" data-location="<?php echo $rackLocation; ?>"
-                    aria-pressed="false" disabled><?php echo $rackLocation; ?></button>
+                <?php foreach ([3, 2, 1] as $rackLevel): ?>
+                  <?php foreach (range('A', 'H') as $rackColumn): ?>
+                    <?php $rackLocation = $rackColumn . $rackLevel; ?>
+                    <button type="button" class="store-rack-location-button" data-location="<?php echo $rackLocation; ?>"
+                      aria-pressed="false" disabled><?php echo $rackLocation; ?></button>
+                  <?php endforeach; ?>
                 <?php endforeach; ?>
               </div>
             </div>
@@ -1582,7 +1595,7 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
               <span>Select Rack Section</span>
             </div>
             <div class="sub-rack-group" id="subRackOptionsGroup">
-              <span class="sub-placeholder">Select A, B or C</span>
+              <span class="sub-placeholder">Select A-H</span>
             </div>
           </div>
         </div>
@@ -2124,7 +2137,7 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
         selectedSubRack = null;
         rackNumberInput.value = '';
         subRackGroup.innerHTML = '<span class="sub-placeholder">Select a rack location</span>';
-        subRackOptionsGroup.innerHTML = '<span class="sub-placeholder">Select A, B or C</span>';
+        subRackOptionsGroup.innerHTML = '<span class="sub-placeholder">Select A-H</span>';
         saveRackBtn.disabled = true;
       }
 
@@ -2156,7 +2169,7 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
       }
 
       function updateSubRacks(rack) {
-        const options = ['A', 'B', 'C'];
+        const options = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
         subRackGroup.innerHTML = '';
 
         options.forEach(function(opt) {
@@ -2170,7 +2183,7 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
           subRackGroup.appendChild(btn);
         });
 
-        subRackOptionsGroup.innerHTML = '<span class="sub-placeholder">Select A, B or C</span>';
+        subRackOptionsGroup.innerHTML = '<span class="sub-placeholder">Select A-H</span>';
         saveRackBtn.disabled = true;
       }
 
@@ -2242,7 +2255,7 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
           selectedRackSection = null;
           selectedSubRack = null;
           subRackGroup.innerHTML = '<span class="sub-placeholder">Select a rack number</span>';
-          subRackOptionsGroup.innerHTML = '<span class="sub-placeholder">Select A, B or C</span>';
+          subRackOptionsGroup.innerHTML = '<span class="sub-placeholder">Select A-H</span>';
         }
       });
 
@@ -2623,8 +2636,8 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
             showMessage('Please select a Rack Location (A1, A2, B3...) first.', 'error');
             return;
           }
-          if (!/^[A-C][1-9]$/.test(racklocation)) {
-            showMessage('Invalid Rack Location. Use format like A1, A2, A3, B1...', 'error');
+          if (!/^[A-H][1-3]$/.test(racklocation)) {
+            showMessage('Invalid Rack Location. Use a location from A1 to H3.', 'error');
             return;
           }
         }
