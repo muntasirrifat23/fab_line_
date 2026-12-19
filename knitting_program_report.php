@@ -423,6 +423,59 @@
             box-shadow: 0 5px 12px rgba(37, 99, 235, 0.35);
         }
 
+        .row-actions {
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            gap: 6px;
+        }
+
+        .btn-row-edit,
+        .btn-row-save,
+        .btn-row-cancel {
+            min-width: 68px;
+            padding: 5px 8px;
+            border: 0;
+            border-radius: 7px;
+            color: #fff;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .btn-row-edit { background: #7c3aed; }
+        .btn-row-save { background: #16a34a; }
+        .btn-row-cancel { background: #dc2626; }
+        .row-edit-confirm { display: flex; flex-direction: column; gap: 5px; }
+        .row-edit-confirm[hidden] { display: none !important; }
+
+        .two-line-cell {
+            max-width: 180px;
+            white-space: normal !important;
+        }
+
+        .two-line-value {
+            display: -webkit-box;
+            overflow: hidden;
+            overflow-wrap: anywhere;
+            line-height: 1.35;
+            max-height: 2.7em;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+        }
+
+        .row-edit-input {
+            min-width: 95px;
+            width: 100%;
+            min-height: 34px;
+            padding: 5px 7px;
+            border: 1px solid #93c5fd;
+            border-radius: 6px;
+            font: inherit;
+            font-size: 12px;
+        }
+
         /* toolbar above table */
         .table-toolbar {
             display: flex;
@@ -764,6 +817,7 @@
                     <thead>
                         <tr>
                             <th>Print</th>
+                            <th>Edit</th>
                             <th>Date</th>
                             <th>PO No</th>
                             <th>Program No</th>
@@ -773,8 +827,6 @@
                             <th>SONO</th>
                             <th>Buyer</th>
                             <th>Style</th>
-                            <th class="text-nowrap">Category</th>
-                            <th>Customer</th>
                             <th>O / T</th>
                             <th>Finish GSM</th>
                             <th>Finish Dia</th>
@@ -787,6 +839,8 @@
                             
                             <th>Feeder Plan</th>
                             <th>Lot No</th>
+                            <th class="text-nowrap">Category</th>
+                            <th>Customer</th>
                             <th>Program Creation</th>
                             <th>Remarks</th>
                             <!-- <th>Knit M Description</th> -->
@@ -795,7 +849,7 @@
                     </thead>
                     <tbody id="tableBody">
                         <tr>
-                             <td colspan="25" class="state-cell">
+                             <td colspan="26" class="state-cell">
                                  <span class="loading-spinner"></span>
                                  <div class="state-text mt-2">Loading data...</div>
                              </td>
@@ -808,7 +862,14 @@
     </div>
 
     <script src="jquery.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script>
+        var currentReportData = [];
+        var editableProgramFields = [
+            'O_T', 'FGSM', 'FDIA', 'FTYPE', 'YTYPE', 'YCOUNT',
+            'YBRAND', 'SL', 'MCDIA', 'LOT'
+        ];
+
         function esc(v) {
             return $('<div>').text(v === null || v === undefined ? '' : v).html();
         }
@@ -851,13 +912,120 @@
             return esc(val);
         }
 
+        function editInputValue(value) {
+            return value === null || value === undefined ? '' : String(value);
+        }
+
+        function setRowEditMode(row, tr, actionCell) {
+            var originalValues = {};
+            editableProgramFields.forEach(function(field) {
+                originalValues[field] = editInputValue(row[field]);
+            });
+
+            tr.find('[data-edit-field]').each(function() {
+                var cell = $(this);
+                var field = cell.attr('data-edit-field');
+                if (editableProgramFields.indexOf(field) === -1) return;
+                var input = $('<input>')
+                    .addClass('row-edit-input')
+                    .attr('aria-label', field.replace(/_/g, ' '))
+                    .attr('data-edit-input', field)
+                    .val(originalValues[field]);
+
+                input.attr('type', 'text');
+
+                cell.empty().append(input);
+            });
+
+            var editButton = actionCell.find('.btn-row-edit').prop('disabled', true);
+            $('.btn-row-edit').not(editButton).prop('disabled', true);
+            var confirmation = actionCell.find('.row-edit-confirm');
+            var saveButton = confirmation.find('.btn-row-save');
+            var cancelButton = confirmation.find('.btn-row-cancel');
+
+            function hasChanges() {
+                var changed = false;
+                tr.find('[data-edit-input]').each(function() {
+                    var input = $(this);
+                    if (String(input.val() || '') !== originalValues[input.attr('data-edit-input')]) {
+                        changed = true;
+                        return false;
+                    }
+                });
+                return changed;
+            }
+
+            function updateConfirmationVisibility() {
+                var changed = hasChanges();
+                confirmation.prop('hidden', !changed);
+                editButton.prop('hidden', changed);
+            }
+
+            tr.on('input.programEdit change.programEdit', '[data-edit-input]', updateConfirmationVisibility);
+            cancelButton.off('click').on('click', function() {
+                tr.off('.programEdit');
+                renderTableRows(currentReportData);
+            });
+            saveButton.off('click').on('click', function() {
+                var changedFields = {};
+                tr.find('[data-edit-input]').each(function() {
+                    var input = $(this);
+                    var field = input.attr('data-edit-input');
+                    var value = String(input.val() || '').trim();
+                    if (value !== originalValues[field]) changedFields[field] = value;
+                });
+                if (!Object.keys(changedFields).length) {
+                    updateConfirmationVisibility();
+                    return;
+                }
+
+                saveButton.prop('disabled', true).text('Saving...');
+                cancelButton.prop('disabled', true);
+                $.ajax({
+                    url: 'ajaxKnittingProgram_Report.php',
+                    method: 'POST',
+                    dataType: 'json',
+                    data: {
+                        action: 'update_program',
+                        kptid: row.KPTID,
+                        fields: changedFields
+                    }
+                }).done(function(response) {
+                    if (!response || !response.success) {
+                        window.alert(response && response.message ? response.message : 'Unable to save program changes.');
+                        return;
+                    }
+                    Object.keys(changedFields).forEach(function(field) {
+                        row[field] = changedFields[field];
+                    });
+                    renderTableRows(currentReportData);
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Saved Successfully',
+                        text: response.message || 'Program changes saved successfully.',
+                        timer: 3000,
+                        timerProgressBar: true,
+                        showConfirmButton: false,
+                        allowOutsideClick: false
+                    });
+                }).fail(function(xhr) {
+                    var response = xhr.responseJSON;
+                    window.alert(response && response.message ? response.message : 'Unable to save program changes. Please try again.');
+                }).always(function() {
+                    saveButton.prop('disabled', false).text('OK');
+                    cancelButton.prop('disabled', false);
+                });
+            });
+        }
+
         function renderTableRows(data) {
             var tbody = $('#tableBody');
             tbody.empty();
+            currentReportData = data || [];
             updateStats(data);
 
             if (!data || data.length === 0) {
-                tbody.append('<tr><td colspan="25" class="state-cell">' +
+                tbody.append('<tr><td colspan="26" class="state-cell">' +
                     '<i class="fa-regular fa-folder-open state-icon"></i>' +
                     '<div class="state-text">No data found</div></td></tr>');
                 return;
@@ -865,53 +1033,83 @@
 
             (data || []).forEach(function(row) {
                 var tr = $('<tr>');
+                var printCell = $('<td class="text-center">');
                 var printBtn = $('<button>')
                     .attr('type', 'button')
                     .addClass('btn-print')
                     .attr('title', 'Print')
-                    .html('<i class="fa-solid fa-print"></i> PRINT')
+                    .html('<i class="fa-solid fa-print"></i> Print')
                     .on('click', function() {
                         printRow(row);
                     });
-                tr.append($('<td class="text-center">').append(printBtn));
+                printCell.append(printBtn);
+                tr.append(printCell);
 
-                function appendCell(value, className) {
-                    var cell = $('<td>').text(value || '');
+                var editCell = $('<td class="text-center">');
+                var editActions = $('<div class="row-actions">');
+                var editBtn = $('<button>', {
+                    type: 'button',
+                    class: 'btn-row-edit',
+                    text: 'Edit',
+                    'aria-label': 'Edit program ' + (row.PROGRAM_NO || '')
+                }).on('click', function() {
+                    setRowEditMode(row, tr, editCell);
+                });
+                var confirmation = $('<div>', { class: 'row-edit-confirm' }).prop('hidden', true);
+                $('<button>', { type: 'button', class: 'btn-row-save', text: 'OK' }).appendTo(confirmation);
+                $('<button>', { type: 'button', class: 'btn-row-cancel', text: 'Cancel' }).appendTo(confirmation);
+                editActions.append(editBtn, confirmation);
+                editCell.append(editActions);
+                tr.append(editCell);
+
+                function appendCell(field, value, className, displayValue, wrapTwoLines) {
+                    var cell = $('<td>');
+                    var shownValue = displayValue === undefined ? (value || '') : displayValue;
+                    if (editableProgramFields.indexOf(field) !== -1) {
+                        cell.attr('data-edit-field', field);
+                    }
+                    if (wrapTwoLines) {
+                        cell.addClass('two-line-cell')
+                            .append($('<span>').addClass('two-line-value').text(shownValue));
+                    } else {
+                        cell.text(shownValue);
+                    }
                     if (className) cell.addClass(className);
                     tr.append(cell);
                 }
 
-                appendCell(formatProgramDate(row.CREATED_DATE));
-                appendCell(row.PO_NUMBER);
-                appendCell(row.PROGRAM_NO);
-                appendCell(row.COLOR);
-                tr.append($('<td class="qty-cell">').text(row.QTY || ''));
-                tr.append($('<td>').html(shiftChip(row.SHIFT)));
-                appendCell(row.SONO);
-                appendCell(row.BUYER);
-                appendCell(row.STYLE);
-                appendCell(row.CATEGORY || 'N/A');
-                appendCell(row.CUSTOMER);
-                appendCell(row.O_T);
-                appendCell(row.FGSM);
-                appendCell(row.FDIA);
-                appendCell(row.FTYPE);
-                appendCell(row.YTYPE);
-                tr.append($('<td>').text(row.YCOUNT || ''));
-                tr.append($('<td>').text(row.YBRAND || ''));
-                appendCell(row.SL);
-                appendCell(row.MCDIA);
-                appendCell(row.FEEDER_PLAN);
-                tr.append($('<td>').text(row.LOT || ''));
-                appendCell(row.UNAME);
-                appendCell(row.REMARKS);
+                appendCell('CREATED_DATE', row.CREATED_DATE, null, formatProgramDate(row.CREATED_DATE));
+                appendCell('PO_NUMBER', row.PO_NUMBER);
+                appendCell('PROGRAM_NO', row.PROGRAM_NO);
+                appendCell('COLOR', row.COLOR);
+                appendCell('QTY', row.QTY, 'qty-cell');
+                var shiftCell = $('<td>').html(shiftChip(row.SHIFT));
+                tr.append(shiftCell);
+                appendCell('SONO', row.SONO);
+                appendCell('BUYER', row.BUYER);
+                appendCell('STYLE', row.STYLE);
+                appendCell('O_T', row.O_T);
+                appendCell('FGSM', row.FGSM);
+                appendCell('FDIA', row.FDIA);
+                appendCell('FTYPE', row.FTYPE);
+                appendCell('YTYPE', row.YTYPE);
+                appendCell('YCOUNT', row.YCOUNT);
+                appendCell('YBRAND', row.YBRAND);
+                appendCell('SL', row.SL);
+                appendCell('MCDIA', row.MCDIA);
+                appendCell('FEEDER_PLAN', row.FEEDER_PLAN, null, undefined, true);
+                appendCell('LOT', row.LOT, null, undefined, true);
+                appendCell('CATEGORY', row.CATEGORY, null, row.CATEGORY || 'N/A');
+                appendCell('CUSTOMER', row.CUSTOMER);
+                appendCell('UNAME', row.UNAME);
+                appendCell('REMARKS', row.REMARKS);
                 tbody.append(tr);
             });
         }
 
         function showState(icon, text) {
             updateStats([]);
-            $('#tableBody').html('<tr><td colspan="25" class="state-cell">' +
+            $('#tableBody').html('<tr><td colspan="26" class="state-cell">' +
                 '<i class="' + icon + ' state-icon"></i>' +
                 '<div class="state-text">' + text + '</div></td></tr>');
         }
