@@ -377,7 +377,7 @@
 
         .mcno-qty-table {
             width: 100%;
-            min-width: 840px;
+            min-width: 960px;
             border-collapse: separate;
             border-spacing: 0;
             background: #fff;
@@ -775,8 +775,8 @@
 
             .mcno-qty-table tbody tr:not(.summary-row) {
                 display: grid;
-                grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 1fr) 40px;
-                grid-template-rows: auto auto;
+                grid-template-columns: repeat(3, minmax(0, 1fr)) 40px;
+                grid-template-rows: auto auto auto;
                 gap: 10px;
                 padding: 12px;
                 margin-bottom: 10px;
@@ -809,9 +809,11 @@
             .mcno-qty-table tbody tr:not(.summary-row) td:nth-child(4) { grid-column: 1; grid-row: 2; }
             .mcno-qty-table tbody tr:not(.summary-row) td:nth-child(5) { grid-column: 2; grid-row: 2; }
             .mcno-qty-table tbody tr:not(.summary-row) td:nth-child(6) { grid-column: 3; grid-row: 2; }
-            .mcno-qty-table tbody tr:not(.summary-row) td:nth-child(7) {
+            .mcno-qty-table tbody tr:not(.summary-row) td:nth-child(7) { grid-column: 1; grid-row: 3; }
+            .mcno-qty-table tbody tr:not(.summary-row) td:nth-child(8) { grid-column: 2; grid-row: 3; }
+            .mcno-qty-table tbody tr:not(.summary-row) td:nth-child(9) {
                 grid-column: 4;
-                grid-row: 2;
+                grid-row: 3;
                 align-items: center;
             }
 
@@ -958,8 +960,8 @@
 
             .mcno-qty-table tbody tr:not(.summary-row) {
                 display: grid;
-                grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 1fr) 40px;
-                grid-template-rows: auto auto;
+                grid-template-columns: repeat(3, minmax(0, 1fr)) 40px;
+                grid-template-rows: auto auto auto;
                 gap: 8px;
                 padding: 10px;
                 margin-bottom: 10px;
@@ -1019,8 +1021,18 @@
             }
 
             .mcno-qty-table tbody tr:not(.summary-row) td:nth-child(7) {
+                grid-column: 1;
+                grid-row: 3;
+            }
+
+            .mcno-qty-table tbody tr:not(.summary-row) td:nth-child(8) {
+                grid-column: 2;
+                grid-row: 3;
+            }
+
+            .mcno-qty-table tbody tr:not(.summary-row) td:nth-child(9) {
                 grid-column: 4;
-                grid-row: 2;
+                grid-row: 3;
                 align-items: center;
             }
 
@@ -1224,6 +1236,7 @@
                             <th>Color</th>
                             <th>Lot No</th>
                             <th>QTY</th>
+                            <th>Available Qty</th>
                             <th>Remaining</th>
                             <th>Action</th>
                         </tr>
@@ -1231,7 +1244,7 @@
                     <tbody id="mcnoQtyTableBody"></tbody>
                     <tfoot>
                         <tr class="summary-row">
-                            <td colspan="5"></td>
+                            <td colspan="6"></td>
                             <td class="summary-label">Total: <span class="summary-total" id="totalQtyDisplay">0.00</span></td>
                             <td class="summary-remaining">Remaining: <span id="totalRemainingDisplay">0.00</span></td>
                             <td></td>
@@ -1447,9 +1460,9 @@ $('#mc_dia').val('');
                     $('#feeder_plan').val('');
                 $('#lot_no').val('');
 
-                var poTotal = parseFloat((window.bookingResponse && window.bookingResponse.po_total_qty) || rowData.KNITTING_TARGET_QTY || rowData.QTY) || 0;
+                var poTotal = parseQuantity((window.bookingResponse && window.bookingResponse.po_total_qty) || rowData.KNITTING_TARGET_QTY || rowData.QTY);
                 originalTargetQty = allRowsData.length ? allRowsData.reduce(function(total, item) {
-                    return total + (parseFloat(item.QTY) || 0);
+                    return total + parseQuantity(item.QTY);
                 }, 0) : poTotal;
                 targetQty = getTotalRemainingTargetQty(poTotal);
                 $('#display_target_qty').text(targetQty > 0 ? targetQty.toFixed(3) : '0.000');
@@ -1468,12 +1481,18 @@ $('#mc_dia').val('');
                 return $.trim(String(value || '')).toUpperCase();
             }
 
+            function parseQuantity(value) {
+                var normalized = $.trim(String(value == null ? '' : value)).replace(/,/g, '');
+                var quantity = Number(normalized);
+                return isFinite(quantity) ? quantity : 0;
+            }
+
             function getDescriptionTargetQty(description, fallback) {
                 if (!allRowsData.length) return fallback;
                 var target = 0;
                 allRowsData.forEach(function(rowData) {
                     if (normalizeDescription(rowData.KNIT_M_DESCRIPTION) === normalizeDescription(description)) {
-                        target += parseFloat(rowData.QTY) || 0;
+                        target += parseQuantity(rowData.QTY);
                     }
                 });
                 return target;
@@ -1509,16 +1528,16 @@ $('#mc_dia').val('');
                 allRowsData.forEach(function(rowData) {
                     if (normalizeDescription(rowData.KNIT_M_DESCRIPTION) === normalizedDescription &&
                         normalizeColor(rowData.COLOR) === normalizedColor) {
-                        target += parseFloat(rowData.QTY) || 0;
+                        target += parseQuantity(rowData.QTY);
                     }
                 });
                 if (!allRowsData.length && bookingData &&
                     normalizeDescription(bookingData.KNIT_M_DESCRIPTION) === normalizedDescription &&
                     normalizeColor(bookingData.COLOR) === normalizedColor) {
-                    target = parseFloat(bookingData.QTY) || 0;
+                    target = parseQuantity(bookingData.QTY);
                 }
                 var allocations = allocatedByDescriptionColor[normalizedDescription] || {};
-                var allocated = parseFloat(allocations[normalizedColor]) || 0;
+                var allocated = parseQuantity(allocations[normalizedColor]);
                 return Math.max(0, target - allocated);
             }
 
@@ -1591,6 +1610,7 @@ $('#mc_dia').val('');
                 row.append($('<td>', { 'data-label': 'Color' }).append(colorSelect));
                 row.append($('<td>', { 'data-label': 'Lot No' }).html('<input type="text" class="lot_no_row" placeholder="Lot No">'));
                 row.append($('<td>', { 'data-label': 'QTY' }).html('<input type="number" class="qty-input" placeholder="QTY" step="0.001">'));
+                row.append($('<td>', { 'data-label': 'Available Qty' }).html('<input type="text" class="available-qty" readonly placeholder="Available">'));
                 row.append($('<td>', { 'data-label': 'Remaining' }).html('<input type="text" class="remaining-qty" readonly placeholder="Remaining">'));
                 row.append($('<td>', { 'data-label': 'Action' }).append(
                     $('<button>', {
@@ -1607,7 +1627,7 @@ $('#mc_dia').val('');
 
                  descriptionSelect.on('change', function() {
                      populateColorSelectForDescription(colorSelect, descriptionSelect.val(), '');
-                     row.find('.qty-input, .remaining-qty').val('');
+                     row.find('.qty-input, .available-qty, .remaining-qty').val('');
                      updateRemainingQty();
                      checkSubmitButton();
                      updateAddRowButton();
@@ -1657,12 +1677,13 @@ $('#mc_dia').val('');
                     var description = $.trim($(this).find('.material_description_row').val() || '');
                     var color = normalizeColor($(this).find('.color_row').val());
                     if (!description || !color) {
-                        $(this).find('.remaining-qty').val('');
+                        $(this).find('.available-qty, .remaining-qty').val('');
                         totalQty += rowQty;
                         return true;
                     }
                     var key = normalizeDescription(description) + '|' + color;
                     var availableBefore = Math.max(0, getColorRemainingQty(description, color) - (usedByDescriptionColor[key] || 0));
+                    $(this).find('.available-qty').val(availableBefore.toFixed(3));
                     if (!overAlertShown && rowQty > availableBefore) {
                         showPageAlert('Over QTY for color ' + color + '. Remaining color quantity is ' + availableBefore.toFixed(3) + '.', 'error', 3000);
                         overAlertShown = true;

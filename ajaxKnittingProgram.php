@@ -8,13 +8,19 @@ header('X-Content-Type-Options: nosniff');
 
 require_once 'config.php';
 
+function parseKnittingQuantity($value)
+{
+    $normalized = str_replace(',', '', trim((string)$value));
+    return is_numeric($normalized) ? (float)$normalized : 0.0;
+}
+
 function loadKnittingProgramAllocations($db, $booking)
 {
     $stmt = mysqli_prepare(
         $db,
         "SELECT TRIM(COALESCE(KNIT_M_DESCRIPTION, '')) AS DESCRIPTION,
                 UPPER(TRIM(COALESCE(COLOR, ''))) AS COLOR,
-                IFNULL(SUM(QTY), 0) AS ALLOCATED_QTY
+                COALESCE(SUM(CAST(REPLACE(TRIM(COALESCE(QTY, '0')), ',', '') AS DECIMAL(20, 3))), 0) AS ALLOCATED_QTY
          FROM knitting_program
          WHERE PO_NUMBER = ?
          GROUP BY TRIM(COALESCE(KNIT_M_DESCRIPTION, '')), UPPER(TRIM(COALESCE(COLOR, '')))"
@@ -245,7 +251,7 @@ if ($progRes && mysqli_num_rows($progRes) > 0) {
     }
     $poTotalQty = 0;
     foreach ($programInputRows as $inputRow) {
-        $poTotalQty += (float)($inputRow['QTY'] ?? 0);
+        $poTotalQty += parseKnittingQuantity($inputRow['QTY'] ?? 0);
     }
     echo json_encode([
         'success' => true,
@@ -255,7 +261,7 @@ if ($progRes && mysqli_num_rows($progRes) > 0) {
         'allocated_qty' => (float)($progData['QTY'] ?? 0),
         'allocated_by_description' => $allocatedByDescription,
         'allocated_by_description_color' => $allocatedByDescriptionColor,
-        'po_total_qty' => $poTotalQty > 0 ? $poTotalQty : (float)($progData['QTY'] ?? ($mergedData['QTY'] ?? 0)),
+        'po_total_qty' => $poTotalQty > 0 ? $poTotalQty : parseKnittingQuantity($progData['QTY'] ?? ($mergedData['QTY'] ?? 0)),
         'remaining_qty' => 0
     ]);
     exit();
@@ -303,7 +309,7 @@ while ($row = mysqli_fetch_assoc($result)) {
     $row['SL_VDQ'] = isset($row['SL_VDQ']) ? $row['SL_VDQ'] : '';
     $row['MC_DIA'] = isset($row['MC_DIA']) ? $row['MC_DIA'] : '';
     $row['YARN_COUNT'] = isset($row['YARN_COUNT']) ? $row['YARN_COUNT'] : '';
-    $totalPoQty += (float)($row['QTY'] ?? 0);
+    $totalPoQty += parseKnittingQuantity($row['QTY'] ?? 0);
     
     $allData[] = $row;
     if ($firstRow === null) {
@@ -345,7 +351,7 @@ try {
 $response['allocated_qty'] = $allocated;
 $response['allocated_by_description'] = $allocatedByDesc;
 $response['allocated_by_description_color'] = $allocatedByDescColor;
-$poTotalTarget = $totalPoQty > 0 ? $totalPoQty : ((float)($data['KNITTING_TARGET_QTY'] ?? $data['QTY'] ?? 0));
+$poTotalTarget = $totalPoQty > 0 ? $totalPoQty : parseKnittingQuantity($data['KNITTING_TARGET_QTY'] ?? $data['QTY'] ?? 0);
 $response['po_total_qty'] = $poTotalTarget;
 $response['remaining_qty'] = $poTotalTarget - ($allocatedByDesc[$data['KNIT_M_DESCRIPTION']] ?? 0);
 

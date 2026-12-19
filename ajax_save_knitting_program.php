@@ -380,7 +380,7 @@ $programNo = $programPrefix . str_pad((string)$nextSequence, 10, '0', STR_PAD_LE
 
 $targetStmt = mysqli_prepare(
     $db,
-    "SELECT COALESCE(SUM(QTY), 0) AS TARGET_QTY
+    "SELECT COALESCE(SUM(CAST(REPLACE(TRIM(COALESCE(QTY, '0')), ',', '') AS DECIMAL(20, 3))), 0) AS TARGET_QTY
      FROM knitting_input
      WHERE PO_NUMBER = ?
        AND UPPER(TRIM(COALESCE(KNIT_M_DESCRIPTION, ''))) = UPPER(TRIM(?))
@@ -388,7 +388,7 @@ $targetStmt = mysqli_prepare(
 );
 $allocatedStmt = mysqli_prepare(
     $db,
-    "SELECT COALESCE(SUM(QTY), 0) AS ALLOCATED_QTY
+    "SELECT COALESCE(SUM(CAST(REPLACE(TRIM(COALESCE(QTY, '0')), ',', '') AS DECIMAL(20, 3))), 0) AS ALLOCATED_QTY
      FROM knitting_program
      WHERE PO_NUMBER = ?
        AND UPPER(TRIM(COALESCE(KNIT_M_DESCRIPTION, ''))) = UPPER(TRIM(?))
