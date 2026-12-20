@@ -16,10 +16,11 @@ $isK01Equivalent = $userType === 'knitting_operator_user'
     && in_array($userId, array('2581', '3057'), true);
 $isDyeingBatchUser = $userType === 'dyeing_operator_user' && $dyeingOperatorDept === 'batch';
 $isPpqOperator = $userType === 'knitting_operator_user' && $userOperatorDept === 'ppq';
+$isSubContractDepartmentUser = $userType === 'knitting_operator_user' && $userOperatorDept === 'sub-contract';
 $departmentMenus = array(
     'programmer' => array('knitting_program', 'report', 'uploadCSV'),
     'r&d' => array('knitting_program', 'report', 'uploadCSV'),
-    'sub-contract' => array('subcontract_input', 'knitting_program', 'report', 'uploadCSV'),
+    'sub-contract' => array('knitting_program', 'report', 'uploadCSV'),
     'production/knitting card' => array('knit_card', 'knit_card_transfer', 'report'),
     'ppq' => array('knit_card_transfer'),
     'store' => array('knitting_store_zone', 'knitting_store', 'knitting_data_transfer', 'knitting_roll_split', 'knitting_batch_delivery', 'report')
@@ -62,6 +63,9 @@ $moduleButtons = array(
 $isModuleRestrictedUser = isset($restrictedMenusByUserId[$userId]);
 $isDashboardRestrictedUser = $isModuleRestrictedUser || $isDepartmentRestrictedUser || $isKnittingQc || $isDyeingBatchUser;
 $allowedModuleActions = $isModuleRestrictedUser ? $restrictedMenusByUserId[$userId] : array();
+if ($isSubContractDepartmentUser) {
+    $allowedModuleActions = array_values(array_diff($allowedModuleActions, array('subcontract_input')));
+}
 
 if ($isKnittingQc && count($_POST) > 0) {
     $requestedActions = array_keys($_POST);
@@ -85,6 +89,11 @@ if ($isDepartmentRestrictedUser && count($_POST) > 0) {
         http_response_code(403);
         exit('You are not authorized to access this action.');
     }
+}
+
+if ($isSubContractDepartmentUser && isset($_POST['subcontract_input'])) {
+    http_response_code(403);
+    exit('You are not authorized to access this action.');
 }
 
 if ($isKnittingOperator && count($_POST) > 0) {
@@ -756,9 +765,11 @@ mysqli_close($db);
                 <?php else: ?>
                 <div class="btn-grid">
                     <?php if (!$isDyeingUser): ?>
-                        <button class="w3-button w3-teal" name="subcontract_input" id="subcontract_input">
-                            <i class="fa-solid fa-clipboard-list"></i> Subcontract Input
-                        </button>
+                        <?php if (!$isSubContractDepartmentUser): ?>
+                            <button class="w3-button w3-teal" name="subcontract_input" id="subcontract_input">
+                                <i class="fa-solid fa-clipboard-list"></i> Subcontract Input
+                            </button>
+                        <?php endif; ?>
 
                         <!-- Knitting Buttons -->
                         <button class="w3-button w3-teal" name="knitting_program" id="knitting_program">
