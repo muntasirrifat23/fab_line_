@@ -147,6 +147,7 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
       justify-self: start;
       display: inline-flex;
       align-items: center;
+      gap: 8px;
       padding: 9px 14px;
       border: 2px solid #000;
       border-radius: 8px;
@@ -1134,6 +1135,9 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
     }
 
     .store-page-header.inventory-page-header {
+      position: sticky;
+      top: 0;
+      z-index: 5;
       flex: 0 0 auto;
       grid-template-columns: auto 1fr;
       margin-bottom: 8px;
@@ -1157,11 +1161,15 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
     }
 
     .store-inventory-controls {
+      position: sticky;
+      top: 0;
+      z-index: 4;
       display: grid;
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       flex: 0 0 auto;
       gap: 12px;
       align-items: start;
+      background: #eef5f3;
     }
 
     .store-search-panel {
@@ -1360,9 +1368,12 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
 
     .store-table-wrap {
       width: 100%;
+      max-width: 100%;
       flex: 1;
       min-height: 0;
-      overflow: auto;
+      overflow-x: auto;
+      overflow-y: auto;
+      overscroll-behavior: contain;
       border: 0;
       border-top: 1px solid #b5d8d2;
       border-radius: 0;
@@ -1451,7 +1462,9 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
 <body class="<?php echo $isStoreZone ? 'store-zone-body' : 'store-inventory-body'; ?>">
   <div class="card<?php echo $isStoreZone ? ' store-zone-card' : ' store-inventory-card'; ?>">
     <div class="knitting-page-header store-page-header<?php echo $isStoreZone ? '' : ' inventory-page-header'; ?>">
-      <a class="knitting-header-back" href="initialPage.php">← Back</a>
+      <a class="knitting-header-back" href="initialPage.php">
+        <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back
+      </a>
       <h1><?php echo $isStoreZone ? 'Knitting Store Common Zone' : 'Knitting Store'; ?></h1>
       <?php if ($isStoreZone): ?>
         <button type="button" class="knitting-header-refresh" id="pageRefreshBtn" title="Reload the full page">
