@@ -98,6 +98,59 @@ function nextKnitCardSuffix(mysqli $db, $cardNumber)
     throw new RuntimeException('Unable to allocate a unique Knit Card suffix.');
 }
 
+function knitCardTransferActor(mysqli $db, array $session)
+{
+    $loginId = trim((string) ($session['username'] ?? ''));
+    $userType = strtolower(trim((string) ($session['user_type'] ?? '')));
+    $operatorId = trim((string) ($session['user_id'] ?? ''));
+    if ($operatorId === '') {
+        $operatorId = trim((string) ($session['operator_id'] ?? ''));
+    }
+    if ($operatorId === '') {
+        $operatorId = trim((string) ($session['knitting_qc_id'] ?? $loginId));
+    }
+    $operatorName = trim((string) ($session['user_name'] ?? ''));
+    if ($operatorName === '') {
+        $operatorName = trim((string) ($session['operator_name'] ?? $loginId));
+    }
+
+    if (in_array($userType, ['knitting_operator_user', 'user'], true)) {
+        if ($loginId === '') {
+            throw new RuntimeException('Unable to determine the logged-in user.');
+        }
+
+        $identitySql = $userType === 'knitting_operator_user'
+            ? 'SELECT USER_OPERATOR_ID AS UID, USER_OPERATOR_NAME AS UNAME
+               FROM knitting_operator_users
+               WHERE USER_OPERATOR_ID = ?
+               LIMIT 1'
+            : 'SELECT USER_ID AS UID, USER_NAME AS UNAME
+               FROM users
+               WHERE USER_ID = ?
+               LIMIT 1';
+        $identityStmt = $db->prepare($identitySql);
+        $identityStmt->bind_param('s', $loginId);
+        $identityStmt->execute();
+        $identity = $identityStmt->get_result()->fetch_assoc();
+        $identityStmt->close();
+        if (!$identity) {
+            throw new RuntimeException('The logged-in account could not be verified.');
+        }
+
+        $operatorId = trim((string) ($identity['UID'] ?? ''));
+        $operatorName = trim((string) ($identity['UNAME'] ?? ''));
+    }
+
+    if ($operatorId === '') {
+        throw new RuntimeException('Unable to determine the logged-in user ID.');
+    }
+    if ($operatorName === '') {
+        $operatorName = $operatorId;
+    }
+
+    return [$operatorName, $operatorId];
+}
+
 if (!isset($_SESSION['username'])) {
     knitCardTransferRespond(['success' => false, 'message' => 'Unauthorized. Please log in again.'], 401);
 }
@@ -242,25 +295,28 @@ try {
     }
 
     $splitQty = round((float) $quantityRaw, 3);
-    if ($splitQty < $producedQty) {
+    if ($splitQty <= 0 || $splitQty > $remainingQty) {
+        throw new InvalidArgumentException(
+            'Split quantity must be greater than zero and no greater than the remaining quantity (' .
+            number_format($remainingQty, 3) . ' KG).'
+        );
+    }
+
+    $originalQty = round($cardQty - $splitQty, 3);
+    if ($originalQty < $producedQty) {
         throw new InvalidArgumentException(
             'The original card quantity cannot be less than produced quantity (' .
             number_format($producedQty, 3) . ' KG).'
         );
     }
-    if ($splitQty <= 0 || $splitQty >= $cardQty) {
-        throw new InvalidArgumentException(
-            'Split quantity must be greater than zero and less than the current card quantity (' .
-            number_format($cardQty, 3) . ' KG).'
-        );
-    }
 
     $newCardNumber = nextKnitCardSuffix($db, $cardNumber);
-    $remainderQty = round($cardQty - $splitQty, 3);
+    $originalRemainingQty = round(max($originalQty - $producedQty, 0), 3);
+    list($operatorName, $operatorId) = knitCardTransferActor($db, $_SESSION);
 
-    $updateQty = number_format($splitQty, 3, '.', '');
-    $updateStmt = $db->prepare('UPDATE knit_card SET QTY = ? WHERE KCTID = ?');
-    $updateStmt->bind_param('si', $updateQty, $cardId);
+    $originalQtySql = number_format($originalQty, 3, '.', '');
+    $updateStmt = $db->prepare('UPDATE knit_card SET QTY = ?, UNAME = ?, UID = ? WHERE KCTID = ?');
+    $updateStmt->bind_param('sssi', $originalQtySql, $operatorName, $operatorId, $cardId);
     $updateStmt->execute();
     if ($updateStmt->affected_rows !== 1) {
         $updateStmt->close();
@@ -279,13 +335,13 @@ try {
         SELECT
             {$programColumn}, PROGRAM_ROW_ID, ?, MCNO, ?, PO_NUMBER, SONO, BUYER, STYLE, COLOR,
             FGSM, FDIA, O_T, FTYPE, YTYPE, CUSTOMER, YCOUNT, SL, MCDIA,
-            FEEDER_PLAN, LOT, SHIFT, KNIT_MATERIAL_CODE, KNIT_M_DESCRIPTION, UNAME,
-            UID, YBRAND, CATEGORY, REMARKS
+            FEEDER_PLAN, LOT, SHIFT, KNIT_MATERIAL_CODE, KNIT_M_DESCRIPTION, ?,
+            ?, YBRAND, CATEGORY, REMARKS
         FROM knit_card
         WHERE KCTID = ?"
     );
-    $remainderQtySql = number_format($remainderQty, 3, '.', '');
-    $insertStmt->bind_param('ssi', $newCardNumber, $remainderQtySql, $cardId);
+    $splitQtySql = number_format($splitQty, 3, '.', '');
+    $insertStmt->bind_param('ssssi', $newCardNumber, $splitQtySql, $operatorName, $operatorId, $cardId);
     $insertStmt->execute();
     if ($insertStmt->affected_rows !== 1) {
         $insertStmt->close();
@@ -300,15 +356,16 @@ try {
 
     knitCardTransferRespond([
         'success' => true,
-        'message' => 'Split successful. ' . number_format($splitQty, 3) . ' KG remains on Knit Card ' .
-            $cardNumber . '; ' . number_format($remainderQty, 3) . ' KG was saved as ' . $newCardNumber .
-            '. Remaining on original card: ' . number_format(max($splitQty - $producedQty, 0), 3) . ' KG.',
+        'message' => 'Split successful. ' . number_format($splitQty, 3) . ' KG was moved to Knit Card ' .
+            $newCardNumber . '. ' . number_format($originalQty, 3) . ' KG remains on Knit Card ' .
+            $cardNumber . '; remaining after production: ' . number_format($originalRemainingQty, 3) . ' KG.',
         'card_number' => $cardNumber,
         'new_card_number' => $newCardNumber,
         'split_qty' => number_format($splitQty, 3, '.', ''),
-        'remainder_qty' => number_format($remainderQty, 3, '.', ''),
+        'original_qty' => number_format($originalQty, 3, '.', ''),
+        'new_card_qty' => number_format($splitQty, 3, '.', ''),
         'produced_qty' => number_format($producedQty, 3, '.', ''),
-        'remaining_qty' => number_format(max($splitQty - $producedQty, 0), 3, '.', '')
+        'remaining_qty' => number_format($originalRemainingQty, 3, '.', '')
     ]);
 } catch (InvalidArgumentException $error) {
     if ($transactionStarted) {

@@ -169,7 +169,7 @@ function knitCardTransferQuantity($value)
             white-space: nowrap;
         }
         .knitting-header-back:hover { background: #fff; color: #000; text-decoration: none; }
-        .knit-card-report-sticky-controls { position: sticky; top: 62px; z-index: 1020; background: #f4f7fb; }
+        .knit-card-report-sticky-controls { position: sticky; top: var(--knit-card-transfer-header-height, 62px); z-index: 1020; background: #f4f7fb; }
         .filter-panel, .content-panel { background: #fff; border: 1px solid #e4eaf1; border-radius: 14px; box-shadow: 0 4px 16px rgba(15, 23, 42, .05); }
         .filter-panel { margin-bottom: 18px; padding: 18px 20px; }
         .search-label { display: block; margin-bottom: 8px; color: #1e293b; font-size: 15px; font-weight: 700; }
@@ -186,12 +186,13 @@ function knitCardTransferQuantity($value)
         .table-data-panel .table-responsive {
             overflow-x: auto;
             overflow-y: auto;
+            max-height: max(120px, calc(100vh - var(--knit-card-transfer-sticky-height, 300px) - 24px));
             -webkit-overflow-scrolling: touch;
             border: 1px solid #e2e8f0;
             border-radius: 10px;
         }
-        .custom-table { min-width: 1940px; }
-        .custom-table thead th { padding: 12px 14px; background: #0f172a; color: #f8fafc; white-space: nowrap; }
+        .custom-table { min-width: 1940px; border-collapse: separate; border-spacing: 0; }
+        .custom-table thead th { position: sticky; top: 0; z-index: 20; padding: 12px 14px; background: #0f172a; background-clip: padding-box; color: #f8fafc; white-space: nowrap; }
         .custom-table tbody td { padding: 10px 12px; vertical-align: middle; white-space: nowrap; }
         .cell-wrap {
             display: block;
@@ -204,7 +205,17 @@ function knitCardTransferQuantity($value)
         .remaining-zero { color: #64748b; }
         .action-stack { min-width: 170px; }
         .action-stack .action-btn { width: auto; white-space: nowrap; }
-        .modal-card-details { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+        .action-stack .js-card-split { background: #7c3aed; border-color: #7c3aed; color: #fff; }
+        .action-stack .js-card-split:hover { background: #6d28d9; border-color: #6d28d9; color: #fff; }
+        .split-editor-row > td { padding: 14px !important; background: #f8fafc; white-space: normal !important; }
+        .split-editor-card { width: 100%; max-width: calc(100vw - 80px); padding: 14px; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; box-shadow: 0 4px 14px rgba(15, 23, 42, .08); }
+        .split-editor-form { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+        .split-qty-field { flex: 0 1 300px; min-width: 0; max-width: 300px; }
+        .split-editor-actions { display: flex; gap: 8px; }
+        .split-editor-actions .js-submit-split { background: #198754; border-color: #198754; color: #fff; }
+        .split-editor-actions .js-cancel-split { background: #dc3545; border-color: #dc3545; color: #fff; }
+        .split-success-popup .swal2-title { font-weight: 650; }
+        .split-success-popup .split-success-copy { margin: 0; font-size: 1.2rem; font-weight: 600; line-height: 1.5; }
         .detail-box { padding: 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; }
         .detail-box span { display: block; color: #64748b; font-size: .75rem; }
         .detail-box strong { display: block; margin-top: 3px; overflow-wrap: anywhere; }
@@ -214,15 +225,16 @@ function knitCardTransferQuantity($value)
             right: 16px;
             z-index: 2000;
             display: none;
-            max-width: min(440px, calc(100vw - 32px));
+            max-width: min(560px, calc(100vw - 32px));
             padding: 14px 18px;
             border-radius: 10px;
             background: #fff;
             box-shadow: 0 8px 26px rgba(15, 23, 42, .2);
             font-weight: 650;
+            white-space: pre-line;
         }
         .transfer-feedback-fallback.is-visible { display: block; }
-        .transfer-feedback-fallback.success { border-left: 5px solid #198754; color: #14532d; }
+        .transfer-feedback-fallback.success { max-width: min(500px, calc(100vw - 32px)); border-left: 5px solid #198754; color: #14532d; }
         .transfer-feedback-fallback.error { border-left: 5px solid #dc3545; color: #7f1d1d; }
         @media (max-width: 640px) {
             .report-page-header { margin-bottom: 16px; }
@@ -235,7 +247,9 @@ function knitCardTransferQuantity($value)
             .search-submit, .search-clear { width: 100%; padding: 0 10px; }
             .content-panel { padding: 12px; }
             .table-head { align-items: flex-start; }
-            .modal-card-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .split-editor-form { gap: 8px; }
+            .split-editor-actions { gap: 5px; }
+            .split-editor-actions .btn { padding-right: 8px; padding-left: 8px; white-space: nowrap; }
         }
         @media (max-width: 380px) { .search-controls { grid-template-columns: 1fr 1fr; } }
     </style>
@@ -338,15 +352,9 @@ function knitCardTransferQuantity($value)
                                 <?php if ($remaining > 0): ?>
                                     <button
                                         type="button"
-                                        class="btn btn-sm btn-outline-primary action-btn js-card-split"
-                                        data-bs-toggle="modal"
-                                        data-bs-target="#splitModal"
+                                        class="btn btn-sm action-btn js-card-split"
+                                        aria-expanded="false"
                                         data-card-id="<?php echo (int) $row['KCTID']; ?>"
-                                        data-card-number="<?php echo knitCardTransferEscape($cardNumber !== '' ? $cardNumber : ('KC-' . $row['KCTID'])); ?>"
-                                        data-po="<?php echo knitCardTransferEscape($row['PO_NUMBER'] ?? ''); ?>"
-                                        data-machine="<?php echo knitCardTransferEscape($row['MCNO'] ?? ''); ?>"
-                                        data-qty="<?php echo knitCardTransferQuantity($row['QTY'] ?? 0); ?>"
-                                        data-produced="<?php echo knitCardTransferQuantity($row['PRODUCED_QTY'] ?? 0); ?>"
                                         data-remaining="<?php echo knitCardTransferQuantity($remaining); ?>">
                                         <i class="fa-solid fa-scissors me-1"></i> Split
                                     </button>
@@ -403,42 +411,52 @@ function knitCardTransferQuantity($value)
 
 <div id="transferFeedbackFallback" class="transfer-feedback-fallback" role="status" aria-live="polite"></div>
 
-<div class="modal fade" id="splitModal" tabindex="-1" aria-labelledby="splitModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <form id="splitForm">
-                <div class="modal-header">
-                    <h2 class="modal-title fs-5" id="splitModalLabel">Split Knit Card Quantity</h2>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body">
-                    <div class="modal-card-details">
-                        <div class="detail-box"><span>Knit Card</span><strong id="splitDetailCard"></strong></div>
-                        <div class="detail-box"><span>PO No</span><strong id="splitDetailPo"></strong></div>
-                        <div class="detail-box"><span>M/C No</span><strong id="splitDetailMachine"></strong></div>
-                        <div class="detail-box"><span>Current Qty</span><strong id="splitDetailQty"></strong></div>
-                        <div class="detail-box"><span>Already Produced</span><strong id="splitDetailProduced"></strong></div>
-                        <div class="detail-box"><span>Remaining Qty</span><strong id="splitDetailRemaining"></strong></div>
+<template id="splitEditorTemplate">
+    <tr class="split-editor-row">
+        <td colspan="26">
+            <section class="split-editor-card" aria-label="Split Knit Card quantity">
+                <form class="js-split-form">
+                    <input type="hidden" class="js-split-card-id" name="card_id">
+                    <div class="split-editor-form">
+                        <div class="split-qty-field">
+                            <label class="form-label fw-semibold" for="splitQtyInput">Split Qty from Remaining (KG)</label>
+                            <input class="form-control js-split-qty" id="splitQtyInput" type="number" name="quantity" min="0.001" step="0.001" inputmode="decimal" required>
+                        </div>
+                        <div class="split-editor-actions">
+                            <button type="submit" class="btn btn-success js-submit-split">Apply Split</button>
+                            <button type="button" class="btn btn-danger js-cancel-split">Cancel</button>
+                        </div>
                     </div>
-                    <input type="hidden" id="splitCardId" name="card_id">
-                    <label class="form-label fw-semibold" for="splitQty">Qty to keep on this Knit Card (KG)</label>
-                    <input class="form-control" type="number" id="splitQty" name="quantity" min="0.001" step="0.001" inputmode="decimal" required>
-                    <div class="form-text mt-2">The entered quantity stays on this card number. The remainder is copied to the next suffix (for example, 200000011-A). The original quantity cannot be lower than already-produced quantity.</div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary" id="submitSplitButton"><i class="fa-solid fa-scissors me-1"></i> Apply Split</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
+                </form>
+            </section>
+        </td>
+    </tr>
+</template>
 
 <script src="js/bootstrap.bundle.min.js"></script>
 <script>
     (function () {
         'use strict';
         var csrfToken = <?php echo json_encode($csrfToken, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+        var stickyHeader = document.querySelector('.report-page-header');
+        var stickyControls = document.querySelector('.knit-card-report-sticky-controls');
+
+        function updateTransferTableHeight() {
+            if (!stickyHeader || !stickyControls) return;
+            var headerHeight = stickyHeader.getBoundingClientRect().height;
+            var stickyHeight = headerHeight + stickyControls.getBoundingClientRect().height;
+            document.documentElement.style.setProperty('--knit-card-transfer-header-height', headerHeight + 'px');
+            document.documentElement.style.setProperty('--knit-card-transfer-sticky-height', stickyHeight + 'px');
+        }
+
+        updateTransferTableHeight();
+        window.addEventListener('resize', updateTransferTableHeight);
+        if (typeof ResizeObserver !== 'undefined' && stickyHeader && stickyControls) {
+            var stickyObserver = new ResizeObserver(updateTransferTableHeight);
+            stickyObserver.observe(stickyHeader);
+            stickyObserver.observe(stickyControls);
+        }
+
         function postAction(payload) {
             return fetch('ajaxKnit_card_transfer.php', {
                 method: 'POST',
@@ -457,7 +475,6 @@ function knitCardTransferQuantity($value)
         document.querySelectorAll('.js-machine-transfer').forEach(function (button) {
             button.addEventListener('click', function () {
                 var cardId = button.getAttribute('data-card-id');
-                var row = button.closest('tr');
                 var machineSelect = document.getElementById('targetMachine-' + cardId);
                 var machine = machineSelect.value;
                 if (!machine) {
@@ -475,8 +492,6 @@ function knitCardTransferQuantity($value)
                 }).then(function (data) {
                     document.getElementById('currentMachine-' + cardId).textContent = machine;
                     machineSelect.value = '';
-                    var splitButton = row.querySelector('.js-card-split');
-                    if (splitButton) splitButton.setAttribute('data-machine', machine);
                     showTransferFeedback('success', data.message);
                 }).catch(function (error) {
                     showTransferFeedback('error', error.message || 'Unable to contact the server. Please try again.');
@@ -487,9 +502,9 @@ function knitCardTransferQuantity($value)
             });
         });
 
-        var splitModal = document.getElementById('splitModal');
-        var splitForm = document.getElementById('splitForm');
-        var splitSubmitButton = document.getElementById('submitSplitButton');
+        var splitEditorTemplate = document.getElementById('splitEditorTemplate');
+        var openSplitRow = null;
+        var openSplitButton = null;
         var fallbackFeedback = document.getElementById('transferFeedbackFallback');
         var fallbackFeedbackTimer = null;
 
@@ -516,48 +531,100 @@ function knitCardTransferQuantity($value)
             });
         }
 
-        splitModal.addEventListener('show.bs.modal', function (event) {
-            var button = event.relatedTarget;
-            document.getElementById('splitCardId').value = button.getAttribute('data-card-id');
-            document.getElementById('splitDetailCard').textContent = button.getAttribute('data-card-number');
-            document.getElementById('splitDetailPo').textContent = button.getAttribute('data-po') || '-';
-            document.getElementById('splitDetailMachine').textContent = button.getAttribute('data-machine') || '-';
-            document.getElementById('splitDetailQty').textContent = button.getAttribute('data-qty') + ' KG';
-            document.getElementById('splitDetailProduced').textContent = button.getAttribute('data-produced') + ' KG';
-            document.getElementById('splitDetailRemaining').textContent = button.getAttribute('data-remaining') + ' KG';
-            document.getElementById('splitQty').value = '';
-            splitSubmitButton.disabled = false;
-        });
+        function escapeHtml(value) {
+            var element = document.createElement('span');
+            element.textContent = String(value);
+            return element.innerHTML;
+        }
 
-        splitForm.addEventListener('submit', function (event) {
-            event.preventDefault();
-            var splitQuantity = document.getElementById('splitQty');
-            if (!splitForm.checkValidity()) {
-                showTransferFeedback('error', 'Enter a valid split quantity with up to 3 decimal places.');
-                splitQuantity.focus();
-                return;
+        function showSplitSuccess(data) {
+            var splitMessage = escapeHtml(data.split_qty) + ' KG moved to Knit Card ' +
+                escapeHtml(data.new_card_number) + '.';
+
+            if (window.Swal && typeof window.Swal.fire === 'function') {
+                fallbackFeedback.classList.remove('is-visible');
+                return window.Swal.fire({
+                    icon: 'success',
+                    title: 'Split Successful',
+                    html: '<div class="split-success-copy">' + splitMessage + '</div>',
+                    width: 'min(500px, calc(100vw - 32px))',
+                    showConfirmButton: false,
+                    timer: 2000,
+                    timerProgressBar: true,
+                    customClass: { popup: 'split-success-popup' }
+                });
             }
 
-            splitSubmitButton.disabled = true;
-            splitSubmitButton.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Splitting';
-            postAction({
-                action: 'split',
-                csrf_token: csrfToken,
-                card_id: document.getElementById('splitCardId').value,
-                quantity: document.getElementById('splitQty').value.trim()
-            }).then(function (data) {
-                window.bootstrap.Modal.getOrCreateInstance(splitModal).hide();
-                showTransferFeedback('success', data.message).then(function () {
-                    window.location.reload();
-                });
-            }).catch(function (error) {
-                var message = error.message || 'Unable to contact the server. Please try again.';
-                if (typeof error.remaining_qty !== 'undefined' && error.remaining_qty !== null) {
-                    message += ' Remaining quantity: ' + Number(error.remaining_qty).toFixed(3) + ' KG.';
+            return showTransferFeedback('success', 'Split Successful\n' + splitMessage);
+        }
+
+        function closeSplitEditor() {
+            if (!openSplitRow) return;
+            openSplitRow.remove();
+            if (openSplitButton) {
+                openSplitButton.setAttribute('aria-expanded', 'false');
+                openSplitButton.removeAttribute('aria-controls');
+            }
+            openSplitRow = null;
+            openSplitButton = null;
+        }
+
+        document.querySelectorAll('.js-card-split').forEach(function (button) {
+            button.addEventListener('click', function () {
+                if (openSplitButton === button) {
+                    closeSplitEditor();
+                    return;
                 }
-                showTransferFeedback('error', message);
-                splitSubmitButton.disabled = false;
-                splitSubmitButton.innerHTML = '<i class="fa-solid fa-scissors me-1"></i> Apply Split';
+                closeSplitEditor();
+
+                var editorFragment = splitEditorTemplate.content.cloneNode(true);
+                var editorRow = editorFragment.querySelector('.split-editor-row');
+                var cardId = button.getAttribute('data-card-id');
+                editorRow.id = 'split-editor-' + cardId;
+                editorRow.querySelector('.js-split-card-id').value = cardId;
+
+                var splitForm = editorRow.querySelector('.js-split-form');
+                var splitQuantity = editorRow.querySelector('.js-split-qty');
+                var submitButton = editorRow.querySelector('.js-submit-split');
+                splitQuantity.max = button.getAttribute('data-remaining');
+                splitForm.addEventListener('submit', function (event) {
+                    event.preventDefault();
+                    if (!splitForm.checkValidity()) {
+                        showTransferFeedback('error', 'Enter a valid split quantity no greater than the remaining quantity.');
+                        splitQuantity.focus();
+                        return;
+                    }
+
+                    submitButton.disabled = true;
+                    submitButton.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Splitting';
+                    postAction({
+                        action: 'split',
+                        csrf_token: csrfToken,
+                        card_id: cardId,
+                        quantity: splitQuantity.value.trim()
+                    }).then(function (data) {
+                        closeSplitEditor();
+                        showSplitSuccess(data).then(function () {
+                            window.location.reload();
+                        });
+                    }).catch(function (error) {
+                        var message = error.message || 'Unable to contact the server. Please try again.';
+                        if (typeof error.remaining_qty !== 'undefined' && error.remaining_qty !== null) {
+                            message += ' Remaining quantity: ' + Number(error.remaining_qty).toFixed(3) + ' KG.';
+                        }
+                        showTransferFeedback('error', message);
+                        submitButton.disabled = false;
+                        submitButton.textContent = 'Apply Split';
+                    });
+                });
+                editorRow.querySelector('.js-cancel-split').addEventListener('click', closeSplitEditor);
+
+                button.setAttribute('aria-expanded', 'true');
+                button.setAttribute('aria-controls', editorRow.id);
+                button.closest('tr').parentNode.insertBefore(editorFragment, button.closest('tr').nextSibling);
+                openSplitRow = editorRow;
+                openSplitButton = button;
+                splitQuantity.focus();
             });
         });
 
