@@ -18,6 +18,12 @@ $machines = [];
 $search = isset($_GET['search']) && is_scalar($_GET['search'])
     ? trim((string) $_GET['search'])
     : '';
+$actionFilter = isset($_GET['action_filter']) && is_scalar($_GET['action_filter'])
+    ? (string) $_GET['action_filter']
+    : 'all';
+if (!in_array($actionFilter, ['all', 'transfer', 'split'], true)) {
+    $actionFilter = 'all';
+}
 
 if (empty($_SESSION['knit_card_transfer_csrf'])) {
     $_SESSION['knit_card_transfer_csrf'] = bin2hex(random_bytes(32));
@@ -95,6 +101,19 @@ try {
         $machines[] = $machineRow['MCNO'];
     }
     $machineResult->free();
+
+    if ($actionFilter !== 'all') {
+        $rows = array_values(array_filter($rows, function ($row) use ($actionFilter, $machines) {
+            $producedQty = (float) ($row['PRODUCED_QTY'] ?? 0);
+            $remainingQty = (float) ($row['REMAINING_QTY'] ?? 0);
+
+            if ($actionFilter === 'transfer') {
+                return !empty($machines) && $producedQty === 0.0;
+            }
+
+            return $remainingQty > 0;
+        }));
+    }
 } catch (Throwable $error) {
     error_log('Knit Card Transfer page error: ' . $error->getMessage());
     $pageError = 'Unable to load Knit Card transfer data. Please try again or contact an administrator.';
@@ -173,8 +192,9 @@ function knitCardTransferQuantity($value)
         .filter-panel, .content-panel { background: #fff; border: 1px solid #e4eaf1; border-radius: 14px; box-shadow: 0 4px 16px rgba(15, 23, 42, .05); }
         .filter-panel { margin-bottom: 18px; padding: 18px 20px; }
         .search-label { display: block; margin-bottom: 8px; color: #1e293b; font-size: 15px; font-weight: 700; }
-        .search-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 9px; align-items: center; }
+        .search-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto auto 170px; gap: 9px; align-items: center; }
         .search-controls .form-control { min-width: 0; height: 44px; border-radius: 9px; }
+        .action-filter-select { min-width: 0; height: 44px; border-radius: 9px; border-color: #cbd5e1; color: #334155; font-weight: 650; text-align: center; text-align-last: center; }
         .search-submit, .search-clear { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border-radius: 9px; padding: 0 18px; font-weight: 700; white-space: nowrap; }
         .search-submit { background: #2563eb; border-color: #2563eb; }
         .search-clear { border: 1px solid #cbd5e1; color: #475569; }
@@ -194,6 +214,22 @@ function knitCardTransferQuantity($value)
         .custom-table { min-width: 1940px; border-collapse: separate; border-spacing: 0; }
         .custom-table thead th { position: sticky; top: 0; z-index: 20; padding: 12px 14px; background: #0f172a; background-clip: padding-box; color: #f8fafc; white-space: nowrap; }
         .custom-table tbody td { padding: 10px 12px; vertical-align: middle; white-space: nowrap; }
+        .machine-change-select {
+            min-width: 132px;
+            height: 34px;
+            padding: 5px 30px 5px 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            background-color: #f8fafc;
+            color: #334155;
+            font-weight: 600;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, .08);
+            transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
+        }
+        .machine-change-select:not(:disabled):hover { border-color: #2563eb; background-color: #fff; }
+        .machine-change-select:focus { border-color: #2563eb; outline: 0; box-shadow: 0 0 0 3px rgba(37, 99, 235, .16); }
+        .machine-change-select:disabled { border-color: #b8c0cc; background-color: #c0c0c0; color: #000; opacity: 1; cursor: not-allowed; }
+        .action-unavailable { border-color: #c0c0c0 !important; background: #c0c0c0 !important; color: #000 !important; opacity: 1 !important; cursor: not-allowed; }
         .cell-wrap {
             display: block;
             max-width: 560px;
@@ -243,7 +279,7 @@ function knitCardTransferQuantity($value)
             .knitting-header-back { padding: 8px 10px; font-size: .85rem; }
             .filter-panel { padding: 14px; }
             .search-controls { grid-template-columns: minmax(0, 1fr) auto; }
-            .search-controls .form-control { grid-column: 1 / -1; }
+            .search-controls .form-control, .action-filter-select { grid-column: 1 / -1; }
             .search-submit, .search-clear { width: 100%; padding: 0 10px; }
             .content-panel { padding: 12px; }
             .table-head { align-items: flex-start; }
@@ -283,6 +319,11 @@ function knitCardTransferQuantity($value)
                     <a href="knit_card_transfer.php" class="btn btn-light search-clear">
                         <i class="fa-solid fa-rotate-left"></i> Clear
                     </a>
+                    <select class="form-select action-filter-select" name="action_filter" aria-label="Filter cards by available action" onchange="this.form.submit()">
+                        <option value="all" <?php echo $actionFilter === 'all' ? 'selected' : ''; ?>>All Cards</option>
+                        <option value="transfer" <?php echo $actionFilter === 'transfer' ? 'selected' : ''; ?>>Transfer Only</option>
+                        <option value="split" <?php echo $actionFilter === 'split' ? 'selected' : ''; ?>>Split Only</option>
+                    </select>
                 </div>
             </form>
         </div>
@@ -332,6 +373,8 @@ function knitCardTransferQuantity($value)
                     <?php foreach ($rows as $row): ?>
                         <?php
                         $cardNumber = trim((string) ($row['KNITCARD'] ?? ''));
+                        $produced = (float) ($row['PRODUCED_QTY'] ?? 0);
+                        $canChangeMachine = $produced === 0.0;
                         $remaining = (float) ($row['REMAINING_QTY'] ?? 0);
                         $createdDate = trim((string) ($row['CREATED_DATE'] ?? ''));
                         $createdTimestamp = $createdDate !== '' ? strtotime($createdDate) : false;
@@ -339,7 +382,8 @@ function knitCardTransferQuantity($value)
                         <tr>
                             <td>
                                 <div class="d-flex align-items-center justify-content-center gap-1 action-stack">
-                                <?php if ($machines): ?>
+                                <?php if ($actionFilter !== 'split'): ?>
+                                <?php if ($machines && $canChangeMachine): ?>
                                     <button
                                         type="button"
                                         class="btn btn-sm btn-primary action-btn js-machine-transfer"
@@ -347,8 +391,14 @@ function knitCardTransferQuantity($value)
                                         <i class="fa-solid fa-right-left me-1"></i> Transfer
                                     </button>
                                 <?php else: ?>
-                                    <button type="button" class="btn btn-sm btn-outline-secondary action-btn" disabled>Transfer</button>
+                                    <button
+                                        type="button"
+                                        class="btn btn-sm action-btn action-unavailable"
+                                        title="<?php echo $canChangeMachine ? 'No machine numbers are available.' : 'M/C No can only be changed before production.'; ?>"
+                                        disabled><i class="fa-solid fa-right-left me-1" aria-hidden="true"></i> Transfer</button>
                                 <?php endif; ?>
+                                <?php endif; ?>
+                                <?php if ($actionFilter !== 'transfer'): ?>
                                 <?php if ($remaining > 0): ?>
                                     <button
                                         type="button"
@@ -359,7 +409,10 @@ function knitCardTransferQuantity($value)
                                         <i class="fa-solid fa-scissors me-1"></i> Split
                                     </button>
                                 <?php else: ?>
-                                    <button type="button" class="btn btn-sm btn-outline-secondary action-btn" disabled>Split</button>
+                                    <button type="button" class="btn btn-sm action-btn action-unavailable" title="No remaining quantity to split." disabled>
+                                        <i class="fa-solid fa-scissors me-1" aria-hidden="true"></i> Split
+                                    </button>
+                                <?php endif; ?>
                                 <?php endif; ?>
                                 </div>
                             </td>
@@ -375,8 +428,10 @@ function knitCardTransferQuantity($value)
                                 <select
                                     class="form-select form-select-sm machine-change-select"
                                     id="targetMachine-<?php echo (int) $row['KCTID']; ?>"
-                                    aria-label="Change MCNO for Knit Card <?php echo knitCardTransferEscape($cardNumber); ?>">
-                                    <option value="">Select MCNO</option>
+                                    aria-label="Change MCNO for Knit Card <?php echo knitCardTransferEscape($cardNumber); ?>"
+                                    title="<?php echo $canChangeMachine ? 'Select a new machine number.' : 'M/C No can only be changed before production.'; ?>"
+                                    <?php echo $canChangeMachine ? '' : 'disabled'; ?>>
+                                    <option value=""><?php echo $canChangeMachine ? 'Select MCNO' : 'Locked after production'; ?></option>
                                     <?php foreach ($machines as $machine): ?>
                                         <option value="<?php echo knitCardTransferEscape($machine); ?>"><?php echo knitCardTransferEscape($machine); ?></option>
                                     <?php endforeach; ?>

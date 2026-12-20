@@ -244,6 +244,20 @@ try {
     }
 
     if ($action === 'change_mcno') {
+        $productionStmt = $db->prepare(
+            'SELECT COALESCE(SUM(PQTY), 0) AS produced_qty
+             FROM knitting_production
+             WHERE TRIM(KNITCARD) = ?'
+        );
+        $productionStmt->bind_param('s', $cardNumber);
+        $productionStmt->execute();
+        $productionRow = $productionStmt->get_result()->fetch_assoc();
+        $productionStmt->close();
+        $producedQty = (float) ($productionRow['produced_qty'] ?? 0);
+        if ($producedQty !== 0.0) {
+            throw new InvalidArgumentException('M/C No can only be changed before production starts.');
+        }
+
         $machineStmt = $db->prepare(
             "SELECT 1 FROM knitting_mcno
              WHERE MCNO IS NOT NULL AND TRIM(MCNO) = ?
