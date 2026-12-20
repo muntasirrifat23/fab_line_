@@ -284,5 +284,35 @@ if (!function_exists('ensure_knit_card_program_row_column')) {
     }
 }
 
+if (!function_exists('can_access_knit_card_transfer')) {
+    function can_access_knit_card_transfer($session = null) {
+        $session = is_array($session) ? $session : (isset($_SESSION) ? $_SESSION : []);
+        $userId = strtolower(trim((string)($session['username'] ?? '')));
+        $userType = strtolower(trim((string)($session['user_type'] ?? '')));
+        $operatorDept = strtolower(trim((string)($session['user_operator_dept'] ?? '')));
+        $isK01Equivalent = $userType === 'knitting_operator_user'
+            && in_array($userId, ['2581', '3057'], true);
+
+        if (
+            $userType === 'knitting_operator_user'
+            && !$isK01Equivalent
+            && in_array($operatorDept, ['programmer', 'r&d', 'sub-contract', 'production/knitting card', 'store'], true)
+        ) {
+            return $operatorDept === 'production/knitting card';
+        }
+        if ($userType === 'operator' || $userType === 'qc' || $userType === 'user' && $userId === 'kqc') {
+            return false;
+        }
+        if (
+            in_array($userId, ['d01', 'd02', 'd03', 'd04', 'f01', 'kin', 'kpg', 'kpro', 'kqc', 'kstore', 'kbd'], true)
+            || in_array($userType, ['dyeing_operator', 'dyeing_operator_user', 'finishing_operator'], true)
+        ) {
+            return false;
+        }
+
+        return true;
+    }
+}
+
 // Return database connection for use in other files
 ?>

@@ -400,7 +400,7 @@ if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST' &
 
                 // Generate next KNITCARD number (always increments globally, even for the same PO)
                 $next_knitcard = 200000001;
-                $res_mc = $db->query("SELECT MAX(KNITCARD) AS mx FROM knit_card");
+                $res_mc = $db->query("SELECT MAX(CAST(KNITCARD AS UNSIGNED)) AS mx FROM knit_card");
                 if ($res_mc && ($r_mc = $res_mc->fetch_assoc()) && !empty($r_mc['mx'])) {
                     $next_knitcard = intval($r_mc['mx']) + 1;
                 }
@@ -434,7 +434,7 @@ if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST' &
                     $r_qty   = (float)$row_item['qty'];
 
                     $ins->bind_param(
-                        $kc_prog_bind_type . 'iisd' . str_repeat('s', 24),
+                        $kc_prog_bind_type . 'issd' . str_repeat('s', 24),
                         $kc_prog_insert_value,
                         $p_kptid,
                         $current_knitcard,

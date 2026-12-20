@@ -20,7 +20,7 @@ $departmentMenus = array(
     'programmer' => array('knitting_program', 'report', 'uploadCSV'),
     'r&d' => array('knitting_program', 'report', 'uploadCSV'),
     'sub-contract' => array('subcontract_input', 'knitting_program', 'report', 'uploadCSV'),
-    'production/knitting card' => array('knit_card', 'report'),
+    'production/knitting card' => array('knit_card', 'knit_card_transfer', 'report'),
     'store' => array('knitting_store_zone', 'knitting_store', 'knitting_data_transfer', 'knitting_roll_split', 'knitting_batch_delivery', 'report')
 );
 $isDepartmentRestrictedUser = $userType === 'knitting_operator_user'
@@ -37,7 +37,7 @@ $isFinishingUser = $userId === 'f01' || $userType === 'finishing_operator';
 $restrictedMenusByUserId = array(
     'kin' => array('subcontract_input'),
     'kpg' => array('knitting_program'),
-    'kcard' => array('knit_card'),
+    'kcard' => array('knit_card', 'knit_card_transfer'),
     'kpro' => array('knitting_production'),
     'kqc' => array('knitting_inspection', 'report'),
     'kstore' => array('knitting_store_zone', 'knitting_store', 'knitting_data_transfer', 'knitting_roll_split', 'knitting_batch_delivery', 'report'),
@@ -47,6 +47,7 @@ $moduleButtons = array(
     'subcontract_input' => array('Subcontract Input', 'fa-solid fa-clipboard-list'),
     'knitting_program' => array('Knitting Program', 'fas fa-industry'),
     'knit_card' => array('Knit Card', 'fas fa-tag'),
+    'knit_card_transfer' => array('Knit Card Transfer', 'fas fa-right-left'),
     'knitting_production' => array('Knitting Production', 'fas fa-industry'),
     'knitting_inspection' => array('Knitting Inspection', 'fas fa-clipboard-check'),
     'knitting_store_zone' => array('Store Common Zone', 'fas fa-boxes-stacked'),
@@ -144,6 +145,7 @@ if ($isDyeingUser) {
         'knitting_program',
         'knitting_production',
         'knit_card',
+        'knit_card_transfer',
         'knitting_inspection',
         'knitting_store',
         'knitting_data_transfer',
@@ -197,6 +199,11 @@ if (isset($_POST['knitting_production'])) {
 if (isset($_POST['knit_card'])) {
     $_SESSION['lineNo'] = $_POST['option'];
     header('location:knit_card.php');
+    exit();
+}
+if (isset($_POST['knit_card_transfer'])) {
+    $_SESSION['lineNo'] = $_POST['option'];
+    header('location:knit_card_transfer.php');
     exit();
 }
 if (isset($_POST['knitting_inspection'])) {
@@ -759,6 +766,10 @@ mysqli_close($db);
 
                         <button class="w3-button w3-teal" name="knit_card" id="knit_card">
                             <i class="fas fa-tag"></i> Knit Card
+                        </button>
+
+                        <button class="w3-button w3-teal" name="knit_card_transfer" id="knit_card_transfer">
+                            <i class="fas fa-right-left"></i> Knit Card Transfer
                         </button>
 
                         <button class="w3-button w3-teal" name="knitting_production" id="knitting_production">

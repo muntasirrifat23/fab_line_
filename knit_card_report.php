@@ -359,6 +359,12 @@ $page_rows = $rows_array;
             border-radius: 12px;
         }
         .custom-table tbody td { white-space: nowrap; }
+        .cell-wrap {
+            display: block;
+            max-width: 560px;
+            overflow-wrap: anywhere;
+            white-space: normal !important;
+        }
 
         /* ═══ TABLE HEAD (title + page number) ═══ */
         .table-head {
@@ -639,13 +645,13 @@ $page_rows = $rows_array;
                             <th>PO NO</th>
                             <th>Color</th>
                             <th>QTY (KG)</th>
+                            <th>M/C No</th>
                             <th>SONO</th>
                             <th>Buyer</th>
                             <th>Customer</th>
                             <th>Style</th>
                             <th class="text-nowrap">Category</th>
                             <th>Shift</th>
-                            <th>M/C No</th>
                             <th>M/C Dia</th>
                             <th>Fabric Type</th>
                             <th>GSM</th>
@@ -684,13 +690,13 @@ $page_rows = $rows_array;
                                     <td><strong><?php echo htmlspecialchars($row['PO_NUMBER'] ?? ''); ?></strong></td>
                                     <td><?php echo htmlspecialchars($row['COLOR'] ?? ''); ?></td>
                                     <td><strong><?php echo number_format((float)($row['QTY'] ?? 0), 3); ?> KG</strong></td>
+                                    <td>M/C <?php echo htmlspecialchars($row['MCNO'] ?? ''); ?></td>
                                     <td><?php echo htmlspecialchars($row['SONO'] ?? ''); ?></td>
                                     <td><?php echo htmlspecialchars($row['BUYER'] ?? ''); ?></td>
                                     <td><?php echo htmlspecialchars($row['CUSTOMER'] ?? ''); ?></td>
                                     <td><?php echo htmlspecialchars($row['STYLE'] ?? ''); ?></td>
                                     <td><?php echo htmlspecialchars(!empty($row['CATEGORY']) ? $row['CATEGORY'] : ($row['prog_category'] ?? 'N/A')); ?></td>
                                     <td><?php echo htmlspecialchars($row['SHIFT'] ?? ''); ?></td>
-                                    <td>M/C <?php echo htmlspecialchars($row['MCNO'] ?? ''); ?></td>
                                     <td><strong><?php echo htmlspecialchars(!empty($row['MCDIA']) ? $row['MCDIA'] : ($row['prog_mcdia'] ?? 'N/A')); ?></strong></td>
                                     <td><?php echo htmlspecialchars($row['FTYPE'] ?? ''); ?></td>
                                     <td><?php echo htmlspecialchars($row['FGSM'] ?? ''); ?></td>
@@ -757,6 +763,27 @@ $page_rows = $rows_array;
                 stickyObserver.observe(stickyControls);
             }
         })();
+
+        var cellTextCanvas = document.createElement('canvas');
+        var cellTextContext = cellTextCanvas.getContext('2d');
+        document.querySelectorAll('.custom-table tbody td').forEach(function (cell) {
+            if (cell.querySelector('button, a, select, input, textarea')) return;
+            var value = cell.textContent.trim();
+            if (value.length <= 28) return;
+
+            var content = document.createElement('span');
+            content.className = 'cell-wrap';
+            content.title = value;
+            var textWidth = value.length * 8;
+            if (cellTextContext) {
+                var textStyle = window.getComputedStyle(cell.querySelector('strong') || cell);
+                cellTextContext.font = textStyle.font;
+                textWidth = cellTextContext.measureText(value).width;
+            }
+            content.style.width = Math.max(220, Math.min(560, Math.ceil(textWidth / 2) + 32)) + 'px';
+            while (cell.firstChild) content.appendChild(cell.firstChild);
+            cell.appendChild(content);
+        });
 
         function printKnitCard(cardId) {
             var frame = document.getElementById('knitCardPrintFrame');
