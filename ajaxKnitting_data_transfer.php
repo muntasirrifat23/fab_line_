@@ -45,9 +45,16 @@ if ($action === 'get_inventory') {
     }
 
     if ($rackFilter !== '' && $rackFilter !== 'ALL') {
-        $where[] = "RACKNO = ?";
-        $params[] = str_pad($rackFilter, 2, '0', STR_PAD_LEFT);
-        $types .= 's';
+        $normalizedRackFilter = normalizeKnittingTransferRackNo($rackFilter);
+        if ($normalizedRackFilter === false) {
+            echo json_encode(['success' => false, 'message' => 'Select a valid rack filter.']);
+            exit();
+        }
+        $unpaddedRackFilter = preg_replace('/^0([1-9])/', '$1', $normalizedRackFilter);
+        $where[] = "UPPER(TRIM(RACKNO)) IN (?, ?)";
+        $params[] = $normalizedRackFilter;
+        $params[] = $unpaddedRackFilter;
+        $types .= 'ss';
     }
 
     $whereSql = !empty($where) ? 'WHERE ' . implode(' AND ', $where) : '';
@@ -67,7 +74,13 @@ if ($action === 'get_inventory') {
 
     $rolls = [];
     while ($row = $res->fetch_assoc()) {
-        $row['FULL_RACK'] = ($row['RACKNO'] ? str_pad($row['RACKNO'], 2, '0', STR_PAD_LEFT) : '') . ($row['RACKLOCATION'] ?? '');
+        $rackNo = trim((string)($row['RACKNO'] ?? ''));
+        $normalizedRackNo = $rackNo !== '' ? normalizeKnittingTransferRackNo($rackNo) : '';
+        $displayRackNo = $normalizedRackNo !== false && $normalizedRackNo !== ''
+            ? $normalizedRackNo
+            : ($rackNo !== '' ? str_pad($rackNo, 2, '0', STR_PAD_LEFT) : '');
+        $row['RACKNO'] = $displayRackNo;
+        $row['FULL_RACK'] = $displayRackNo . ($row['RACKLOCATION'] ?? '');
         $rolls[] = $row;
     }
     $stmt->close();
@@ -102,7 +115,11 @@ if ($action === 'get_roll_info') {
         exit();
     }
 
-    $rollData['RACKNO_PAD'] = $rollData['RACKNO'] ? str_pad($rollData['RACKNO'], 2, '0', STR_PAD_LEFT) : '';
+    $currentRackNo = trim((string)($rollData['RACKNO'] ?? ''));
+    $normalizedCurrentRack = $currentRackNo !== '' ? normalizeKnittingTransferRackNo($currentRackNo) : '';
+    $rollData['RACKNO_PAD'] = $normalizedCurrentRack !== false && $normalizedCurrentRack !== ''
+        ? $normalizedCurrentRack
+        : ($currentRackNo !== '' ? str_pad($currentRackNo, 2, '0', STR_PAD_LEFT) : '');
     $rollData['FULL_RACK'] = $rollData['RACKNO_PAD'] . ($rollData['RACKLOCATION'] ?? '');
 
     // Fetch previous transfer logs for this store record
@@ -145,19 +162,59 @@ function knittingDataTransferShelfCodes() {
     return $shelves;
 }
 
+function normalizeKnittingTransferRackNo($rackNo) {
+    $rackNo = strtoupper(trim((string) $rackNo));
+    if (preg_match('/^(0?[1-9]|1[0-9]|20)(\(GAP\))?$/', $rackNo, $matches)) {
+        return str_pad((string) ((int) $matches[1]), 2, '0', STR_PAD_LEFT) . ($matches[2] ?? '');
+    }
+
+    $floors = ['1ST FLOOR', '2ND FLOOR', '3RD FLOOR', '4TH FLOOR', '5TH FLOOR'];
+    return in_array($rackNo, $floors, true) ? $rackNo : false;
+}
+
+function isKnittingTransferFloorRack($rackNo) {
+    return preg_match('/^(?:1ST|2ND|3RD|4TH|5TH) FLOOR$/', (string) $rackNo) === 1;
+}
+
+function knittingDataTransferRackNumbers() {
+    $rackNumbers = [];
+    foreach (range(1, 20) as $number) {
+        $rackNumbers[] = str_pad((string) $number, 2, '0', STR_PAD_LEFT);
+    }
+    foreach (range(1, 20) as $number) {
+        $rackNumbers[] = str_pad((string) $number, 2, '0', STR_PAD_LEFT) . '(GAP)';
+    }
+    return array_merge($rackNumbers, ['1ST FLOOR', '2ND FLOOR', '3RD FLOOR', '4TH FLOOR', '5TH FLOOR']);
+}
+
 function getRackOccupancy($db, $rackNoPad, $excludeRoll = '') {
     $fixedShelves = knittingDataTransferShelfCodes();
-    
-    $sql = "SELECT TRIM(ROLL) AS ROLL, UPPER(TRIM(RACKLOCATION)) AS LOC, BUYER, STYLE, QTY, PO_NUMBER 
+
+    $normalizedRackNo = normalizeKnittingTransferRackNo($rackNoPad);
+    if ($normalizedRackNo === false || isKnittingTransferFloorRack($normalizedRackNo)) {
+        return [
+            'rack_no' => $rackNoPad,
+            'total_slots' => 0,
+            'occupied_count' => 0,
+            'available_count' => 0,
+            'available_shelves' => [],
+            'first_available' => null,
+            'is_full' => true,
+            'slots' => []
+        ];
+    }
+    $unpaddedRackNo = preg_replace('/^0([1-9])/', '$1', $normalizedRackNo);
+
+    $sql = "SELECT TRIM(ROLL) AS ROLL, UPPER(TRIM(RACKLOCATION)) AS LOC, BUYER, STYLE, QTY, PO_NUMBER
             FROM knitting_store 
-            WHERE LPAD(TRIM(RACKNO), 2, '0') = ? AND RACKLOCATION IS NOT NULL AND TRIM(RACKLOCATION) != ''";
+            WHERE UPPER(TRIM(RACKNO)) IN (?, ?) AND RACKLOCATION IS NOT NULL AND TRIM(RACKLOCATION) != ''";
     if ($excludeRoll !== '') {
         $sql .= " AND TRIM(ROLL) != ?";
         $stmt = $db->prepare($sql);
-        $stmt->bind_param('ss', $rackNoPad, $excludeRoll);
+        $stmt->bind_param('sss', $normalizedRackNo, $unpaddedRackNo, $excludeRoll);
     } else {
         $stmt = $db->prepare($sql);
-        $stmt->bind_param('s', $rackNoPad);
+        $stmt->bind_param('ss', $normalizedRackNo, $unpaddedRackNo);
     }
     $stmt->execute();
     $res = $stmt->get_result();
@@ -210,14 +267,14 @@ function getRackOccupancy($db, $rackNoPad, $excludeRoll = '') {
 if ($action === 'get_rack_availability') {
     $rackNo = trim($_GET['rack_no'] ?? '');
     $roll = trim($_GET['roll'] ?? '');
+    $normalizedRackNo = normalizeKnittingTransferRackNo($rackNo);
 
-    if ($rackNo === '' || !is_numeric($rackNo)) {
-        echo json_encode(['success' => false, 'message' => 'Valid rack number is required.']);
+    if ($normalizedRackNo === false) {
+        echo json_encode(['success' => false, 'message' => 'Select a valid rack number or floor.']);
         exit();
     }
 
-    $rackNoPad = str_pad($rackNo, 2, '0', STR_PAD_LEFT);
-    $occupancy = getRackOccupancy($db, $rackNoPad, $roll);
+    $occupancy = getRackOccupancy($db, $normalizedRackNo, $roll);
 
     echo json_encode(array_merge(['success' => true], $occupancy));
     exit();
@@ -245,24 +302,28 @@ if ($action === 'get_racks') {
     }
 
     while ($row = $res->fetch_assoc()) {
-        $pad = str_pad($row['rack_no'], 2, '0', STR_PAD_LEFT);
-        if (!isset($storedByRack[$pad])) {
-            $storedByRack[$pad] = ['rolls_stored' => 0, 'occupied_shelves' => 0];
+        $rackKey = normalizeKnittingTransferRackNo($row['rack_no']);
+        if ($rackKey === false) {
+            continue;
         }
-        $storedByRack[$pad]['rolls_stored'] += (int)$row['rolls_stored'];
-        $storedByRack[$pad]['occupied_shelves'] += (int)$row['occupied_shelves'];
+        if (!isset($storedByRack[$rackKey])) {
+            $storedByRack[$rackKey] = ['rolls_stored' => 0, 'occupied_shelves' => 0];
+        }
+        $storedByRack[$rackKey]['rolls_stored'] += (int)$row['rolls_stored'];
+        $storedByRack[$rackKey]['occupied_shelves'] += (int)$row['occupied_shelves'];
     }
 
     $racks = [];
-    for ($r = 1; $r <= 50; $r++) {
-        $pad = str_pad($r, 2, '0', STR_PAD_LEFT);
-        $rackStats = $storedByRack[$pad] ?? ['rolls_stored' => 0, 'occupied_shelves' => 0];
+    foreach (knittingDataTransferRackNumbers() as $rackNo) {
+        $rackStats = $storedByRack[$rackNo] ?? ['rolls_stored' => 0, 'occupied_shelves' => 0];
+        $isFloorRack = isKnittingTransferFloorRack($rackNo);
+        $totalShelves = $isFloorRack ? 0 : count(knittingDataTransferShelfCodes());
         $racks[] = [
-            'rack_no' => $pad,
-            'rack_label' => "Rack $pad",
-            'total_shelves' => 9,
+            'rack_no' => $rackNo,
+            'rack_label' => $rackNo,
+            'total_shelves' => $totalShelves,
             'rolls_stored' => $rackStats['rolls_stored'],
-            'available_shelves' => max(0, 9 - $rackStats['occupied_shelves'])
+            'available_shelves' => max(0, $totalShelves - $rackStats['occupied_shelves'])
         ];
     }
 
@@ -307,18 +368,20 @@ if ($action === 'get_po_numbers') {
 if ($action === 'get_shelves') {
     $rackNo = trim($_GET['rack_no'] ?? '');
     $roll = trim($_GET['roll'] ?? '');
+    $normalizedRackNo = normalizeKnittingTransferRackNo($rackNo);
 
-    if ($rackNo === '' || !is_numeric($rackNo)) {
-        echo json_encode(['success' => false, 'message' => 'Valid rack number is required.']);
+    if ($normalizedRackNo === false || isKnittingTransferFloorRack($normalizedRackNo)) {
+        echo json_encode(['success' => false, 'message' => 'Select a numbered or GAP rack to choose a shelf.']);
         exit();
     }
 
-    $rackNoPad = str_pad($rackNo, 2, '0', STR_PAD_LEFT);
+    $rackNoPad = $normalizedRackNo;
+    $unpaddedRackNo = preg_replace('/^0([1-9])/', '$1', $rackNoPad);
 
     $shelfCodes = knittingDataTransferShelfCodes();
     $sql = "SELECT UPPER(TRIM(RACKLOCATION)) AS shelf, ROLL AS roll, BUYER, STYLE, QTY, PO_NUMBER
             FROM knitting_store
-            WHERE LPAD(TRIM(RACKNO), 2, '0') = ?
+            WHERE UPPER(TRIM(RACKNO)) IN (?, ?)
               AND RACKLOCATION IS NOT NULL
               AND TRIM(RACKLOCATION) <> ''";
     if ($roll !== '') {
@@ -330,9 +393,9 @@ if ($action === 'get_shelves') {
         exit();
     }
     if ($roll !== '') {
-        $stmt->bind_param('ss', $rackNoPad, $roll);
+        $stmt->bind_param('sss', $rackNoPad, $unpaddedRackNo, $roll);
     } else {
-        $stmt->bind_param('s', $rackNoPad);
+        $stmt->bind_param('ss', $rackNoPad, $unpaddedRackNo);
     }
     $stmt->execute();
     $res = $stmt->get_result();
@@ -396,18 +459,19 @@ if ($action === 'transfer_rack') {
         exit();
     }
 
-    if (($toRackNo === '') !== ($toRackLocation === '')) {
-        echo json_encode(['success' => false, 'message' => 'Select both a destination rack and shelf, or leave both empty for a PO-only transfer.']);
-        exit();
-    }
-
+    $normalizedTargetRack = $rackRequested ? normalizeKnittingTransferRackNo($toRackNo) : '';
     if ($rackRequested) {
-        if (!is_numeric($toRackNo) || intval($toRackNo) < 1 || intval($toRackNo) > 99) {
-            echo json_encode(['success' => false, 'message' => 'Please select a valid destination Rack Number (1-99).']);
+        if ($normalizedTargetRack === false) {
+            echo json_encode(['success' => false, 'message' => 'Please select a valid destination rack or floor.']);
             exit();
         }
 
-        if (!preg_match('/^[A-H][1-3]$/', $toRackLocation)) {
+        if (isKnittingTransferFloorRack($normalizedTargetRack) && $toRackLocation !== '') {
+            echo json_encode(['success' => false, 'message' => 'Floor destinations do not use a shelf location.']);
+            exit();
+        }
+
+        if (!isKnittingTransferFloorRack($normalizedTargetRack) && !preg_match('/^[A-H][1-3]$/', $toRackLocation)) {
             echo json_encode(['success' => false, 'message' => 'Invalid Shelf/Location. Select a location from A1 to H3.']);
             exit();
         }
@@ -448,12 +512,17 @@ if ($action === 'transfer_rack') {
     }
 
     $currRackValue = trim((string)($curr['RACKNO'] ?? ''));
-    $currRackNoPad = $currRackValue !== '' ? str_pad($currRackValue, 2, '0', STR_PAD_LEFT) : '';
+    $normalizedCurrentRack = $currRackValue !== '' ? normalizeKnittingTransferRackNo($currRackValue) : '';
+    $currRackNoPad = $normalizedCurrentRack !== false && $normalizedCurrentRack !== ''
+        ? $normalizedCurrentRack
+        : ($currRackValue !== '' ? str_pad($currRackValue, 2, '0', STR_PAD_LEFT) : '');
     $currLoc = strtoupper(trim($curr['RACKLOCATION'] ?? ''));
     $currFullRack = $currRackNoPad . $currLoc;
     $fromRackRecord = $currFullRack ?: ($currRackNoPad ?: 'NONE');
-    $toRackNoPad = $rackRequested ? str_pad($toRackNo, 2, '0', STR_PAD_LEFT) : $currRackNoPad;
-    $toRackLocation = $rackRequested ? $toRackLocation : $currLoc;
+    $toRackNoPad = $rackRequested ? $normalizedTargetRack : $currRackNoPad;
+    $toRackLocation = $rackRequested
+        ? (isKnittingTransferFloorRack($normalizedTargetRack) ? '' : $toRackLocation)
+        : $currLoc;
     $newFullRack = $toRackNoPad . $toRackLocation;
     $rackChanged = $rackRequested
         && ($currRackNoPad !== $toRackNoPad || $currLoc !== $toRackLocation);
@@ -513,7 +582,9 @@ if ($action === 'transfer_rack') {
             $changeParts[] = 'PO changed to ' . $toPoNumber;
         }
         if ($rackChanged) {
-            $changeParts[] = 'moved to Rack ' . $toRackNoPad . ' (Shelf ' . $toRackLocation . ')';
+            $changeParts[] = isKnittingTransferFloorRack($toRackNoPad)
+                ? 'moved to ' . $toRackNoPad
+                : 'moved to Rack ' . $toRackNoPad . ' (Shelf ' . $toRackLocation . ')';
         }
 
         echo json_encode([
@@ -566,24 +637,25 @@ if ($action === 'batch_transfer') {
         exit();
     }
 
-    if (($toRackNo === '') !== ($toRackLocation === '')) {
-        echo json_encode(['success' => false, 'message' => 'Select both a destination rack and shelf, or leave both empty for a PO-only transfer.']);
-        exit();
-    }
-
+    $normalizedTargetRack = $rackRequested ? normalizeKnittingTransferRackNo($toRackNo) : '';
     if ($rackRequested) {
-        if (!is_numeric($toRackNo) || intval($toRackNo) < 1 || intval($toRackNo) > 99) {
-            echo json_encode(['success' => false, 'message' => 'Please select a valid destination Rack Number (1-99).']);
+        if ($normalizedTargetRack === false) {
+            echo json_encode(['success' => false, 'message' => 'Please select a valid destination rack or floor.']);
             exit();
         }
 
-        if (!preg_match('/^[A-H][1-3]$/', $toRackLocation)) {
+        if (isKnittingTransferFloorRack($normalizedTargetRack) && $toRackLocation !== '') {
+            echo json_encode(['success' => false, 'message' => 'Floor destinations do not use a shelf location.']);
+            exit();
+        }
+
+        if (!isKnittingTransferFloorRack($normalizedTargetRack) && !preg_match('/^[A-H][1-3]$/', $toRackLocation)) {
             echo json_encode(['success' => false, 'message' => 'Invalid Shelf/Location. Select a location from A1 to H3.']);
             exit();
         }
     }
 
-    $toRackNoPad = $rackRequested ? str_pad($toRackNo, 2, '0', STR_PAD_LEFT) : '';
+    $toRackNoPad = $rackRequested ? $normalizedTargetRack : '';
 
     $db->begin_transaction();
     try {
@@ -624,11 +696,16 @@ if ($action === 'batch_transfer') {
             }
 
             $currRackValue = trim((string)($curr['RACKNO'] ?? ''));
-            $currRackNoPad = $currRackValue !== '' ? str_pad($currRackValue, 2, '0', STR_PAD_LEFT) : '';
+            $normalizedCurrentRack = $currRackValue !== '' ? normalizeKnittingTransferRackNo($currRackValue) : '';
+            $currRackNoPad = $normalizedCurrentRack !== false && $normalizedCurrentRack !== ''
+                ? $normalizedCurrentRack
+                : ($currRackValue !== '' ? str_pad($currRackValue, 2, '0', STR_PAD_LEFT) : '');
             $currLoc = strtoupper(trim($curr['RACKLOCATION'] ?? ''));
             $fromRecord = ($currRackNoPad . $currLoc) ?: 'NONE';
             $targetRackNoPad = $rackRequested ? $toRackNoPad : $currRackNoPad;
-            $targetLocation = $rackRequested ? $toRackLocation : $currLoc;
+            $targetLocation = $rackRequested
+                ? (isKnittingTransferFloorRack($normalizedTargetRack) ? '' : $toRackLocation)
+                : $currLoc;
             $rackChanged = $rackRequested
                 && ($currRackNoPad !== $targetRackNoPad || $currLoc !== $targetLocation);
 

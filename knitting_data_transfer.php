@@ -10,11 +10,21 @@ if (!isset($_SESSION['username'])) {
 $currentUser = $_SESSION['user_name'] ?? $_SESSION['username'] ?? 'Operator';
 $userRole    = $_SESSION['user_role'] ?? $_SESSION['user_type'] ?? 'Staff';
 
-// Rack numbers are fixed from 01 through 50; each rack uses the same fixed shelves.
+// Destinations mirror the rack numbers configured in Knitting Store.
 $initialMasterRacks = [];
-for ($r = 1; $r <= 50; $r++) {
+for ($r = 1; $r <= 20; $r++) {
     $initialMasterRacks[] = str_pad($r, 2, '0', STR_PAD_LEFT);
 }
+for ($r = 1; $r <= 20; $r++) {
+    $initialMasterRacks[] = str_pad($r, 2, '0', STR_PAD_LEFT) . '(GAP)';
+}
+$initialMasterRacks = array_merge($initialMasterRacks, [
+    '1ST FLOOR',
+    '2ND FLOOR',
+    '3RD FLOOR',
+    '4TH FLOOR',
+    '5TH FLOOR'
+]);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -418,10 +428,12 @@ for ($r = 1; $r <= 50; $r++) {
     .batch-center .shelf-picker-menu {
       position: absolute;
       top: auto !important;
-      right: 0;
+      right: auto;
       bottom: calc(100% + 5px);
-      left: auto !important;
-      width: 210px;
+      left: 50% !important;
+      transform: translateX(-50%);
+      width: 330px;
+      max-width: calc(100vw - 16px);
     }
 
     .batch-rack-select {
@@ -430,8 +442,8 @@ for ($r = 1; $r <= 50; $r++) {
       border: 1.5px solid #6ee7b7;
       border-radius: 12px;
       padding: 8px 16px;
-      font-size: 1.05rem;
-      font-weight: 700;
+      font-size: 1.15rem;
+      font-weight: 600;
       outline: none;
       cursor: pointer;
       min-width: 180px;
@@ -446,7 +458,8 @@ for ($r = 1; $r <= 50; $r++) {
     .batch-rack-select option {
       background: #ffffff;
       color: #065f46;
-      font-size: 1.05rem;
+      font-size: 1.1rem;
+      font-weight: 600;
       padding: 8px;
     }
 
@@ -655,8 +668,8 @@ for ($r = 1; $r <= 50; $r++) {
       background: #fefce8;
       color: #854d0e;
       border: 1.5px solid #fde047;
-      font-weight: 800;
-      font-size: 1.1rem;
+      font-weight: 600;
+      font-size: 1.15rem;
       padding: 7px 16px;
       border-radius: 10px;
       letter-spacing: 0.2px;
@@ -720,8 +733,8 @@ for ($r = 1; $r <= 50; $r++) {
     }
 
     .inline-rack-select {
-      font-weight: 700;
-      font-size: 1.08rem;
+      font-weight: 600;
+      font-size: 1.15rem;
       padding: 9px 14px;
       border-radius: 10px;
       border: 1.5px solid #cbd5e1;
@@ -732,6 +745,11 @@ for ($r = 1; $r <= 50; $r++) {
       width: 138px;
       cursor: pointer;
       flex-shrink: 0;
+    }
+
+    .inline-rack-select option {
+      font-size: 1.1rem;
+      font-weight: 600;
     }
 
     .inline-rack-select:hover {
@@ -787,8 +805,8 @@ for ($r = 1; $r <= 50; $r++) {
       background: #fff;
       color: #334155;
       font-family: inherit;
-      font-size: 1rem;
-      font-weight: 400;
+      font-size: 1.1rem;
+      font-weight: 600;
       text-align: left;
       white-space: nowrap;
       cursor: pointer;
@@ -816,8 +834,9 @@ for ($r = 1; $r <= 50; $r++) {
       position: fixed;
       z-index: 2100;
       display: grid;
-      width: 190px;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      width: 330px;
+      max-width: calc(100vw - 16px);
+      grid-template-columns: repeat(6, minmax(0, 1fr));
       gap: 6px;
       max-height: calc(100vh - 16px);
       overflow-y: auto;
@@ -838,8 +857,8 @@ for ($r = 1; $r <= 50; $r++) {
       background: #111827;
       color: #ffffff;
       font: inherit;
-      font-size: 1.05rem;
-      font-weight: 700;
+      font-size: 1.15rem;
+      font-weight: 600;
       cursor: pointer;
     }
 
@@ -1562,11 +1581,12 @@ for ($r = 1; $r <= 50; $r++) {
       min-height: 38px;
       padding: 7px 9px;
       border-radius: 7px;
-      font-size: .82rem;
+      font-size: 1.05rem;
+      font-weight: 600;
     }
     .inline-rack-select { width: 104px; }
     .inline-shelf-select { min-width: 120px; }
-    .shelf-picker-trigger { min-height: 38px; padding: 7px 25px 7px 9px; font-size: 1rem; }
+    .shelf-picker-trigger { min-height: 38px; padding: 7px 25px 7px 9px; font-size: 1.1rem; font-weight: 600; }
     .btn-transfer-row {
       padding: 7px 10px;
       border-radius: 7px;
@@ -1619,7 +1639,8 @@ for ($r = 1; $r <= 50; $r++) {
     .rack-table td .badge-curr-rack { gap: 5px; }
     .rack-table td .badge-curr-rack i { color: inherit; }
     .rack-table td .inline-rack-select,
-    .rack-table td .inline-shelf-select { font-size: 1rem; }
+    .rack-table td .inline-shelf-select { font-size: 1.1rem; font-weight: 600; }
+    .rack-table td .badge-curr-rack { font-size: 1.45rem; font-weight: 600; }
     .rack-table td .btn-transfer-row { font-size: 1rem; }
 
     .batch-toolbar {
@@ -1637,7 +1658,8 @@ for ($r = 1; $r <= 50; $r++) {
       min-width: 175px;
       padding: 10px 14px;
       border-radius: 9px;
-      font-size: 1.05rem;
+      font-size: 1.15rem;
+      font-weight: 600;
       background: #d1fae5;
       color: #065f46;
       border: 1.5px solid #34d399;
@@ -1648,7 +1670,7 @@ for ($r = 1; $r <= 50; $r++) {
       background: #dbeafe;
       border: 1.5px solid #60a5fa;
       color: #1e40af;
-      font-size: 1.05rem;
+      font-size: 1.15rem;
       font-weight: 600;
     }
     .batch-center .shelf-picker-trigger:hover:not(:disabled),
@@ -1716,7 +1738,8 @@ for ($r = 1; $r <= 50; $r++) {
       right: 16px;
       padding: 11px 16px;
       border-radius: 10px;
-      font-size: .88rem;
+      font-size: 1rem;
+      font-weight: 600;
     }
 
     @media (max-width: 992px) {
@@ -1762,7 +1785,8 @@ for ($r = 1; $r <= 50; $r++) {
         padding: 7px 21px 7px 7px;
         overflow: hidden;
         text-overflow: ellipsis;
-        font-size: .88rem;
+        font-size: .95rem;
+        font-weight: 600;
       }
       .batch-rack-select {
         flex: 0 1 108px;
@@ -1770,7 +1794,8 @@ for ($r = 1; $r <= 50; $r++) {
         width: 108px;
         min-height: 44px;
         padding: 7px 5px;
-        font-size: .88rem;
+        font-size: .95rem;
+        font-weight: 600;
       }
       .batch-right { flex: 0 0 auto; justify-content: center; gap: 6px; }
       .btn-batch-apply, .btn-batch-cancel { min-height: 44px; padding: 7px 8px; font-size: .8rem; white-space: nowrap; }
@@ -1841,7 +1866,7 @@ for ($r = 1; $r <= 50; $r++) {
         <select id="rackFilterSelect" class="rack-filter-select">
           <option value="ALL">All Active Racks (<?php echo count($initialMasterRacks); ?>)</option>
           <?php foreach ($initialMasterRacks as $pad): ?>
-            <option value="<?php echo $pad; ?>">Rack <?php echo $pad; ?></option>
+            <option value="<?php echo $pad; ?>"><?php echo $pad; ?></option>
           <?php endforeach; ?>
         </select>
       </div>
@@ -1854,14 +1879,14 @@ for ($r = 1; $r <= 50; $r++) {
           <div class="batch-center">
             <div class="batch-control-row">
               <select class="batch-rack-select" id="batchTargetRack">
-                <option value="" disabled selected>Select Rack...</option>
+                <option value="" disabled selected>Select</option>
                 <?php foreach ($initialMasterRacks as $pad): ?>
-                    <option value="<?php echo $pad; ?>">Rack <?php echo $pad; ?></option>
+                    <option value="<?php echo $pad; ?>"><?php echo $pad; ?></option>
                 <?php endforeach; ?>
               </select>
               <div class="shelf-picker">
                 <input type="hidden" class="batch-shelf-select" id="batchTargetShelf" disabled>
-                <button type="button" class="shelf-picker-trigger" aria-haspopup="grid" aria-expanded="false" disabled>Select Rack First...</button>
+                <button type="button" class="shelf-picker-trigger" aria-haspopup="grid" aria-expanded="false" disabled>Select Rack First</button>
                 <div class="shelf-picker-menu" role="grid" hidden></div>
               </div>
             </div>
@@ -1933,7 +1958,7 @@ for ($r = 1; $r <= 50; $r++) {
       let availablePoNumbers = [];
       let poInputsByRoll = {};
       let poMenusByRoll = {};
-      let dbRackOptionsHtml = '<option value="" disabled selected>Select Rack...</option>';
+      let dbRackOptionsHtml = '<option value="" disabled selected>Select</option>';
 
       // -----------------------------------------------------------
       // Dynamic Database Master Racks Loader
@@ -1949,7 +1974,7 @@ for ($r = 1; $r <= 50; $r++) {
               databaseRacks = resp.data;
 
               // Build HTML options for rack dropdowns
-              let opts = '<option value="" disabled selected>Select Rack...</option>';
+              let opts = '<option value="" disabled selected>Select</option>';
               databaseRacks.forEach(function(r) {
                 opts += `<option value="${r.rack_no}">${r.rack_label}</option>`;
               });
@@ -2069,6 +2094,22 @@ for ($r = 1; $r <= 50; $r++) {
         $picker.find('.shelf-picker-menu').prop('hidden', true).empty();
       }
 
+      function isFloorRack(rackNo) {
+        return /^(?:1ST|2ND|3RD|4TH|5TH) FLOOR$/.test(String(rackNo || '').toUpperCase());
+      }
+
+      function loadDestinationShelves(rackNo, $shelfSelect, currentRoll) {
+        const $picker = $shelfSelect.closest('.shelf-picker');
+        if (isFloorRack(rackNo)) {
+          resetShelfPicker($shelfSelect, 'Not needed for floor');
+          $picker.hide();
+          return;
+        }
+
+        $picker.show();
+        loadDatabaseShelves(rackNo, $shelfSelect, currentRoll);
+      }
+
       $(document).ready(function() {
         // Load master racks before fetching stored rolls.
         loadDatabaseRacks(function() {
@@ -2096,11 +2137,12 @@ for ($r = 1; $r <= 50; $r++) {
 
           if (!$picker.closest('.batch-center').length) {
             const bounds = this.getBoundingClientRect();
-            const menuHeight = Math.min(window.innerHeight - 16, Math.ceil($menu.children().length / 3) * 48 + 18);
+            const menuHeight = Math.min(window.innerHeight - 16, Math.ceil($menu.children().length / 6) * 48 + 18);
             const top = bounds.bottom + menuHeight + 8 > window.innerHeight
               ? Math.max(8, bounds.top - menuHeight - 4)
               : bounds.bottom + 4;
-            const left = Math.min(bounds.left, window.innerWidth - 198);
+            const menuWidth = $menu.outerWidth() || 330;
+            const left = Math.min(bounds.left, window.innerWidth - menuWidth - 8);
             $menu.css({ top: top + 'px', left: Math.max(8, left) + 'px' });
           }
           $menu.prop('hidden', false);
@@ -2222,8 +2264,9 @@ for ($r = 1; $r <= 50; $r++) {
           const $shelf = $('#batchTargetShelf');
 
           if (rack) {
-            loadDatabaseShelves(rack, $shelf, null);
+            loadDestinationShelves(rack, $shelf, null);
           } else {
+            $shelf.closest('.shelf-picker').show();
             resetShelfPicker($shelf, 'Select Rack First...');
           }
         });
@@ -2279,7 +2322,9 @@ for ($r = 1; $r <= 50; $r++) {
         data.forEach(function(row) {
           const rawRack = row.RACKNO ? String(row.RACKNO).padStart(2, '0') : '';
           const rackLoc = row.RACKLOCATION || '';
-          const fullRackDisp = rawRack ? `Rack ${rawRack}${rackLoc ? ' (' + rackLoc + ')' : ''}` : 'Unassigned';
+          const fullRackDisp = rawRack
+            ? (isFloorRack(rawRack) ? rawRack : `${rawRack}${rackLoc ? ' (' + rackLoc + ')' : ''}`)
+            : 'Unassigned';
 
           const safeDate = $('<div>').text(row.BUDAT || row.CREATED_DATE || '-').html();
           const safeRoll = $('<div>').text(row.ROLL).html();
@@ -2395,24 +2440,19 @@ for ($r = 1; $r <= 50; $r++) {
         $('.transfer-po-toggle').attr('aria-expanded', 'false');
       }
 
-      // -----------------------------------------------------------
-      // 2. Selectable Shelf Handlers (Dynamic Database Shelves)
-      // -----------------------------------------------------------
       window.onRackChange = function(roll) {
         const toRack = $(`#select-rack-${roll}`).val();
         const $shelfSelect = $(`#select-shelf-${roll}`);
 
         if (!toRack) {
+          $shelfSelect.closest('.shelf-picker').show();
           resetShelfPicker($shelfSelect, 'Select Rack First...');
           return;
         }
 
-        loadDatabaseShelves(toRack, $shelfSelect, roll);
+        loadDestinationShelves(toRack, $shelfSelect, roll);
       };
 
-      // -----------------------------------------------------------
-      // 2b. Single Roll Transfer Execution (User-Selected Rack & Shelf)
-      // -----------------------------------------------------------
       window.transferSingleRoll = function(roll) {
         const $rollRow = $('#rollsTableBody .row-checkbox').filter(function() {
           return String($(this).val()) === String(roll);
@@ -2425,8 +2465,18 @@ for ($r = 1; $r <= 50; $r++) {
         const poChanged = toPoNumber.toLowerCase() !== originalPoNumber.toLowerCase();
         const rackRequested = toRackNo !== '' || toRackLoc !== '';
 
-        if ((toRackNo !== '') !== (toRackLoc !== '')) {
-          showToast('Select both a destination rack and shelf, or leave both empty for a PO-only transfer.', 'warning');
+        if (!toRackNo && toRackLoc) {
+          showToast('Select a destination rack before choosing a shelf.', 'warning');
+          return;
+        }
+
+        if (toRackNo && !isFloorRack(toRackNo) && !toRackLoc) {
+          showToast('Select a destination shelf for this rack.', 'warning');
+          return;
+        }
+
+        if (isFloorRack(toRackNo) && toRackLoc) {
+          showToast('Floor destinations do not use a shelf location.', 'warning');
           return;
         }
 
@@ -2439,7 +2489,7 @@ for ($r = 1; $r <= 50; $r++) {
         }
 
         if (!poChanged && !rackRequested) {
-          showToast('No changes to transfer. Select a different PO or destination rack and shelf.', 'warning');
+          showToast('No changes to transfer. Select a different PO or destination rack.', 'warning');
           return;
         }
 
@@ -2465,7 +2515,9 @@ for ($r = 1; $r <= 50; $r++) {
               $poInput.val(resp.to_po_number || '').attr('data-original-po', resp.to_po_number || '');
               if (resp.rack_changed) {
                 const newDisp = resp.to_rackno
-                  ? `Rack ${resp.to_rackno}${resp.to_racklocation ? ' (' + resp.to_racklocation + ')' : ''}`
+                  ? (isFloorRack(resp.to_rackno)
+                    ? resp.to_rackno
+                    : `${resp.to_rackno}${resp.to_racklocation ? ' (' + resp.to_racklocation + ')' : ''}`)
                   : 'Unassigned';
                 $(`#badge-${roll}`).text(newDisp);
                 window.onRackChange(roll);
@@ -2503,6 +2555,7 @@ for ($r = 1; $r <= 50; $r++) {
           $('#batchToolbar').removeClass('active');
           $('.rack-table tr.row-selected').removeClass('row-selected');
           $('#batchTargetRack').val('');
+          $('#batchTargetShelf').closest('.shelf-picker').show();
           resetShelfPicker($('#batchTargetShelf'), 'Select Rack First...');
         }
       }
@@ -2512,8 +2565,18 @@ for ($r = 1; $r <= 50; $r++) {
         const toRackLocation = String($('#batchTargetShelf').val() || '');
         const rackRequested = toRackNo !== '' || toRackLocation !== '';
 
-        if ((toRackNo !== '') !== (toRackLocation !== '')) {
-          showToast('Select both a destination rack and shelf, or leave both empty for PO-only changes.', 'warning');
+        if (!toRackNo && toRackLocation) {
+          showToast('Select a destination rack before choosing a shelf.', 'warning');
+          return;
+        }
+
+        if (toRackNo && !isFloorRack(toRackNo) && !toRackLocation) {
+          showToast('Select a destination shelf for this rack.', 'warning');
+          return;
+        }
+
+        if (isFloorRack(toRackNo) && toRackLocation) {
+          showToast('Floor destinations do not use a shelf location.', 'warning');
           return;
         }
 
@@ -2549,7 +2612,7 @@ for ($r = 1; $r <= 50; $r++) {
             !== String($input.attr('data-original-po') || '').trim().toLowerCase();
         });
         if (!rackRequested && !hasPoChanges) {
-          showToast('No changes to transfer. Change a PO or select a destination rack and shelf.', 'warning');
+          showToast('No changes to transfer. Change a PO or select a destination rack.', 'warning');
           return;
         }
 
