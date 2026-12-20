@@ -3,6 +3,20 @@ if (session_status() === PHP_SESSION_NONE) {
   session_start();
 }
 $isStoreZone = isset($knittingStoreMode) && $knittingStoreMode === 'zone';
+$rackNoOptions = [];
+for ($rackNumber = 1; $rackNumber <= 20; $rackNumber++) {
+  $rackNoOptions[] = str_pad((string) $rackNumber, 2, '0', STR_PAD_LEFT);
+}
+for ($rackNumber = 1; $rackNumber <= 20; $rackNumber++) {
+  $rackNoOptions[] = str_pad((string) $rackNumber, 2, '0', STR_PAD_LEFT) . '(GAP)';
+}
+$rackNoOptions = array_merge($rackNoOptions, [
+  '1ST FLOOR',
+  '2ND FLOOR',
+  '3RD FLOOR',
+  '4TH FLOOR',
+  '5TH FLOOR'
+]);
 unset($_SESSION['knitting_store_manual_entry_authorized']);
 ?>
 <!DOCTYPE html>
@@ -1471,11 +1485,11 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
               <div class="store-rack-field">
                 <select id="storeRackNumber" disabled>
                   <option value="">Select Rack No</option>
-                  <?php for ($rackNumber = 1; $rackNumber <= 50; $rackNumber++): ?>
-                    <option value="<?php echo str_pad((string) $rackNumber, 2, '0', STR_PAD_LEFT); ?>">
-                      <?php echo str_pad((string) $rackNumber, 2, '0', STR_PAD_LEFT); ?>
+                  <?php foreach ($rackNoOptions as $rackNoOption): ?>
+                    <option value="<?php echo htmlspecialchars($rackNoOption, ENT_QUOTES, 'UTF-8'); ?>">
+                      <?php echo htmlspecialchars($rackNoOption, ENT_QUOTES, 'UTF-8'); ?>
                     </option>
-                  <?php endfor; ?>
+                  <?php endforeach; ?>
                 </select>
               </div>
               <button type="button" class="store-save-button" id="storeSaveButton" disabled>
@@ -1575,8 +1589,8 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
             </div>
             <div class="rack-group" id="rackGroup">
               <input class="rack-number-input" type="text" id="rackNumberInput"
-                inputmode="numeric" maxlength="2"
-                placeholder="Enter rack number (01-50)" autocomplete="off">
+                maxlength="12"
+                placeholder="Select rack number or floor" autocomplete="off">
               <div class="rack-number-options" id="rackNumberOptions"></div>
             </div>
           </div>
@@ -1625,6 +1639,7 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
       const clearSearchButton = document.getElementById('storeClearSearchButton');
       const rackNumber = document.getElementById('storeRackNumber');
       const rackLocationButtons = document.querySelectorAll('.store-rack-location-button');
+      const rackLocationField = document.getElementById('storeRackLocations').closest('.store-rack-field');
       const saveButton = document.getElementById('storeSaveButton');
       const rowsContainer = document.getElementById('storeRows');
       const message = document.getElementById('storeListMessage');
@@ -1634,6 +1649,10 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
       let isSaving = false;
       let reloadAfterSave = false;
       let selectedRackLocation = '';
+
+      function isFloorRackNumber(value) {
+        return /^(?:1ST|2ND|3RD|4TH|5TH) FLOOR$/.test(String(value || '').trim().toUpperCase());
+      }
 
       const columns = [
         ['ROLL', 'ROLL'], ['PO_NUMBER', 'PO_NUMBER'], ['COLOR', 'COLOR'], ['QTY', 'QTY'],
@@ -1666,13 +1685,16 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
           selectedRackLocation = '';
         }
         const hasSelection = selectedRolls.size > 0;
+        const isFloorRack = isFloorRackNumber(rackNumber.value);
+        if (isFloorRack) selectedRackLocation = '';
+        rackLocationField.style.display = isFloorRack ? 'none' : '';
         rackNumber.disabled = !hasSelection || isSaving;
         rackLocationButtons.forEach(function(button) {
-          button.disabled = !hasSelection || isSaving;
+          button.disabled = !hasSelection || isSaving || isFloorRack;
           button.classList.toggle('active', button.dataset.location === selectedRackLocation);
           button.setAttribute('aria-pressed', button.dataset.location === selectedRackLocation ? 'true' : 'false');
         });
-        saveButton.disabled = !hasSelection || isSaving || !rackNumber.value || !selectedRackLocation;
+        saveButton.disabled = !hasSelection || isSaving || !rackNumber.value || (!isFloorRack && !selectedRackLocation);
         rowsContainer.querySelectorAll('.store-row-checkbox').forEach(function(checkbox) {
           checkbox.disabled = isSaving;
         });
@@ -1775,7 +1797,8 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
       saveButton.addEventListener('click', function() {
         if (isSaving) return;
         const items = Array.from(selectedRolls.values());
-        if (!items.length || !rackNumber.value || !selectedRackLocation) return;
+        const isFloorRack = isFloorRackNumber(rackNumber.value);
+        if (!items.length || !rackNumber.value || (!isFloorRack && !selectedRackLocation)) return;
         const savedRackNumber = rackNumber.value;
         const savedRackLocation = selectedRackLocation;
 
@@ -1809,7 +1832,7 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
             selectedRackLocation = '';
             reloadAfterSave = true;
             saveButton.innerHTML = '<i class="fas fa-check"></i> Stored';
-            const successMessage = 'Successfully Store in Rack ' + savedRackNumber + savedRackLocation;
+            const successMessage = 'Successfully Store in Rack ' + savedRackNumber + (savedRackLocation ? ' ' + savedRackLocation : '');
             if (typeof Swal !== 'undefined') {
               Swal.fire({
                 icon: 'success',
@@ -1864,6 +1887,7 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
       const rackGroup = document.getElementById('rackGroup');
       const rackNumberInput = document.getElementById('rackNumberInput');
       const rackNumberOptions = document.getElementById('rackNumberOptions');
+      const VALID_RACK_NUMBERS = <?php echo json_encode($rackNoOptions); ?>;
       const subRackGroup = document.getElementById('subRackGroup');
       const subRackOptionsGroup = document.getElementById('subRackOptionsGroup');
       const resetRackBtn = document.getElementById('resetRackBtn');
@@ -2202,25 +2226,11 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
       }
 
       function updateRackNumberOptions(value) {
-        const rackNumber = String(value || '').replace(/\D/g, '').slice(0, 2);
+        const rackNumber = String(value || '').trim().toUpperCase();
         rackNumberOptions.innerHTML = '';
-        if (rackNumber.length !== 1) {
-          rackNumberOptions.classList.remove('visible');
-          return;
-        }
-        const prefix = rackNumber;
-
-        const numbers = [];
-        for (let number = 1; number <= 50; number += 1) {
-          const rackNumber = String(number).padStart(2, '0');
-          const matchesPreviousRange = prefix === '0' ?
-            number >= 1 && number <= 9 :
-            prefix >= '1' && prefix <= '4' ?
-            Math.floor(number / 10) === Number(prefix) :
-            rackNumber.endsWith(prefix);
-
-          if (matchesPreviousRange) numbers.push(rackNumber);
-        }
+        const numbers = VALID_RACK_NUMBERS.filter(function(option) {
+          return option.startsWith(rackNumber);
+        });
 
         numbers.forEach(function(rackNumber) {
           const option = document.createElement('button');
@@ -2240,16 +2250,14 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
       }
 
       rackNumberInput.addEventListener('input', function() {
-        let value = rackNumberInput.value.replace(/\D/g, '').slice(0, 2);
-        if (Number(value) > 50) value = '50';
+        const value = rackNumberInput.value.trim().toUpperCase();
         rackNumberInput.value = value;
         updateRackNumberOptions(value);
         selectedSubRack = null;
         saveRackBtn.disabled = true;
 
-        const rack = Number(value);
-        if (value.length === 2 && rack >= 1 && rack <= 50) {
-          setActiveRack(String(rack).padStart(2, '0'));
+        if (VALID_RACK_NUMBERS.indexOf(value) !== -1) {
+          setActiveRack(value);
         } else {
           selectedRack = null;
           selectedRackSection = null;
@@ -2307,16 +2315,15 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
       });
 
       function commitRackNumber() {
-        const rackNumber = Number(rackNumberInput.value.replace(/\D/g, '').slice(0, 2));
-        if (!rackNumber || rackNumber > 50) {
-          showMessage('Enter a rack number from 01 to 50.', 'error');
+        const rackNumber = rackNumberInput.value.trim().toUpperCase();
+        if (VALID_RACK_NUMBERS.indexOf(rackNumber) === -1) {
+          showMessage('Select a rack number from 01 to 20, 01(GAP) to 20(GAP), or floors 1 to 5.', 'error');
           return;
         }
 
-        const rack = String(rackNumber).padStart(2, '0');
-        rackNumberInput.value = rack;
+        rackNumberInput.value = rackNumber;
         rackNumberOptions.classList.remove('visible');
-        setActiveRack(rack);
+        setActiveRack(rackNumber);
         rackNumberInput.blur();
       }
 

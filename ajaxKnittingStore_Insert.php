@@ -10,6 +10,16 @@ function respond($payload, $statusCode = 200) {
     exit;
 }
 
+function normalizeKnittingRackNumber($rackNumber) {
+    $rackNumber = strtoupper(trim((string) $rackNumber));
+    if (preg_match('/^(0?[1-9]|1[0-9]|20)(\(GAP\))?$/', $rackNumber, $matches)) {
+        return str_pad((string) ((int) $matches[1]), 2, '0', STR_PAD_LEFT) . ($matches[2] ?? '');
+    }
+
+    $floors = ['1ST FLOOR', '2ND FLOOR', '3RD FLOOR', '4TH FLOOR', '5TH FLOOR'];
+    return in_array($rackNumber, $floors, true) ? $rackNumber : false;
+}
+
 function insertKnittingStoreRoll($statement, $item, $rackNo, $rackLocation, $uname, $uid) {
     $budat = isset($item['BUDAT']) ? $item['BUDAT'] : '';
     if ($budat !== date('Y-m-d')) {
@@ -132,20 +142,26 @@ $rackLocation = isset($input['RACKLOCATION']) ? strtoupper(trim((string) $input[
 $rack = isset($input['RACK']) ? trim((string) $input['RACK']) : '';
 
 if ($rackNo !== '' || $rackLocation !== '') {
-    if (!preg_match('/^(?:0?[1-9]|[1-4][0-9]|50)$/', $rackNo)) {
-        respond(['success' => false, 'error' => 'Invalid Rack Number. Use 01 to 50.'], 400);
+    $normalizedRackNo = normalizeKnittingRackNumber($rackNo);
+    if ($normalizedRackNo === false) {
+        respond(['success' => false, 'error' => 'Invalid Rack Number. Select 01 to 20, 01(GAP) to 20(GAP), or floors 1 to 5.'], 400);
     }
-    if (!preg_match('/^[A-H][1-3]$/', $rackLocation)) {
+    $isFloorRack = preg_match('/^(?:1ST|2ND|3RD|4TH|5TH) FLOOR$/', $normalizedRackNo) === 1;
+    if ((!$isFloorRack && !preg_match('/^[A-H][1-3]$/', $rackLocation)) ||
+        ($isFloorRack && $rackLocation !== '' && !preg_match('/^[A-H][1-3]$/', $rackLocation))) {
         respond(['success' => false, 'error' => 'Invalid Rack Location. Use a location from A1 to H3.'], 400);
     }
-    $rackNo = str_pad((string) ((int) $rackNo), 2, '0', STR_PAD_LEFT);
+    $rackNo = $normalizedRackNo;
 } elseif ($rack !== '') {
     $rack = strtoupper($rack);
-    if (!preg_match('/^(?:0?[1-9]|[1-4][0-9]|50)[A-H][1-3]$/', $rack)) {
-        respond(['success' => false, 'error' => 'Invalid rack format. Use a rack from 01A1 to 50H3.'], 400);
+    if (!preg_match('/^(.+?)([A-H][1-3])$/', $rack, $rackParts)) {
+        respond(['success' => false, 'error' => 'Invalid rack format. Select a rack number or floor and a location from A1 to H3.'], 400);
     }
-    preg_match('/^(\d+)([A-H][1-3])$/', $rack, $rackParts);
-    $rackNo = str_pad((string) ((int) $rackParts[1]), 2, '0', STR_PAD_LEFT);
+    $normalizedRackNo = normalizeKnittingRackNumber($rackParts[1]);
+    if ($normalizedRackNo === false) {
+        respond(['success' => false, 'error' => 'Invalid Rack Number. Select 01 to 20, 01(GAP) to 20(GAP), or floors 1 to 5.'], 400);
+    }
+    $rackNo = $normalizedRackNo;
     $rackLocation = $rackParts[2];
 } else {
     respond(['success' => false, 'error' => 'Rack Number and Rack Location are required'], 400);
