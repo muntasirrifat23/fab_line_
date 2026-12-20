@@ -24,9 +24,6 @@ try {
     exit();
 }
 
-// -------------------------------------------------------------
-// 1. GET INVENTORY & STATS
-// -------------------------------------------------------------
 if ($action === 'get_inventory') {
     $search = trim($_GET['search'] ?? '');
     $rackFilter = trim($_GET['rack_filter'] ?? '');
@@ -93,9 +90,6 @@ if ($action === 'get_inventory') {
     exit();
 }
 
-// -------------------------------------------------------------
-// 2. GET SINGLE ROLL DETAILS & TRANSFER HISTORY
-// -------------------------------------------------------------
 if ($action === 'get_roll_info') {
     $roll = trim($_GET['roll'] ?? '');
     if ($roll === '') {
@@ -122,7 +116,6 @@ if ($action === 'get_roll_info') {
         : ($currentRackNo !== '' ? str_pad($currentRackNo, 2, '0', STR_PAD_LEFT) : '');
     $rollData['FULL_RACK'] = $rollData['RACKNO_PAD'] . ($rollData['RACKLOCATION'] ?? '');
 
-    // Fetch previous transfer logs for this store record
     $historyStmt = $db->prepare("
         SELECT KRTID AS id, BUDAT, KSTID, ROLLNO AS roll,
                FROM_PO_NO AS from_po, TO_PO_NO AS to_po,
@@ -149,9 +142,6 @@ if ($action === 'get_roll_info') {
     exit();
 }
 
-// -------------------------------------------------------------
-// HELPER: GET RACK OCCUPANCY & FIXED SHELF AVAILABILITY
-// -------------------------------------------------------------
 function knittingDataTransferShelfCodes() {
     $shelves = [];
     foreach (range('A', 'H') as $section) {
@@ -280,9 +270,6 @@ if ($action === 'get_rack_availability') {
     exit();
 }
 
-// -------------------------------------------------------------
-// 2c. GET FIXED RACK LIST WITH STORE OCCUPANCY
-// -------------------------------------------------------------
 if ($action === 'get_racks') {
     $storedByRack = [];
     $res = $db->query("
@@ -335,18 +322,15 @@ if ($action === 'get_racks') {
     exit();
 }
 
-// -------------------------------------------------------------
-// 2c. GET AVAILABLE PURCHASE ORDERS
-// -------------------------------------------------------------
 if ($action === 'get_po_numbers') {
     $result = $db->query("
         SELECT DISTINCT TRIM(PO_NUMBER) AS PO_NUMBER
-        FROM knitting_store
+        FROM knitting_input
         WHERE PO_NUMBER IS NOT NULL AND TRIM(PO_NUMBER) <> ''
         ORDER BY TRIM(PO_NUMBER)
     ");
     if (!$result) {
-        error_log('Unable to load Store Rack Transfer PO numbers: ' . $db->error);
+        error_log('Unable to load knitting input PO numbers for Store Rack Transfer: ' . $db->error);
         http_response_code(500);
         echo json_encode(['success' => false, 'message' => 'Unable to load available PO numbers.']);
         exit();
@@ -362,9 +346,6 @@ if ($action === 'get_po_numbers') {
     exit();
 }
 
-// -------------------------------------------------------------
-// 2d. GET FIXED SHELVES FOR A SPECIFIC RACK
-// -------------------------------------------------------------
 if ($action === 'get_shelves') {
     $rackNo = trim($_GET['rack_no'] ?? '');
     $roll = trim($_GET['roll'] ?? '');
@@ -439,9 +420,6 @@ if ($action === 'get_shelves') {
     exit();
 }
 
-// -------------------------------------------------------------
-// 3. EXECUTE Store Rack Transfer (USER-SELECTED RACK & SHELF)
-// -------------------------------------------------------------
 if ($action === 'transfer_rack') {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
         echo json_encode(['success' => false, 'message' => 'POST request expected.']);
@@ -500,9 +478,20 @@ if ($action === 'transfer_rack') {
             echo json_encode(['success' => false, 'message' => 'Select an available Transfer PO No.']);
             exit();
         }
-        $poStmt = $db->prepare("SELECT 1 FROM knitting_store WHERE TRIM(PO_NUMBER) = ? LIMIT 1");
-        $poStmt->bind_param('s', $toPoNumber);
-        $poStmt->execute();
+        $poStmt = $db->prepare("SELECT 1 FROM knitting_input WHERE TRIM(PO_NUMBER) = ? LIMIT 1");
+        if (!$poStmt) {
+            error_log('Unable to prepare transfer PO validation: ' . $db->error);
+            http_response_code(500);
+            echo json_encode(['success' => false, 'message' => 'Unable to validate the selected Transfer PO No.']);
+            exit();
+        }
+        if (!$poStmt->bind_param('s', $toPoNumber) || !$poStmt->execute()) {
+            error_log('Unable to validate transfer PO: ' . $poStmt->error);
+            $poStmt->close();
+            http_response_code(500);
+            echo json_encode(['success' => false, 'message' => 'Unable to validate the selected Transfer PO No.']);
+            exit();
+        }
         $poExists = $poStmt->get_result()->num_rows > 0;
         $poStmt->close();
         if (!$poExists) {
@@ -683,10 +672,14 @@ if ($action === 'batch_transfer') {
                 if ($toPoNumber === '') {
                     throw new Exception("Select an available Transfer PO No for roll '$roll'.");
                 }
-                $poStmt = $db->prepare("SELECT 1 FROM knitting_store WHERE TRIM(PO_NUMBER) = ? LIMIT 1");
-                $poStmt->bind_param('s', $toPoNumber);
-                if (!$poStmt->execute()) {
-                    throw new Exception("Unable to validate Transfer PO No for roll '$roll': " . $poStmt->error);
+                $poStmt = $db->prepare("SELECT 1 FROM knitting_input WHERE TRIM(PO_NUMBER) = ? LIMIT 1");
+                if (!$poStmt) {
+                    throw new Exception("Unable to prepare Transfer PO validation for roll '$roll': " . $db->error);
+                }
+                if (!$poStmt->bind_param('s', $toPoNumber) || !$poStmt->execute()) {
+                    $error = $poStmt->error;
+                    $poStmt->close();
+                    throw new Exception("Unable to validate Transfer PO No for roll '$roll': " . $error);
                 }
                 $poExists = $poStmt->get_result()->num_rows > 0;
                 $poStmt->close();
@@ -799,9 +792,6 @@ if ($action === 'batch_transfer') {
     }
 }
 
-// -------------------------------------------------------------
-// 4. GET TRANSFER AUDIT LOGS
-// -------------------------------------------------------------
 if ($action === 'get_logs') {
     $limit = isset($_GET['limit']) ? intval($_GET['limit']) : 50;
     if ($limit <= 0 || $limit > 200) $limit = 50;
@@ -832,9 +822,6 @@ if ($action === 'get_logs') {
     exit();
 }
 
-// -------------------------------------------------------------
-// 5. GET DASHBOARD METRICS / SUMMARY
-// -------------------------------------------------------------
 if ($action === 'get_stats') {
     // Total rolls & weight in store
     $stRow = mysqli_fetch_assoc(mysqli_query($db, "SELECT COUNT(*) as total_rolls, COALESCE(SUM(CAST(QTY AS DECIMAL(12,3))),0) as total_qty, COUNT(DISTINCT RACKNO) as active_racks FROM knitting_store"));

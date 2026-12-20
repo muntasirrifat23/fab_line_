@@ -399,8 +399,9 @@ $initialMasterRacks = array_merge($initialMasterRacks, [
 
     .batch-toolbar-content {
       display: flex;
-      align-items: center;
-      gap: 18px;
+      align-items: stretch;
+      flex-direction: column;
+      gap: 10px;
       padding: 11px 22px;
       white-space: nowrap;
       flex-wrap: nowrap;
@@ -409,8 +410,11 @@ $initialMasterRacks = array_merge($initialMasterRacks, [
 
     .batch-center {
       display: flex;
-      align-items: center;
+      align-items: stretch;
       justify-content: center;
+      flex-direction: column;
+      gap: 8px;
+      width: 100%;
     }
 
     .batch-control-row {
@@ -418,6 +422,88 @@ $initialMasterRacks = array_merge($initialMasterRacks, [
       align-items: center;
       gap: 12px;
       white-space: nowrap;
+    }
+
+    .batch-multi-po-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      align-self: flex-start;
+      color: #1e3a8a;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .batch-multi-po-toggle input {
+      width: 17px;
+      height: 17px;
+      accent-color: #2563eb;
+    }
+
+    .batch-po-assignment-list {
+      display: flex;
+      flex-direction: column;
+      width: min(620px, calc(95vw - 32px));
+      max-height: 32vh;
+      gap: 10px;
+      overflow-y: auto;
+      padding: 8px;
+      border: 1px solid #bfdbfe;
+      border-radius: 9px;
+      background: #ffffff;
+    }
+
+    .batch-po-assignment-list[hidden] { display: none; }
+
+    .batch-po-shared-label {
+      color: #1e3a8a;
+      font-size: .95rem;
+      font-weight: 600;
+    }
+
+    .batch-po-assignment-list .transfer-po-picker {
+      width: 100%;
+      min-width: 0;
+    }
+
+    .batch-po-selected-rolls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .batch-po-roll-chip {
+      max-width: 100%;
+      overflow: hidden;
+      padding: 4px 8px;
+      border: 1px solid #bfdbfe;
+      border-radius: 6px;
+      background: #eff6ff;
+      color: #334155;
+      font-size: .9rem;
+      font-weight: 600;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .batch-toolbar.multi-po-open {
+      width: min(820px, 95vw);
+    }
+
+    .batch-toolbar.multi-po-open .batch-toolbar-content {
+      flex-wrap: wrap;
+      align-items: stretch;
+      justify-content: flex-start;
+    }
+
+    .batch-toolbar.multi-po-open .batch-center,
+    .batch-toolbar.multi-po-open .batch-po-assignment-list {
+      width: 100%;
+    }
+
+    .batch-toolbar.multi-po-open .batch-right {
+      margin-left: auto;
     }
 
     .batch-center .shelf-picker {
@@ -467,6 +553,8 @@ $initialMasterRacks = array_merge($initialMasterRacks, [
       display: flex;
       align-items: center;
       gap: 11px;
+      justify-content: flex-end;
+      width: 100%;
     }
 
     .btn-batch-apply {
@@ -1640,7 +1728,7 @@ $initialMasterRacks = array_merge($initialMasterRacks, [
     .rack-table td .badge-curr-rack i { color: inherit; }
     .rack-table td .inline-rack-select,
     .rack-table td .inline-shelf-select { font-size: 1.1rem; font-weight: 600; }
-    .rack-table td .badge-curr-rack { font-size: 1.45rem; font-weight: 600; }
+    .rack-table td .badge-curr-rack { font-size: 1.4rem; font-weight: 600; }
     .rack-table td .btn-transfer-row { font-size: 1rem; }
 
     .batch-toolbar {
@@ -1747,6 +1835,13 @@ $initialMasterRacks = array_merge($initialMasterRacks, [
       .header-nav-container { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
       .table-panel-header { padding: 11px 13px; }
       .table-container { padding: 0 12px 12px; }
+      .batch-toolbar,
+      .batch-toolbar.multi-po-open {
+        width: min(420px, calc(100vw - 32px));
+        max-width: calc(100vw - 32px);
+      }
+      .batch-toolbar-content { flex-direction: column; align-items: stretch; }
+      .batch-center, .batch-right { width: 100%; }
     }
 
     @media (max-width: 700px) {
@@ -1775,10 +1870,19 @@ $initialMasterRacks = array_merge($initialMasterRacks, [
       .search-box { min-width: 0; width: 100%; }
       .rack-filter-select { width: 100%; }
       .table-container { padding: 0 8px 10px; }
-      .batch-toolbar { top: 50%; bottom: auto; width: calc(100% - 16px); max-width: none; }
-      .batch-toolbar-content { flex-wrap: nowrap; justify-content: center; gap: 4px; padding: 6px; }
+      .batch-toolbar {
+        top: 50%;
+        bottom: auto;
+        width: min(360px, calc(100vw - 24px));
+        max-width: calc(100vw - 24px);
+      }
+      .batch-toolbar.multi-po-open { width: min(360px, calc(100vw - 24px)); }
+      .batch-toolbar-content { flex-direction: column; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 10px; }
       .batch-center { flex: 0 1 auto; min-width: 0; }
       .batch-control-row { min-width: 0; gap: 8px; }
+      .batch-toolbar.multi-po-open .batch-center,
+      .batch-toolbar.multi-po-open .batch-po-assignment-list { width: 100%; }
+      .batch-toolbar.multi-po-open .batch-control-row { justify-content: flex-start; }
       .batch-center .shelf-picker { flex: 0 1 120px; min-width: 96px; }
       .batch-center .shelf-picker-trigger {
         min-height: 44px;
@@ -1797,7 +1901,7 @@ $initialMasterRacks = array_merge($initialMasterRacks, [
         font-size: .95rem;
         font-weight: 600;
       }
-      .batch-right { flex: 0 0 auto; justify-content: center; gap: 6px; }
+      .batch-right { flex: 0 0 auto; justify-content: flex-end; gap: 6px; width: 100%; }
       .btn-batch-apply, .btn-batch-cancel { min-height: 44px; padding: 7px 8px; font-size: .8rem; white-space: nowrap; }
       .btn-batch-apply { padding-left: 13px; }
       .batch-toolbar-content { min-height: 60px; }
@@ -1890,6 +1994,11 @@ $initialMasterRacks = array_merge($initialMasterRacks, [
                 <div class="shelf-picker-menu" role="grid" hidden></div>
               </div>
             </div>
+            <label class="batch-multi-po-toggle">
+              <input type="checkbox" id="batchMultiPoToggle">
+              <span>Transfer one PO to all selected rolls</span>
+            </label>
+            <div class="batch-po-assignment-list" id="batchPoAssignmentList" hidden></div>
           </div>
 
           <div class="batch-right">
@@ -1956,8 +2065,9 @@ $initialMasterRacks = array_merge($initialMasterRacks, [
       let allRollsData = [];
       let databaseRacks = [];
       let availablePoNumbers = [];
-      let poInputsByRoll = {};
-      let poMenusByRoll = {};
+      let poInputsByKey = {};
+      let poMenusByKey = {};
+      let batchSharedPoNumber = '';
       let dbRackOptionsHtml = '<option value="" disabled selected>Select</option>';
 
       // -----------------------------------------------------------
@@ -2136,7 +2246,9 @@ $initialMasterRacks = array_merge($initialMasterRacks, [
           if (!willOpen) return;
 
           if (!$picker.closest('.batch-center').length) {
-            const bounds = this.getBoundingClientRect();
+            const $destinationControls = $picker.closest('.destination-selects-wrapper');
+            const anchor = $destinationControls.length ? $destinationControls[0] : this;
+            const bounds = anchor.getBoundingClientRect();
             const menuHeight = Math.min(window.innerHeight - 16, Math.ceil($menu.children().length / 6) * 48 + 18);
             const top = bounds.bottom + menuHeight + 8 > window.innerHeight
               ? Math.max(8, bounds.top - menuHeight - 4)
@@ -2188,9 +2300,9 @@ $initialMasterRacks = array_merge($initialMasterRacks, [
         $(document).on('click', '.transfer-po-toggle', function(event) {
           event.preventDefault();
           event.stopPropagation();
-          const roll = $(this).attr('data-roll');
-          const $input = poInputsByRoll[roll];
-          const $menu = poMenusByRoll[roll];
+          const poKey = $(this).attr('data-po-key');
+          const $input = poInputsByKey[poKey];
+          const $menu = poMenusByKey[poKey];
           if (!$input || !$menu) return;
           if (!$menu.prop('hidden')) {
             hideTransferPoMenus();
@@ -2202,15 +2314,18 @@ $initialMasterRacks = array_merge($initialMasterRacks, [
 
         $(document).on('click', '.transfer-po-option', function(event) {
           event.preventDefault();
-          const roll = $(this).attr('data-roll');
-          const $input = poInputsByRoll[roll];
-          if ($input) $input.val($(this).attr('data-po'));
+          const poKey = $(this).attr('data-po-key');
+          const $input = poInputsByKey[poKey];
+          if ($input) {
+            $input.val($(this).attr('data-po'));
+            syncTransferPoInputs($input);
+          }
           hideTransferPoMenus();
         });
 
         $(document).on('keydown', '.transfer-po-input', function(event) {
-          const roll = $(this).attr('data-roll');
-          const $menu = poMenusByRoll[roll];
+          const poKey = $(this).attr('data-po-key');
+          const $menu = poMenusByKey[poKey];
           if (event.key === 'ArrowDown') {
             event.preventDefault();
             showTransferPoMenu($(this), String($(this).val() || ''));
@@ -2223,6 +2338,10 @@ $initialMasterRacks = array_merge($initialMasterRacks, [
           } else if (event.key === 'Escape') {
             hideTransferPoMenus();
           }
+        });
+
+        $(document).on('input', '.transfer-po-input', function() {
+          syncTransferPoInputs($(this));
         });
 
         $(document).on('click', function(event) {
@@ -2251,6 +2370,11 @@ $initialMasterRacks = array_merge($initialMasterRacks, [
         $('#btnCancelBatch').on('click', function() {
           $('.row-checkbox, #checkAll').prop('checked', false);
           updateBatchToolbar();
+        });
+
+        $('#batchMultiPoToggle').on('change', function() {
+          if (!this.checked) batchSharedPoNumber = '';
+          renderBatchPoAssignments();
         });
 
         // Batch Apply
@@ -2310,8 +2434,8 @@ $initialMasterRacks = array_merge($initialMasterRacks, [
       function renderTable(data) {
         const $tbody = $('#rollsTableBody');
         $('.transfer-po-menu').remove();
-        poInputsByRoll = {};
-        poMenusByRoll = {};
+        poInputsByKey = {};
+        poMenusByKey = {};
         $tbody.empty();
 
         if (!data || data.length === 0) {
@@ -2323,11 +2447,14 @@ $initialMasterRacks = array_merge($initialMasterRacks, [
           const rawRack = row.RACKNO ? String(row.RACKNO).padStart(2, '0') : '';
           const rackLoc = row.RACKLOCATION || '';
           const fullRackDisp = rawRack
-            ? (isFloorRack(rawRack) ? rawRack : `${rawRack}${rackLoc ? ' (' + rackLoc + ')' : ''}`)
+            ? (isFloorRack(rawRack) ? rawRack : `${rawRack}${rackLoc}`)
             : 'Unassigned';
 
           const safeDate = $('<div>').text(row.BUDAT || row.CREATED_DATE || '-').html();
           const safeRoll = $('<div>').text(row.ROLL).html();
+          const safeRollAttr = safeRoll.replace(/"/g, '&quot;');
+          const rowPoKey = poInputKey('row', row.ROLL);
+          const safeRowPoKey = rowPoKey.replace(/"/g, '&quot;');
           const safePO = $('<div>').text(row.PO_NUMBER || '-').html();
           const currentPO = String(row.PO_NUMBER || '');
           const safeCurrentPO = $('<div>').text(currentPO).html().replace(/"/g, '&quot;');
@@ -2353,12 +2480,12 @@ $initialMasterRacks = array_merge($initialMasterRacks, [
               <td>
                 <div class="transfer-po-picker">
                   <div class="transfer-po-field">
-                    <input type="search" class="transfer-po-input" data-roll="${safeRoll}" data-original-po="${safeCurrentPO}" role="combobox" aria-autocomplete="list" aria-expanded="false" value="${safeCurrentPO}" placeholder="Search or select PO..." aria-label="Transfer PO for ${safeRoll}">
-                    <button type="button" class="transfer-po-toggle" data-roll="${safeRoll}" aria-label="Show available PO numbers" aria-expanded="false">
+                    <input type="search" class="transfer-po-input" data-po-key="${safeRowPoKey}" data-roll="${safeRollAttr}" data-original-po="${safeCurrentPO}" role="combobox" aria-autocomplete="list" aria-expanded="false" value="${safeCurrentPO}" placeholder="Search or select PO..." aria-label="Transfer PO for ${safeRollAttr}">
+                    <button type="button" class="transfer-po-toggle" data-po-key="${safeRowPoKey}" aria-label="Show available PO numbers" aria-expanded="false">
                       <i class="fa-solid fa-chevron-down"></i>
                     </button>
                   </div>
-                  <div class="transfer-po-menu" data-roll="${safeRoll}" role="listbox" hidden></div>
+                  <div class="transfer-po-menu" data-po-key="${safeRowPoKey}" role="listbox" hidden></div>
                 </div>
               </td>
               <td><span class="table-data-color">${safeColor}</span></td>
@@ -2394,14 +2521,71 @@ $initialMasterRacks = array_merge($initialMasterRacks, [
           const $lastRow = $tbody.children('tr').last();
           const $poInput = $lastRow.find('.transfer-po-input');
           const $poMenu = $lastRow.find('.transfer-po-menu').detach().appendTo(document.body);
-          poInputsByRoll[row.ROLL] = $poInput;
-          poMenusByRoll[row.ROLL] = $poMenu;
+          poInputsByKey[rowPoKey] = $poInput;
+          poMenusByKey[rowPoKey] = $poMenu;
         });
       }
 
+      function poInputKey(type, roll) {
+        return type + ':' + encodeURIComponent(String(roll));
+      }
+
+      function syncTransferPoInputs($input) {
+        if ($input.hasClass('batch-shared-po-input')) {
+          batchSharedPoNumber = String($input.val() || '').trim();
+        }
+      }
+
+      function renderBatchPoAssignments() {
+        const $list = $('#batchPoAssignmentList');
+        const selected = $('.row-checkbox:checked');
+        const enabled = $('#batchMultiPoToggle').is(':checked');
+        $('#batchToolbar').toggleClass('multi-po-open', enabled);
+
+        Object.keys(poInputsByKey).forEach(function(key) {
+          if (key === 'batch:all') {
+            delete poInputsByKey[key];
+            delete poMenusByKey[key];
+          }
+        });
+        $('.batch-transfer-po-menu').remove();
+        $list.empty().prop('hidden', !enabled || selected.length === 0);
+        if (!enabled || selected.length === 0) return;
+
+        const poKey = 'batch:all';
+        const safePoKey = poKey.replace(/"/g, '&quot;');
+        const safePoValue = $('<div>').text(batchSharedPoNumber).html().replace(/"/g, '&quot;');
+        const assignment = `
+          <label class="batch-po-shared-label" for="batchSharedPoInput">Transfer PO for all selected rolls</label>
+          <div class="transfer-po-picker">
+            <div class="transfer-po-field">
+              <input type="search" class="transfer-po-input batch-shared-po-input" id="batchSharedPoInput" data-po-key="${safePoKey}" role="combobox" aria-autocomplete="list" aria-expanded="false" value="${safePoValue}" placeholder="Search or select PO..." aria-label="Transfer PO for all selected rolls">
+              <button type="button" class="transfer-po-toggle" data-po-key="${safePoKey}" aria-label="Show available PO numbers" aria-expanded="false">
+                <i class="fa-solid fa-chevron-down"></i>
+              </button>
+            </div>
+            <div class="transfer-po-menu batch-transfer-po-menu" data-po-key="${safePoKey}" role="listbox" hidden></div>
+          </div>
+          <div class="batch-po-shared-label">Selected rolls</div>
+          <div class="batch-po-selected-rolls"></div>`;
+        $list.html(assignment);
+        selected.each(function() {
+          const roll = String($(this).val());
+          $('<span>', {
+            class: 'batch-po-roll-chip',
+            title: roll
+          }).text(roll).appendTo($list.find('.batch-po-selected-rolls'));
+        });
+
+        const $batchInput = $list.find('.batch-shared-po-input');
+        const $batchMenu = $list.find('.batch-transfer-po-menu').detach().appendTo(document.body);
+        poInputsByKey[poKey] = $batchInput;
+        poMenusByKey[poKey] = $batchMenu;
+      }
+
       function showTransferPoMenu($input, searchTerm) {
-        const roll = $input.attr('data-roll');
-        const $menu = poMenusByRoll[roll];
+        const poKey = $input.attr('data-po-key');
+        const $menu = poMenusByKey[poKey];
         if (!$menu) return;
 
         hideTransferPoMenus();
@@ -2418,17 +2602,22 @@ $initialMasterRacks = array_merge($initialMasterRacks, [
               type: 'button',
               class: 'transfer-po-option',
               role: 'option',
-              'data-roll': roll,
+              'data-po-key': poKey,
               'data-po': po
             }).text(po).appendTo($menu);
           });
         }
 
         const bounds = $input.closest('.transfer-po-field')[0].getBoundingClientRect();
+        const menuHeight = Math.min(230, window.innerHeight - 16);
+        const menuTop = bounds.bottom + menuHeight > window.innerHeight
+          ? Math.max(8, bounds.top - menuHeight)
+          : bounds.bottom;
+        const menuWidth = Math.min(bounds.width, window.innerWidth - 16);
         $menu.css({
-          left: bounds.left + 'px',
-          top: bounds.bottom + 'px',
-          width: bounds.width + 'px'
+          left: Math.max(8, Math.min(bounds.left, window.innerWidth - menuWidth - 8)) + 'px',
+          top: menuTop + 'px',
+          width: menuWidth + 'px'
         }).prop('hidden', false);
         $input.attr('aria-expanded', 'true');
         $input.closest('.transfer-po-picker').find('.transfer-po-toggle').attr('aria-expanded', 'true');
@@ -2517,7 +2706,7 @@ $initialMasterRacks = array_merge($initialMasterRacks, [
                 const newDisp = resp.to_rackno
                   ? (isFloorRack(resp.to_rackno)
                     ? resp.to_rackno
-                    : `${resp.to_rackno}${resp.to_racklocation ? ' (' + resp.to_racklocation + ')' : ''}`)
+                    : `${resp.to_rackno}${resp.to_racklocation || ''}`)
                   : 'Unassigned';
                 $(`#badge-${roll}`).text(newDisp);
                 window.onRackChange(roll);
@@ -2557,7 +2746,10 @@ $initialMasterRacks = array_merge($initialMasterRacks, [
           $('#batchTargetRack').val('');
           $('#batchTargetShelf').closest('.shelf-picker').show();
           resetShelfPicker($('#batchTargetShelf'), 'Select Rack First...');
+          $('#batchMultiPoToggle').prop('checked', false);
+          batchSharedPoNumber = '';
         }
+        renderBatchPoAssignments();
       }
 
       function applyBatchTransfer() {
@@ -2582,11 +2774,23 @@ $initialMasterRacks = array_merge($initialMasterRacks, [
 
         const selectedRolls = [];
         const transferPoNumbers = {};
+        const useSharedPo = $('#batchMultiPoToggle').is(':checked');
+        const sharedPoNumber = String($('#batchSharedPoInput').val() || '').trim();
+        if (useSharedPo && (!sharedPoNumber || !availablePoNumbers.some(function(po) {
+          return po.toLowerCase() === sharedPoNumber.toLowerCase();
+        }))) {
+          showToast('Select a valid Transfer PO No for all selected rolls.', 'warning');
+          $('#batchSharedPoInput').trigger('focus');
+          return;
+        }
+
         $('.row-checkbox:checked').each(function() {
           const roll = $(this).val();
           const $row = $(this).closest('tr');
           const $poInput = $row.find('.transfer-po-input');
-          const toPoNumber = String($poInput.val() || '').trim();
+          const toPoNumber = useSharedPo
+            ? sharedPoNumber
+            : String($poInput.val() || '').trim();
           const originalPoNumber = String($poInput.attr('data-original-po') || '').trim();
           const poChanged = toPoNumber.toLowerCase() !== originalPoNumber.toLowerCase();
           if (poChanged && (!toPoNumber || !availablePoNumbers.some(function(po) {
@@ -2608,7 +2812,7 @@ $initialMasterRacks = array_merge($initialMasterRacks, [
         }
         const hasPoChanges = selectedRolls.some(function(roll) {
           const $input = $(`#row-${roll} .transfer-po-input`);
-          return String($input.val() || '').trim().toLowerCase()
+          return transferPoNumbers[roll].toLowerCase()
             !== String($input.attr('data-original-po') || '').trim().toLowerCase();
         });
         if (!rackRequested && !hasPoChanges) {
