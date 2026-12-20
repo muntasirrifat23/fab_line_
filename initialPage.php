@@ -626,7 +626,7 @@ mysqli_close($db);
 
         @media (max-width: 768px) {
             .btn-grid {
-                grid-template-columns: repeat(3, 1fr);
+                grid-template-columns: repeat(2, minmax(0, 1fr));
                 gap: 10px;
             }
 
@@ -655,7 +655,7 @@ mysqli_close($db);
 
         @media (max-width: 480px) {
             .btn-grid {
-                grid-template-columns: repeat(3, 1fr);
+                grid-template-columns: repeat(2, minmax(0, 1fr));
                 gap: 8px;
             }
 
