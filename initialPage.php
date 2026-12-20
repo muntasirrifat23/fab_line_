@@ -21,6 +21,7 @@ $departmentMenus = array(
     'r&d' => array('knitting_program', 'report', 'uploadCSV'),
     'sub-contract' => array('subcontract_input', 'knitting_program', 'report', 'uploadCSV'),
     'production/knitting card' => array('knit_card', 'knit_card_transfer', 'report'),
+    'ppq' => array('knit_card_transfer'),
     'store' => array('knitting_store_zone', 'knitting_store', 'knitting_data_transfer', 'knitting_roll_split', 'knitting_batch_delivery', 'report')
 );
 $isDepartmentRestrictedUser = $userType === 'knitting_operator_user'

@@ -296,9 +296,9 @@ if (!function_exists('can_access_knit_card_transfer')) {
         if (
             $userType === 'knitting_operator_user'
             && !$isK01Equivalent
-            && in_array($operatorDept, ['programmer', 'r&d', 'sub-contract', 'production/knitting card', 'store'], true)
+            && in_array($operatorDept, ['programmer', 'r&d', 'sub-contract', 'production/knitting card', 'ppq', 'store'], true)
         ) {
-            return $operatorDept === 'production/knitting card';
+            return in_array($operatorDept, ['production/knitting card', 'ppq'], true);
         }
         if ($userType === 'operator' || $userType === 'qc' || $userType === 'user' && $userId === 'kqc') {
             return false;
