@@ -147,8 +147,11 @@ if ($rackNo !== '' || $rackLocation !== '') {
         respond(['success' => false, 'error' => 'Invalid Rack Number. Select 01 to 20, 01(GAP) to 20(GAP), or floors 1 to 5.'], 400);
     }
     $isFloorRack = preg_match('/^(?:1ST|2ND|3RD|4TH|5TH) FLOOR$/', $normalizedRackNo) === 1;
-    if ((!$isFloorRack && !preg_match('/^[A-H][1-3]$/', $rackLocation)) ||
-        ($isFloorRack && $rackLocation !== '' && !preg_match('/^[A-H][1-3]$/', $rackLocation))) {
+    $isGapRack = preg_match('/^\d{2}\(GAP\)$/', $normalizedRackNo) === 1;
+    if (!$isFloorRack && !$isGapRack && $rackLocation === '') {
+        respond(['success' => false, 'error' => 'Invalid Rack Location. Use a location from A1 to H3.'], 400);
+    }
+    if ($rackLocation !== '' && !preg_match('/^[A-H][1-3]$/', $rackLocation)) {
         respond(['success' => false, 'error' => 'Invalid Rack Location. Use a location from A1 to H3.'], 400);
     }
     $rackNo = $normalizedRackNo;

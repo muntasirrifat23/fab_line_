@@ -1663,8 +1663,8 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
       let reloadAfterSave = false;
       let selectedRackLocation = '';
 
-      function isFloorRackNumber(value) {
-        return /^(?:1ST|2ND|3RD|4TH|5TH) FLOOR$/.test(String(value || '').trim().toUpperCase());
+      function isGapRackNumber(value) {
+        return /^\d{2}\(GAP\)$/.test(String(value || '').trim().toUpperCase());
       }
 
       const columns = [
@@ -1698,16 +1698,16 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
           selectedRackLocation = '';
         }
         const hasSelection = selectedRolls.size > 0;
-        const isFloorRack = isFloorRackNumber(rackNumber.value);
-        if (isFloorRack) selectedRackLocation = '';
-        rackLocationField.style.display = isFloorRack ? 'none' : '';
+        const isGapRack = isGapRackNumber(rackNumber.value);
+        if (isGapRack) selectedRackLocation = '';
+        rackLocationField.style.display = isGapRack ? 'none' : '';
         rackNumber.disabled = !hasSelection || isSaving;
         rackLocationButtons.forEach(function(button) {
-          button.disabled = !hasSelection || isSaving || isFloorRack;
+          button.disabled = !hasSelection || isSaving || isGapRack;
           button.classList.toggle('active', button.dataset.location === selectedRackLocation);
           button.setAttribute('aria-pressed', button.dataset.location === selectedRackLocation ? 'true' : 'false');
         });
-        saveButton.disabled = !hasSelection || isSaving || !rackNumber.value || (!isFloorRack && !selectedRackLocation);
+        saveButton.disabled = !hasSelection || isSaving || !rackNumber.value || (!isGapRack && !selectedRackLocation);
         rowsContainer.querySelectorAll('.store-row-checkbox').forEach(function(checkbox) {
           checkbox.disabled = isSaving;
         });
@@ -1810,8 +1810,8 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
       saveButton.addEventListener('click', function() {
         if (isSaving) return;
         const items = Array.from(selectedRolls.values());
-        const isFloorRack = isFloorRackNumber(rackNumber.value);
-        if (!items.length || !rackNumber.value || (!isFloorRack && !selectedRackLocation)) return;
+        const isGapRack = isGapRackNumber(rackNumber.value);
+        if (!items.length || !rackNumber.value || (!isGapRack && !selectedRackLocation)) return;
         const savedRackNumber = rackNumber.value;
         const savedRackLocation = selectedRackLocation;
 
@@ -1903,6 +1903,8 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
       const VALID_RACK_NUMBERS = <?php echo json_encode($rackNoOptions); ?>;
       const subRackGroup = document.getElementById('subRackGroup');
       const subRackOptionsGroup = document.getElementById('subRackOptionsGroup');
+      const rackLocationField = subRackGroup.closest('.rack-selection-field');
+      const rackSectionField = subRackOptionsGroup.closest('.rack-selection-field');
       const resetRackBtn = document.getElementById('resetRackBtn');
       const saveRackBtn = document.getElementById('saveRackBtn');
       const manualPassword = document.getElementById('manualPassword');
@@ -2071,6 +2073,10 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
         return /^\d+(?:-[RP])?$/i.test(roll) ? roll : null;
       }
 
+      function isGapRackNumber(value) {
+        return /^\d{2}\(GAP\)$/.test(String(value || '').trim().toUpperCase());
+      }
+
       function escapeHtml(value) {
         return String(value).replace(/[&<>"']/g, function(char) {
           return {
@@ -2156,6 +2162,7 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
         });
         saveRackBtn.innerHTML = getStoreButtonLabel(scannedRolls.length);
         if (isZoneMode) saveRackBtn.disabled = false;
+        else if (selectedRack && isGapRackNumber(selectedRack)) saveRackBtn.disabled = false;
         return true;
       }
 
@@ -2173,6 +2180,8 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
         selectedRackSection = null;
         selectedSubRack = null;
         rackNumberInput.value = '';
+        rackLocationField.style.display = '';
+        rackSectionField.style.display = '';
         subRackGroup.innerHTML = '<span class="sub-placeholder">Select a rack location</span>';
         subRackOptionsGroup.innerHTML = '<span class="sub-placeholder">Select A-H</span>';
         saveRackBtn.disabled = true;
@@ -2182,7 +2191,16 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
         selectedRack = rack;
         selectedRackSection = null;
         selectedSubRack = null;
-        updateSubRacks(rack);
+        const isGapRack = isGapRackNumber(rack);
+        rackLocationField.style.display = isGapRack ? 'none' : '';
+        rackSectionField.style.display = isGapRack ? 'none' : '';
+        if (isGapRack) {
+          subRackGroup.replaceChildren();
+          subRackOptionsGroup.replaceChildren();
+          saveRackBtn.disabled = scannedRolls.length === 0;
+        } else {
+          updateSubRacks(rack);
+        }
         if (hasLoadedData) renderScannedData();
       }
 
@@ -2275,6 +2293,8 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
           selectedRack = null;
           selectedRackSection = null;
           selectedSubRack = null;
+          rackLocationField.style.display = '';
+          rackSectionField.style.display = '';
           subRackGroup.innerHTML = '<span class="sub-placeholder">Select a rack number</span>';
           subRackOptionsGroup.innerHTML = '<span class="sub-placeholder">Select A-H</span>';
         }
@@ -2648,15 +2668,16 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
         const racklocation = selectedSubRack ? String(selectedSubRack).trim().toUpperCase() : '';
 
         if (!isZoneMode) {
-          if (!rackno || Number(rackno) < 1 || Number(rackno) > 50) {
-            showMessage('Please select a Rack Number (01-50) first.', 'error');
+          const isGapRack = isGapRackNumber(rackno);
+          if (VALID_RACK_NUMBERS.indexOf(rackno.toUpperCase()) === -1) {
+            showMessage('Please select a valid rack number or floor first.', 'error');
             return;
           }
-          if (!racklocation) {
+          if (!isGapRack && !racklocation) {
             showMessage('Please select a Rack Location (A1, A2, B3...) first.', 'error');
             return;
           }
-          if (!/^[A-H][1-3]$/.test(racklocation)) {
+          if (racklocation && !/^[A-H][1-3]$/.test(racklocation)) {
             showMessage('Invalid Rack Location. Use a location from A1 to H3.', 'error');
             return;
           }
@@ -2674,7 +2695,7 @@ unset($_SESSION['knitting_store_manual_entry_authorized']);
             const storedCount = Number(resp.stored) || rollsToSave.length;
             const successMessage = isZoneMode
               ? storedCount + ' roll(s) stored in Knitting Store Common Zone.'
-              : storedCount + ' roll(s) stored in Rack ' + rackno.padStart(2, '0') + racklocation;
+              : storedCount + ' roll(s) stored in Rack ' + rackno.padStart(2, '0') + (racklocation ? ' ' + racklocation : '');
 
             if (typeof Swal !== "undefined") {
               Swal.fire({

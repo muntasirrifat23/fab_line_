@@ -166,6 +166,10 @@ function isKnittingTransferFloorRack($rackNo) {
     return preg_match('/^(?:1ST|2ND|3RD|4TH|5TH) FLOOR$/', (string) $rackNo) === 1;
 }
 
+function isKnittingTransferGapRack($rackNo) {
+    return preg_match('/^\d{2}\(GAP\)$/', (string) $rackNo) === 1;
+}
+
 function knittingDataTransferRackNumbers() {
     $rackNumbers = [];
     foreach (range(1, 20) as $number) {
@@ -181,7 +185,7 @@ function getRackOccupancy($db, $rackNoPad, $excludeRoll = '') {
     $fixedShelves = knittingDataTransferShelfCodes();
 
     $normalizedRackNo = normalizeKnittingTransferRackNo($rackNoPad);
-    if ($normalizedRackNo === false || isKnittingTransferFloorRack($normalizedRackNo)) {
+    if ($normalizedRackNo === false || isKnittingTransferGapRack($normalizedRackNo)) {
         return [
             'rack_no' => $rackNoPad,
             'total_slots' => 0,
@@ -303,8 +307,8 @@ if ($action === 'get_racks') {
     $racks = [];
     foreach (knittingDataTransferRackNumbers() as $rackNo) {
         $rackStats = $storedByRack[$rackNo] ?? ['rolls_stored' => 0, 'occupied_shelves' => 0];
-        $isFloorRack = isKnittingTransferFloorRack($rackNo);
-        $totalShelves = $isFloorRack ? 0 : count(knittingDataTransferShelfCodes());
+        $isGapRack = isKnittingTransferGapRack($rackNo);
+        $totalShelves = $isGapRack ? 0 : count(knittingDataTransferShelfCodes());
         $racks[] = [
             'rack_no' => $rackNo,
             'rack_label' => $rackNo,
@@ -351,8 +355,8 @@ if ($action === 'get_shelves') {
     $roll = trim($_GET['roll'] ?? '');
     $normalizedRackNo = normalizeKnittingTransferRackNo($rackNo);
 
-    if ($normalizedRackNo === false || isKnittingTransferFloorRack($normalizedRackNo)) {
-        echo json_encode(['success' => false, 'message' => 'Select a numbered or GAP rack to choose a shelf.']);
+    if ($normalizedRackNo === false || isKnittingTransferGapRack($normalizedRackNo)) {
+        echo json_encode(['success' => false, 'message' => 'GAP racks do not use a shelf location.']);
         exit();
     }
 
@@ -444,12 +448,13 @@ if ($action === 'transfer_rack') {
             exit();
         }
 
-        if (isKnittingTransferFloorRack($normalizedTargetRack) && $toRackLocation !== '') {
-            echo json_encode(['success' => false, 'message' => 'Floor destinations do not use a shelf location.']);
+        $isGapRack = isKnittingTransferGapRack($normalizedTargetRack);
+        if ($isGapRack && $toRackLocation !== '') {
+            echo json_encode(['success' => false, 'message' => 'GAP destinations do not use a shelf location.']);
             exit();
         }
 
-        if (!isKnittingTransferFloorRack($normalizedTargetRack) && !preg_match('/^[A-H][1-3]$/', $toRackLocation)) {
+        if (!$isGapRack && !preg_match('/^[A-H][1-3]$/', $toRackLocation)) {
             echo json_encode(['success' => false, 'message' => 'Invalid Shelf/Location. Select a location from A1 to H3.']);
             exit();
         }
@@ -510,7 +515,7 @@ if ($action === 'transfer_rack') {
     $fromRackRecord = $currFullRack ?: ($currRackNoPad ?: 'NONE');
     $toRackNoPad = $rackRequested ? $normalizedTargetRack : $currRackNoPad;
     $toRackLocation = $rackRequested
-        ? (isKnittingTransferFloorRack($normalizedTargetRack) ? '' : $toRackLocation)
+        ? (isKnittingTransferGapRack($normalizedTargetRack) ? '' : $toRackLocation)
         : $currLoc;
     $newFullRack = $toRackNoPad . $toRackLocation;
     $rackChanged = $rackRequested
@@ -571,9 +576,13 @@ if ($action === 'transfer_rack') {
             $changeParts[] = 'PO changed to ' . $toPoNumber;
         }
         if ($rackChanged) {
-            $changeParts[] = isKnittingTransferFloorRack($toRackNoPad)
-                ? 'moved to ' . $toRackNoPad
-                : 'moved to Rack ' . $toRackNoPad . ' (Shelf ' . $toRackLocation . ')';
+            if (isKnittingTransferGapRack($toRackNoPad)) {
+                $changeParts[] = 'moved to Rack ' . $toRackNoPad;
+            } elseif (isKnittingTransferFloorRack($toRackNoPad)) {
+                $changeParts[] = 'moved to ' . $toRackNoPad . ' (Shelf ' . $toRackLocation . ')';
+            } else {
+                $changeParts[] = 'moved to Rack ' . $toRackNoPad . ' (Shelf ' . $toRackLocation . ')';
+            }
         }
 
         echo json_encode([
@@ -633,12 +642,13 @@ if ($action === 'batch_transfer') {
             exit();
         }
 
-        if (isKnittingTransferFloorRack($normalizedTargetRack) && $toRackLocation !== '') {
-            echo json_encode(['success' => false, 'message' => 'Floor destinations do not use a shelf location.']);
+        $isGapRack = isKnittingTransferGapRack($normalizedTargetRack);
+        if ($isGapRack && $toRackLocation !== '') {
+            echo json_encode(['success' => false, 'message' => 'GAP destinations do not use a shelf location.']);
             exit();
         }
 
-        if (!isKnittingTransferFloorRack($normalizedTargetRack) && !preg_match('/^[A-H][1-3]$/', $toRackLocation)) {
+        if (!$isGapRack && !preg_match('/^[A-H][1-3]$/', $toRackLocation)) {
             echo json_encode(['success' => false, 'message' => 'Invalid Shelf/Location. Select a location from A1 to H3.']);
             exit();
         }
@@ -697,7 +707,7 @@ if ($action === 'batch_transfer') {
             $fromRecord = ($currRackNoPad . $currLoc) ?: 'NONE';
             $targetRackNoPad = $rackRequested ? $toRackNoPad : $currRackNoPad;
             $targetLocation = $rackRequested
-                ? (isKnittingTransferFloorRack($normalizedTargetRack) ? '' : $toRackLocation)
+                ? (isKnittingTransferGapRack($normalizedTargetRack) ? '' : $toRackLocation)
                 : $currLoc;
             $rackChanged = $rackRequested
                 && ($currRackNoPad !== $targetRackNoPad || $currLoc !== $targetLocation);

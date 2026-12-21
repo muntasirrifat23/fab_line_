@@ -2204,14 +2204,14 @@ $initialMasterRacks = array_merge($initialMasterRacks, [
         $picker.find('.shelf-picker-menu').prop('hidden', true).empty();
       }
 
-      function isFloorRack(rackNo) {
-        return /^(?:1ST|2ND|3RD|4TH|5TH) FLOOR$/.test(String(rackNo || '').toUpperCase());
+      function isGapRack(rackNo) {
+        return /^\d{2}\(GAP\)$/.test(String(rackNo || '').trim().toUpperCase());
       }
 
       function loadDestinationShelves(rackNo, $shelfSelect, currentRoll) {
         const $picker = $shelfSelect.closest('.shelf-picker');
-        if (isFloorRack(rackNo)) {
-          resetShelfPicker($shelfSelect, 'Not needed for floor');
+        if (isGapRack(rackNo)) {
+          resetShelfPicker($shelfSelect, 'Not needed for GAP');
           $picker.hide();
           return;
         }
@@ -2447,7 +2447,7 @@ $initialMasterRacks = array_merge($initialMasterRacks, [
           const rawRack = row.RACKNO ? String(row.RACKNO).padStart(2, '0') : '';
           const rackLoc = row.RACKLOCATION || '';
           const fullRackDisp = rawRack
-            ? (isFloorRack(rawRack) ? rawRack : `${rawRack}${rackLoc}`)
+            ? `${rawRack}${rackLoc ? ' ' + rackLoc : ''}`
             : 'Unassigned';
 
           const safeDate = $('<div>').text(row.BUDAT || row.CREATED_DATE || '-').html();
@@ -2659,13 +2659,13 @@ $initialMasterRacks = array_merge($initialMasterRacks, [
           return;
         }
 
-        if (toRackNo && !isFloorRack(toRackNo) && !toRackLoc) {
+        if (toRackNo && !isGapRack(toRackNo) && !toRackLoc) {
           showToast('Select a destination shelf for this rack.', 'warning');
           return;
         }
 
-        if (isFloorRack(toRackNo) && toRackLoc) {
-          showToast('Floor destinations do not use a shelf location.', 'warning');
+        if (isGapRack(toRackNo) && toRackLoc) {
+          showToast('GAP destinations do not use a shelf location.', 'warning');
           return;
         }
 
@@ -2704,9 +2704,7 @@ $initialMasterRacks = array_merge($initialMasterRacks, [
               $poInput.val(resp.to_po_number || '').attr('data-original-po', resp.to_po_number || '');
               if (resp.rack_changed) {
                 const newDisp = resp.to_rackno
-                  ? (isFloorRack(resp.to_rackno)
-                    ? resp.to_rackno
-                    : `${resp.to_rackno}${resp.to_racklocation || ''}`)
+                  ? `${resp.to_rackno}${resp.to_racklocation ? ' ' + resp.to_racklocation : ''}`
                   : 'Unassigned';
                 $(`#badge-${roll}`).text(newDisp);
                 window.onRackChange(roll);
@@ -2762,13 +2760,13 @@ $initialMasterRacks = array_merge($initialMasterRacks, [
           return;
         }
 
-        if (toRackNo && !isFloorRack(toRackNo) && !toRackLocation) {
+        if (toRackNo && !isGapRack(toRackNo) && !toRackLocation) {
           showToast('Select a destination shelf for this rack.', 'warning');
           return;
         }
 
-        if (isFloorRack(toRackNo) && toRackLocation) {
-          showToast('Floor destinations do not use a shelf location.', 'warning');
+        if (isGapRack(toRackNo) && toRackLocation) {
+          showToast('GAP destinations do not use a shelf location.', 'warning');
           return;
         }
 
