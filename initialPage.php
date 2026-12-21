@@ -42,7 +42,7 @@ $restrictedMenusByUserId = array(
     'kcard' => array('knit_card', 'knit_card_transfer'),
     'kpro' => array('knitting_production'),
     'kqc' => array('knitting_inspection', 'report'),
-    'kstore' => array('knitting_store_zone', 'knitting_store', 'knitting_data_transfer', 'knitting_roll_split', 'knitting_batch_delivery', 'report'),
+    'kstore' => array('knitting_store_zone', 'report'),
     'kbd' => array('knitting_batch_delivery')
 );
 $moduleButtons = array(
