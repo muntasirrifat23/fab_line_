@@ -504,8 +504,8 @@ unset($_SESSION['dyeing_batch']['saved']);
         }
 
         #searchResults .batch-qty-input {
-            width: 82px;
-            min-width: 82px;
+            width: 140px;
+            min-width: 140px;
             padding: 7px 6px;
         }
 
@@ -798,9 +798,9 @@ unset($_SESSION['dyeing_batch']['saved']);
                             <th class="selection-cell" aria-label="Select"></th>
                             <th>F/T</th>
                             <th>Fabrics Type</th>
-                            <th>Knitting Qty (KG)</th>
-                            <th>Available Qty (KG)</th>
-                            <th>F/T Qty (KG)</th>
+                            <th>Knitting Qty</th>
+                            <th>Available Qty</th>
+                            <th>F/T Qty</th>
                             <th>Color</th>
                             <th>SONO</th>
                             <th>Buyer</th>
