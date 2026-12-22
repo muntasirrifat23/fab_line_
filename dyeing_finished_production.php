@@ -53,6 +53,7 @@ unset($_SESSION['finished_production_operator_id']);
         .message-card { position: relative; display: flex; flex-direction: column; justify-content: center; width: min(100%, 420px); min-height: 240px; padding: 38px 28px 28px; border-radius: 12px; background: #fff; box-shadow: 0 18px 48px rgba(15, 23, 42, .25); text-align: center; }
         .message-icon { display: flex; width: 66px; height: 66px; align-items: center; justify-content: center; margin: 0 auto 16px; border: 2px solid currentColor; border-radius: 50%; font-size: 1.8rem; }
         .message.error .message-icon { color: #d97706; }
+        .message.success .message-icon { color: #059669; }
         .message-title { margin: 0 0 10px; color: #1f2937; font-size: 1.3rem; }
         .message-text { margin: 0; color: #64748b; line-height: 1.5; }
         .message-close { position: absolute; top: 8px; right: 10px; padding: 4px 8px; border: 0; color: #64748b; background: transparent; font-size: 1.25rem; cursor: pointer; }
@@ -153,6 +154,7 @@ unset($_SESSION['finished_production_operator_id']);
             var messageText = document.getElementById('messageText');
             var messageIcon = document.getElementById('messageIcon');
             var scanned = new Map();
+            var refreshPending = false;
             var scanner = null;
             var scannerRunning = false;
             var scannerStarting = false;
@@ -209,14 +211,15 @@ unset($_SESSION['finished_production_operator_id']);
                 scanState.className = 'scan-state' + (ready ? ' ready' : '');
             }
 
-            function showMessage(title, text) {
+            function showMessage(title, text, isSuccess, duration) {
                 window.clearTimeout(messageTimer);
                 messageTitle.textContent = title;
                 messageText.textContent = text;
-                messageIcon.className = 'message-icon fa-solid fa-triangle-exclamation';
-                message.className = 'message show error';
+                messageIcon.className = 'message-icon fa-solid ' +
+                    (isSuccess ? 'fa-circle-check' : 'fa-triangle-exclamation');
+                message.className = 'message show ' + (isSuccess ? 'success' : 'error');
                 message.setAttribute('aria-hidden', 'false');
-                messageTimer = window.setTimeout(hideMessage, 2000);
+                messageTimer = window.setTimeout(hideMessage, duration || 2000);
             }
 
             function hideMessage() {
@@ -299,7 +302,7 @@ unset($_SESSION['finished_production_operator_id']);
 
             function lookupRoll(value) {
                 var roll = normalizeScan(value);
-                if (!roll || processing || !operator) return;
+                if (!roll || processing || refreshPending || !operator) return;
                 if (scanned.has(roll)) {
                     setScanState('Roll ' + roll + ' is already in the results.', false);
                     input.value = '';
@@ -321,12 +324,23 @@ unset($_SESSION['finished_production_operator_id']);
                             }
                             scanned.set(roll, data.row);
                             renderRows();
-                            setScanState('Roll ' + roll + ' added for operator ' + operator.FN_OP_ID + '.', true);
+                            refreshPending = true;
+                            setScanState('Finishing start saved for roll ' + roll + '.', true);
+                            showMessage(
+                                'Saved Successfully',
+                                'Finishing start saved for roll ' + roll + '. The page will refresh in 3 seconds.',
+                                true,
+                                3000
+                            );
+                            window.setTimeout(function() {
+                                window.location.reload();
+                            }, 3000);
                             showFinishedPanel();
                         });
                     })
                     .catch(function(error) {
                         setScanState(error.message, false);
+                        showMessage('Save Failed', error.message || 'Could not save finishing data.');
                     })
                     .finally(function() {
                         processing = false;
@@ -338,7 +352,7 @@ unset($_SESSION['finished_production_operator_id']);
 
             function verifyOperator(value) {
                 var operatorId = normalizeScan(value);
-                if (!operatorId || processing) return;
+                if (!operatorId || processing || refreshPending) return;
                 processing = true;
                 findButton.disabled = true;
                 setScanState('Verifying Finishing Operator ' + operatorId + '...', true);
@@ -370,6 +384,7 @@ unset($_SESSION['finished_production_operator_id']);
 
             form.addEventListener('submit', function(event) {
                 event.preventDefault();
+                if (refreshPending) return;
                 if (!manualEntryAuthorized) {
                     setScanState('Manual entry is locked. Unlock it with the password, or scan the barcode.', false);
                     return;
@@ -379,7 +394,7 @@ unset($_SESSION['finished_production_operator_id']);
             });
 
             function processScan(value) {
-                if (processing) return;
+                if (processing || refreshPending) return;
                 if (operator) lookupRoll(value);
                 else verifyOperator(value);
             }

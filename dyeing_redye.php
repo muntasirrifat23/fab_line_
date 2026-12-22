@@ -197,6 +197,15 @@ function dyeingReportEscape($value)
         .reprocess-others-input { width: 100%; margin-top: 8px; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 7px; font: inherit; }
         .reprocess-others-input[hidden] { display: none; }
         .reprocess-error { min-height: 1.25em; margin: 10px 0 0; color: #b91c1c; font-weight: 650; }
+        .message { position: fixed; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(15, 23, 42, .48); }
+        .message.show { display: flex; }
+        .message-card { position: relative; display: flex; flex-direction: column; justify-content: center; width: min(100%, 420px); min-height: 240px; padding: 38px 28px 28px; border-radius: 12px; background: #fff; box-shadow: 0 18px 48px rgba(15, 23, 42, .25); text-align: center; }
+        .message-icon { display: flex; width: 66px; height: 66px; align-items: center; justify-content: center; margin: 0 auto 16px; border: 2px solid currentColor; border-radius: 50%; font-size: 1.8rem; }
+        .message.success .message-icon { color: #16a34a; }
+        .message.error .message-icon { color: #d97706; }
+        .message-title { margin: 0 0 10px; color: #1f2937; font-size: 1.3rem; }
+        .message-text { margin: 0; color: #64748b; line-height: 1.5; }
+        .message-close { position: absolute; top: 8px; right: 10px; padding: 4px 8px; border: 0; color: #64748b; background: transparent; font-size: 1.25rem; cursor: pointer; }
         .reprocess-actions { display: flex; justify-content: flex-start; gap: 10px; margin-top: 12px; }
         .btn-reprocess-confirm { background: #16a34a; }
         .btn-reprocess-confirm:disabled { opacity: .55; cursor: not-allowed; }
@@ -267,11 +276,24 @@ function dyeingReportEscape($value)
             </div>
         </div>
     </main>
+    <div class="message" id="message" role="status" aria-live="polite" aria-hidden="true">
+        <div class="message-card">
+            <button class="message-close" id="closeMessage" type="button" aria-label="Close message">&times;</button>
+            <div class="message-icon"><i id="messageIcon" class="fa-solid fa-circle-check"></i></div>
+            <h2 class="message-title" id="messageTitle"></h2>
+            <p class="message-text" id="messageText"></p>
+        </div>
+    </div>
     <script>
         var reportRows = <?php echo json_encode($rows, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE); ?>;
         var isRedyeReport = <?php echo $isRedyeReport ? 'true' : 'false'; ?>;
         var redyeCsrfToken = <?php echo json_encode($redyeCsrfToken, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
         var activeReprocessPanel = null;
+        var message = document.getElementById('message');
+        var messageTitle = document.getElementById('messageTitle');
+        var messageText = document.getElementById('messageText');
+        var messageIcon = document.getElementById('messageIcon');
+        var messageTimer = null;
         var reportColumns = [
             ['ACTION', 'ACTION'],
             ['BCARD', 'Batch'],
@@ -305,6 +327,24 @@ function dyeingReportEscape($value)
             ['OP_ID', 'OP Id']
         ];
         var processFields = <?php echo json_encode($processFields); ?>;
+
+        function showMessage(title, text, kind) {
+            window.clearTimeout(messageTimer);
+            messageTitle.textContent = title;
+            messageText.textContent = text;
+            messageIcon.className = kind === 'success'
+                ? 'fa-solid fa-circle-check'
+                : 'fa-solid fa-triangle-exclamation';
+            message.className = 'message show ' + kind;
+            message.setAttribute('aria-hidden', 'false');
+            messageTimer = window.setTimeout(hideMessage, 2000);
+        }
+
+        function hideMessage() {
+            window.clearTimeout(messageTimer);
+            message.className = 'message';
+            message.setAttribute('aria-hidden', 'true');
+        }
 
         function setHeaders() {
             var header = document.getElementById('reportHeader');
@@ -365,7 +405,15 @@ function dyeingReportEscape($value)
                         if (!response.ok || !data.success) {
                             throw new Error(data.message || 'Could not start dyeing reprocess.');
                         }
-                        window.location.reload();
+                        showMessage(
+                            'Redyeing Saved',
+                            'Batch ' + data.card_no + ' sent for redyeing successfully. ' + data.roll_count +
+                                ' roll(s) saved.',
+                            'success'
+                        );
+                        window.setTimeout(function() {
+                            window.location.reload();
+                        }, 2000);
                     });
                 })
                 .catch(function(error) {
@@ -375,6 +423,7 @@ function dyeingReportEscape($value)
                         input.disabled = false;
                     });
                     errorMessage.textContent = error.message;
+                    showMessage('Dyeing Reprocess Failed', error.message || 'Could not start dyeing reprocess.', 'error');
                     updateConfirmState();
                 });
         }
@@ -604,6 +653,10 @@ function dyeingReportEscape($value)
         document.getElementById('clearBtn').addEventListener('click', function() {
             document.getElementById('reportSearch').value = '';
             applySearch();
+        });
+        document.getElementById('closeMessage').addEventListener('click', hideMessage);
+        message.addEventListener('click', function(event) {
+            if (event.target === message) hideMessage();
         });
         document.getElementById('reportSearch').addEventListener('keydown', function(event) {
             if (event.key === 'Enter') applySearch();
