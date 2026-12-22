@@ -722,7 +722,7 @@ $canAccessFinishing = $isFinishingUser || $isAdminUser;
             ['dyeing_batch_transfer_report.php', 'Batch Transfer Report', 'fa-right-left', 'transfer'],
             ['dyeing_load_report.php', 'Dyeing Load Report', 'fa-dolly', 'load'],
             ['dyeing_unload_report.php', 'Dyeing Unload Report', 'fa-box-open', 'unload'],
-            ['dyeing_redye.php', 'Dyeing Reprocess Report', 'fa-rotate', 'unload'],
+            ['dyeing_redye_report.php', 'Dyeing Reprocess Report', 'fa-rotate', 'unload'],
             ['dyeing_mcno_report.php', 'Dyeing MC/NO Report', 'fa-industry', 'mcno']
           ];
           foreach ($dyeingReports as $dyeingReport):

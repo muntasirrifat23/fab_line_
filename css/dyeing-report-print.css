@@ -86,6 +86,7 @@
 .print-process-options .process-option { width: 50%; text-align: left; }
 .print-grand-total { font-weight: 700; text-align: right !important; }
 .print-comment { height: 8mm; text-align: left !important; vertical-align: top !important; }
+.print-reprocess-summary { height: 10mm; font-size: 5.8pt !important; line-height: 1.1; }
 .print-route-section { margin-top: 0; }
 .print-route-section td { height: 6.5mm; }
 .print-route-section .print-comment { height: 10mm; }

@@ -211,6 +211,18 @@
         var dateMatch = rawDate.match(/^(\d{4})-(\d{2})-(\d{2})/);
         var printDate = dateMatch ? dateMatch[3] + '-' + dateMatch[2] + '-' + dateMatch[1] : rawDate;
         var preparedBy = first.DNAME || first.OPERATOR || first.DOP || '';
+        var reprocessSummary = ['REDYEING', 'FSTART', 'DR_OWASH', 'DR_EBP', 'DR_FT', 'DR_LW', 'DR_RD', 'DR_OTHERS']
+            .map(function(field) {
+                var rawValue = first[field];
+                var value = rawValue === null || rawValue === undefined ? '' : String(rawValue).trim();
+                return value ? field + ': ' + value : '';
+            })
+            .filter(Boolean)
+            .join(' | ');
+        var routeCommentLabel = reprocessSummary ? 'Reprocess:' : 'Comments:';
+        var routeCommentClass = reprocessSummary
+            ? 'print-comment print-reprocess-summary'
+            : 'print-comment';
         var pageOne = '<article class="print-page">' +
             '<table class="print-header"><colgroup><col style="width:26mm"><col style="width:28mm">' +
             '<col style="width:114mm"><col style="width:26mm"></colgroup><tr>' +
@@ -247,7 +259,8 @@
             '<td rowspan="2" class="grand-total-label">Grand<br>Total (kg)</td></tr>' +
             '<tr><td></td><td></td><td></td><td></td><td></td><td>Wt (kg)</td><td></td><td></td><td></td><td></td><td></td><td>Wt (kg)</td></tr>' +
             '<tr><td>Pcs</td>' + new Array(12).fill('<td></td>').join('') + '<td></td></tr></table></td></tr>' +
-            '<tr><td class="print-section-title">Comments:</td><td class="print-comment"></td></tr></table>' +
+            '<tr><td class="print-section-title">' + routeCommentLabel + '</td><td class="' +
+            routeCommentClass + '">' + escapeHtml(reprocessSummary) + '</td></tr></table>' +
             '<table class="print-dyeing"><colgroup><col style="width:8%"><col style="width:7%"><col style="width:3%">' +
             '<col style="width:5%"><col span="5" style="width:6%"><col style="width:15%"><col style="width:3%">' +
             '<col style="width:19%"><col style="width:3%"><col style="width:7%"></colgroup>' +
