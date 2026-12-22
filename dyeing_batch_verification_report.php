@@ -6,7 +6,7 @@ $reportConfig = [
     'operator' => "COALESCE(t.DOP, '')",
     'operator_id' => "COALESCE(t.DID, '')",
     'process_alias' => 't',
-    'order' => 't.BCARD, t.DBVTID',
+    'order' => 't.DBVTID DESC',
     'theme_start' => '#155e75',
     'theme_end' => '#0891b2'
 ];
@@ -152,7 +152,6 @@ function dyeingReportEscape($value)
         body { margin: 0; padding: 16px; background: #f1f5f9; color: #1e293b; font-family: 'Segoe UI', Roboto, system-ui, sans-serif; }
         .report-header { display: flex; align-items: center; gap: 16px; min-height: 58px; margin-bottom: 16px; padding: 10px 14px; border: 1px solid color-mix(in srgb, <?php echo dyeingReportEscape($reportThemeEnd); ?> 72%, white); border-radius: 12px; background: linear-gradient(135deg, rgba(255,255,255,.18), rgba(255,255,255,0) 48%, rgba(15,23,42,.16)), linear-gradient(115deg, color-mix(in srgb, <?php echo dyeingReportEscape($reportThemeStart); ?> 94%, transparent), color-mix(in srgb, <?php echo dyeingReportEscape($reportThemeEnd); ?> 90%, transparent)); box-shadow: inset 0 1px 0 rgba(255,255,255,.32), 0 8px 20px rgba(15,23,42,.18); color: #fff; backdrop-filter: blur(16px) saturate(155%); -webkit-backdrop-filter: blur(16px) saturate(155%); }
         .report-header h1 { flex: 1; margin: 0; color: #fff; text-align: center; font-size: 1.65rem; font-weight: 800; letter-spacing: .2px; text-shadow: 0 2px 6px rgba(15,23,42,.3); }
-        .record-count { min-width: 76px; margin: 0; color: #fff; text-align: right; font-size: .88rem; font-weight: 700; text-shadow: 0 1px 4px rgba(15,23,42,.35); }
         .search-panel, .table-card { margin-bottom: 16px; overflow: hidden; border: 1px solid #dbe3ee; border-radius: 10px; background: #fff; box-shadow: 0 4px 12px rgba(15,23,42,.04); }
         .search-panel { padding: 12px; }
         .search-row { display: flex; gap: 8px; }
@@ -177,7 +176,6 @@ function dyeingReportEscape($value)
             body { padding: 10px; }
             .report-header { flex-wrap: wrap; gap: 8px; }
             .report-header h1 { order: -1; flex-basis: 100%; font-size: 1.35rem; }
-            .record-count { flex: 1; text-align: right; }
             .search-row { flex-wrap: wrap; }
             .search-row input { flex-basis: 100%; }
         }
@@ -201,7 +199,6 @@ function dyeingReportEscape($value)
         <header class="report-header no-print">
             <a class="btn btn-back" href="report.php"><i class="fa-solid fa-arrow-left"></i> Back to Report</a>
             <h1><?php echo dyeingReportEscape($reportTitle); ?></h1>
-            <p class="record-count" id="recordCount"></p>
         </header>
         <div class="search-panel no-print">
             <div class="search-row">
@@ -302,7 +299,6 @@ function dyeingReportEscape($value)
         function renderReport(rows) {
             var body = document.getElementById('reportBody');
             body.replaceChildren();
-            document.getElementById('recordCount').textContent = rows.length + ' roll(s)';
             if (!rows.length) {
                 var empty = body.insertRow();
                 empty.className = 'empty-row';

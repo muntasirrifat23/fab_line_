@@ -20,7 +20,6 @@ if (!isset($_SESSION['username'])) {
         body { margin: 0; padding: 16px; background: #f1f5f9; color: #1e293b; font-family: 'Segoe UI', Roboto, system-ui, sans-serif; }
         .report-header { display: flex; align-items: center; gap: 16px; min-height: 58px; margin-bottom: 16px; padding: 10px 14px; border: 1px solid #fb7185; border-radius: 12px; background: linear-gradient(115deg, #9f1239, #e11d48); box-shadow: 0 8px 20px rgba(15,23,42,.18); color: #fff; }
         .report-header h1 { flex: 1; margin: 0; color: #fff; text-align: center; font-size: 1.55rem; font-weight: 800; }
-        .record-count { min-width: 90px; margin: 0; color: #fff; text-align: right; font-size: .88rem; font-weight: 700; }
         .search-panel, .table-card { margin-bottom: 16px; overflow: hidden; border: 1px solid #dbe3ee; border-radius: 10px; background: #fff; box-shadow: 0 4px 12px rgba(15,23,42,.04); }
         .search-panel { padding: 12px; }
         .search-row { display: flex; gap: 8px; }
@@ -45,7 +44,6 @@ if (!isset($_SESSION['username'])) {
             body { padding: 10px; }
             .report-header { flex-wrap: wrap; gap: 8px; }
             .report-header h1 { order: -1; flex-basis: 100%; font-size: 1.3rem; }
-            .record-count { flex: 1; }
             .search-row { flex-wrap: wrap; }
             .search-row input { flex-basis: 100%; }
         }
@@ -56,7 +54,6 @@ if (!isset($_SESSION['username'])) {
         <header class="report-header no-print">
             <a class="btn btn-back" href="report.php"><i class="fa-solid fa-arrow-left"></i> Back to Report</a>
             <h1>Dyeing Reprocess Report</h1>
-            <p class="record-count" id="recordCount">Loading...</p>
         </header>
         <div class="search-panel no-print">
             <div class="search-row">
@@ -162,7 +159,6 @@ if (!isset($_SESSION['username'])) {
         function renderReport(rows, errorMessage) {
             var body = document.getElementById('reportBody');
             body.replaceChildren();
-            document.getElementById('recordCount').textContent = rows.length + ' roll(s)';
             if (errorMessage) {
                 var errorRow = body.insertRow();
                 errorRow.className = 'error-row';

@@ -20,11 +20,6 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
 }
 
 try {
-    ensureDyeingCountColumn($db, 'dyeing_unload');
-    ensureDyeingUnloadStatusColumns($db);
-    ensureDyeingProcessColumns($db, 'dyeing_unload');
-    ensureDyeingReprocessColumns($db, 'dyeing_unload');
-
     $selectFields = [
         't.BUDAT',
         't.BCARD',
@@ -72,8 +67,8 @@ try {
 
     $sql = 'SELECT ' . implode(",\n       ", $selectFields) . '
             FROM `dyeing_unload` AS `t`
-            WHERE COALESCE(t.REDYEING, 0) = 1
-            ORDER BY t.BCARD, t.DCOUNT, t.DULTID';
+            WHERE t.REDYEING = 1
+            ORDER BY t.DULTID DESC';
     $result = $db->query($sql);
     if (!$result) {
         throw new RuntimeException('Could not query redye report data: ' . $db->error);
