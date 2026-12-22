@@ -38,6 +38,7 @@ try {
     ensureDyeingCountColumn($db, 'dyeing_batch_verification');
     ensureDyeingCountColumn($db, 'dyeing_load');
     ensureDyeingCountColumn($db, 'dyeing_unload');
+    ensureDyeingUnloadStatusColumns($db);
 } catch (Throwable $error) {
     respond(['success' => false, 'message' => 'Could not initialize Dyeing Unload process fields: ' . $error->getMessage()], 500);
 }

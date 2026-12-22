@@ -142,6 +142,7 @@ try {
     ensureDyeingProcessColumns($db, 'dyeing_unload');
     ensureDyeingCountColumn($db, 'dyeing_unload');
     ensureDyeingCountColumn($db, 'dyeing_batch_verification');
+    ensureDyeingUnloadStatusColumns($db);
 } catch (Throwable $error) {
     respond(['success' => false, 'message' => 'Could not initialize Finished Production fields: ' . $error->getMessage()], 500);
 }
@@ -196,15 +197,21 @@ $sql = 'SELECT ' . implode(', ', $selectFields) . '
                 AND redye_started.DCOUNT > u.DCOUNT
           )
         ORDER BY u.DULTID DESC
-        LIMIT 1';
+        LIMIT 1
+        FOR UPDATE';
+if (!$db->begin_transaction()) {
+    respond(['success' => false, 'message' => 'Could not start Finished Production transaction: ' . $db->error], 500);
+}
 $stmt = $db->prepare($sql);
 if (!$stmt) {
+    $db->rollback();
     respond(['success' => false, 'message' => 'Could not prepare finished roll lookup: ' . $db->error], 500);
 }
 $stmt->bind_param('s', $roll);
 if (!$stmt->execute()) {
     $error = $stmt->error;
     $stmt->close();
+    $db->rollback();
     respond(['success' => false, 'message' => 'Could not look up finished roll: ' . $error], 500);
 }
 $result = $stmt->get_result();
@@ -215,10 +222,35 @@ if ($result) {
 $stmt->close();
 
 if (!$row) {
+    $db->rollback();
     respond([
         'success' => false,
         'message' => 'Roll ' . $roll . ' was not found in Dyeing Unload, or it has already been sent to Dyeing Reprocess.'
     ], 404);
+}
+
+$markStartedStmt = $db->prepare(
+    'UPDATE dyeing_unload
+     SET FSTART = 1, REDYEING = 1
+     WHERE TRIM(BCARD) = ? AND DCOUNT = ?'
+);
+if (!$markStartedStmt) {
+    $db->rollback();
+    respond(['success' => false, 'message' => 'Could not prepare finishing status update: ' . $db->error], 500);
+}
+$batchCard = (string) $row['BCARD'];
+$dcount = (int) $row['DCOUNT'];
+if (!$markStartedStmt->bind_param('si', $batchCard, $dcount) || !$markStartedStmt->execute()) {
+    $error = $markStartedStmt->error;
+    $markStartedStmt->close();
+    $db->rollback();
+    respond(['success' => false, 'message' => 'Could not record finishing start: ' . $error], 500);
+}
+$markStartedStmt->close();
+if (!$db->commit()) {
+    $error = $db->error;
+    $db->rollback();
+    respond(['success' => false, 'message' => 'Could not commit finishing start: ' . $error], 500);
 }
 
 respond(['success' => true, 'row' => $row, 'operator_id' => $operatorId]);

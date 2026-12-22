@@ -89,6 +89,7 @@ try {
     ensureDyeingReprocessColumns($db, 'dyeing_unload');
     ensureDyeingCountColumn($db, 'dyeing_batch_verification');
     ensureDyeingCountColumn($db, 'dyeing_unload');
+    ensureDyeingUnloadStatusColumns($db);
 } catch (Throwable $error) {
     respond(['success' => false, 'message' => 'Could not initialize redyeing data: ' . $error->getMessage()], 500);
 }
@@ -98,7 +99,7 @@ if (!$db->begin_transaction()) {
 }
 
 $unloadStmt = $db->prepare(
-    'SELECT DULTID, DCOUNT
+    'SELECT DULTID, DCOUNT, REDYEING, FSTART
      FROM dyeing_unload
      WHERE TRIM(BCARD) = ?
      ORDER BY DCOUNT DESC, DULTID ASC
@@ -117,13 +118,27 @@ if (!$unloadStmt->execute()) {
 }
 $unloadResult = $unloadStmt->get_result();
 $latestUnloadCount = 0;
+$redyeUnavailable = false;
 while ($unloadRow = $unloadResult->fetch_assoc()) {
-    $latestUnloadCount = max($latestUnloadCount, (int) $unloadRow['DCOUNT']);
+    $rowCount = (int) $unloadRow['DCOUNT'];
+    if ($rowCount > $latestUnloadCount) {
+        $latestUnloadCount = $rowCount;
+        $redyeUnavailable = (int) $unloadRow['REDYEING'] === 1 || (int) $unloadRow['FSTART'] === 1;
+    } elseif (
+        $rowCount === $latestUnloadCount &&
+        ((int) $unloadRow['REDYEING'] === 1 || (int) $unloadRow['FSTART'] === 1)
+    ) {
+        $redyeUnavailable = true;
+    }
 }
 $unloadStmt->close();
 if ($latestUnloadCount < 1) {
     $db->rollback();
     respond(['success' => false, 'message' => 'No unloaded batch data was found for Batch ' . $card . '.'], 404);
+}
+if ($redyeUnavailable) {
+    $db->rollback();
+    respond(['success' => false, 'message' => 'Redyeing or finishing has already started for Batch ' . $card . '.'], 409);
 }
 
 $verificationStmt = $db->prepare(
@@ -162,7 +177,7 @@ $drRd = $reprocessValues['DR_RD'];
 $drOthers = $reprocessValues['DR_OTHERS'];
 $updateUnloadStmt = $db->prepare(
     'UPDATE dyeing_unload
-     SET DR_OWASH = ?, DR_EBP = ?, DR_FT = ?, DR_LW = ?, DR_RD = ?, DR_OTHERS = ?
+     SET DR_OWASH = ?, DR_EBP = ?, DR_FT = ?, DR_LW = ?, DR_RD = ?, DR_OTHERS = ?, REDYEING = 1
      WHERE TRIM(BCARD) = ? AND DCOUNT = ?'
 );
 if (!$updateUnloadStmt) {

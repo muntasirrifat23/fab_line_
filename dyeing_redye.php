@@ -42,7 +42,8 @@ if ($isRedyeReport) {
         SELECT COALESCE(MAX(verified.DCOUNT), 0)
         FROM dyeing_batch_verification verified
         WHERE TRIM(verified.BCARD) = TRIM(t.BCARD)
-    )";
+    ) AND COALESCE(t.REDYEING, 0) = 0
+      AND COALESCE(t.FSTART, 0) = 0";
 } else {
     $reportWhere = "NOT EXISTS (
         SELECT 1
@@ -83,6 +84,7 @@ try {
     ensureDyeingCountColumn($db, 'dyeing_unload');
     if ($isRedyeReport) {
         ensureDyeingCountColumn($db, 'dyeing_batch_verification');
+        ensureDyeingUnloadStatusColumns($db);
         ensureDyeingReprocessColumns($db, 'dyeing_unload');
         ensureDyeingReprocessColumns($db, 'dyeing_batch_verification');
     }

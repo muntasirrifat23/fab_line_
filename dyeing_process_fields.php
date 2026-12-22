@@ -442,6 +442,36 @@ function ensureDyeingCountColumn($db, $table)
     ensureDyeingTrailingColumns($db, $table);
 }
 
+function ensureDyeingUnloadStatusColumns($db)
+{
+    $result = $db->query('SHOW COLUMNS FROM `dyeing_unload`');
+    if (!$result) {
+        throw new RuntimeException('Could not inspect dyeing_unload status columns: ' . $db->error);
+    }
+    $columns = [];
+    while ($column = $result->fetch_assoc()) {
+        $columns[] = strtoupper($column['Field']);
+    }
+    $result->free();
+    if (!in_array('DID', $columns, true)) {
+        throw new RuntimeException('Could not position dyeing_unload status columns: DID is missing.');
+    }
+
+    if (!in_array('REDYEING', $columns, true) && !$db->query(
+        'ALTER TABLE `dyeing_unload` ADD COLUMN `REDYEING` TINYINT(1) NOT NULL DEFAULT 0 AFTER `DID`'
+    )) {
+        throw new RuntimeException('Could not add REDYEING to dyeing_unload: ' . $db->error);
+    }
+    if (!in_array('FSTART', $columns, true) && !$db->query(
+        'ALTER TABLE `dyeing_unload` ADD COLUMN `FSTART` TINYINT(1) NOT NULL DEFAULT 0 AFTER `REDYEING`'
+    )) {
+        throw new RuntimeException('Could not add FSTART to dyeing_unload: ' . $db->error);
+    }
+
+    positionDyeingColumnsAfter($db, 'dyeing_unload', ['REDYEING', 'FSTART'], 'DID');
+    ensureDyeingTrailingColumns($db, 'dyeing_unload');
+}
+
 function positionDyeingColumnsAfter($db, $table, $fields, $after, $moveToLast = false)
 {
     $result = $db->query('SHOW COLUMNS FROM `' . $table . '`');
@@ -561,7 +591,7 @@ function ensureDyeingTrailingColumns($db, $table)
     }
     $result->free();
 
-    $trailingFields = array_values(array_intersect(['CATEGORY', 'DOP', 'DID'], $columns));
+    $trailingFields = array_values(array_intersect(['CATEGORY', 'DOP', 'DID', 'REDYEING', 'FSTART'], $columns));
     if (!$trailingFields ||
         array_slice($columns, -count($trailingFields)) === $trailingFields) {
         return;
