@@ -51,8 +51,6 @@ try {
         't.DYEND AS END_TIME',
         "COALESCE(t.DOP, '') AS OPERATOR",
         "COALESCE(t.DID, '') AS OP_ID",
-        't.REDYEING',
-        't.FSTART',
         't.DR_OWASH',
         't.DR_EBP',
         't.DR_FT',

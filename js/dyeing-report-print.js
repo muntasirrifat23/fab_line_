@@ -211,11 +211,20 @@
         var dateMatch = rawDate.match(/^(\d{4})-(\d{2})-(\d{2})/);
         var printDate = dateMatch ? dateMatch[3] + '-' + dateMatch[2] + '-' + dateMatch[1] : rawDate;
         var preparedBy = first.DNAME || first.OPERATOR || first.DOP || '';
-        var reprocessSummary = ['REDYEING', 'FSTART', 'DR_OWASH', 'DR_EBP', 'DR_FT', 'DR_LW', 'DR_RD', 'DR_OTHERS']
-            .map(function(field) {
+        var reprocessFields = [
+            ['DR_OWASH', 'Only Wash'],
+            ['DR_EBP', 'Enzyme/ Bio-Polish Treatment'],
+            ['DR_FT', 'Fixer Treatment'],
+            ['DR_LW', 'Levelling Wash'],
+            ['DR_RD', 'Re-Dyeing'],
+            ['DR_OTHERS', 'Others RD']
+        ];
+        var reprocessSummary = reprocessFields
+            .map(function(item) {
+                var field = item[0];
                 var rawValue = first[field];
                 var value = rawValue === null || rawValue === undefined ? '' : String(rawValue).trim();
-                return value ? field + ': ' + value : '';
+                return value ? item[1] + ': ' + value : '';
             })
             .filter(Boolean)
             .join(' | ');
