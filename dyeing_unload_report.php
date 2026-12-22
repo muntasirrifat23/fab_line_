@@ -44,7 +44,11 @@ if ($isRedyeReport) {
         WHERE TRIM(verified.BCARD) = TRIM(t.BCARD)
     )";
 } else {
-    $reportWhere = '';
+    $reportWhere = 't.DCOUNT = (
+        SELECT MAX(latest_unload.DCOUNT)
+        FROM dyeing_unload latest_unload
+        WHERE TRIM(latest_unload.BCARD) = TRIM(t.BCARD)
+    )';
 }
 $reportThemeStart = $reportConfig['theme_start'];
 $reportThemeEnd = $reportConfig['theme_end'];

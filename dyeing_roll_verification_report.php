@@ -26,7 +26,11 @@ $reportOperator = $reportConfig['operator'];
 $reportOperatorId = $reportConfig['operator_id'];
 $reportProcessAlias = $reportConfig['process_alias'];
 $reportOrder = $reportConfig['order'];
-$reportWhere = '';
+$reportWhere = 't.DCOUNT = (
+    SELECT MAX(latest.DCOUNT)
+    FROM dyeing_roll_verification latest
+    WHERE TRIM(latest.BCARD) = TRIM(t.BCARD)
+)';
 $reportThemeStart = $reportConfig['theme_start'];
 $reportThemeEnd = $reportConfig['theme_end'];
 $reportTimeColumns = isset($reportConfig['time_columns']) ? $reportConfig['time_columns'] : [];
@@ -231,6 +235,7 @@ function dyeingReportEscape($value)
             ['RIB_QTY', 'Rib Qty'],
             ['NECK_QTY', 'Neck Qty'],
             ['MCNO', 'MCNO'],
+            ['DCOUNT', 'Load Count'],
             ['SONO', 'SONO'],
             ['BUYER', 'Buyer'],
             ['STYLE', 'Style'],
@@ -248,7 +253,6 @@ function dyeingReportEscape($value)
             <?php foreach ($reportTimeColumns as $timeColumn): ?>
             [<?php echo json_encode($timeColumn); ?>, <?php echo json_encode($timeColumnLabels[$timeColumn]); ?>],
             <?php endforeach; ?>
-            ['DCOUNT', 'DCount'],
             ['OPERATOR', 'Operator'],
             ['OP_ID', 'OP Id']
         ];

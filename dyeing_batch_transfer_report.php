@@ -20,8 +20,9 @@ if (!isset($_SESSION['username'])) {
 }
 try {
     ensureDyeingProcessColumns($db, 'knitting_batch_delivery');
+    ensureDyeingCountColumn($db, 'dyeing_batch_verification');
 } catch (Throwable $error) {
-    error_log('Could not initialize Dyeing Batch Transfer report F/T field: ' . $error->getMessage());
+    error_log('Could not initialize Dyeing Batch Transfer report fields: ' . $error->getMessage());
     http_response_code(500);
     exit('Could not load this report. Please contact the administrator.');
 }
@@ -37,7 +38,7 @@ $reportWhere = isset($reportConfig['where']) ? $reportConfig['where'] : '';
 $reportThemeStart = $reportConfig['theme_start'];
 $reportThemeEnd = $reportConfig['theme_end'];
 $reportTimeColumns = isset($reportConfig['time_columns']) ? $reportConfig['time_columns'] : [];
-$reportColumnCount = 24 + count($reportTimeColumns);
+$reportColumnCount = 27 + count($reportTimeColumns);
 $processFields = dyeingProcessFieldNames();
 
 $processSelect = [];
@@ -74,6 +75,11 @@ $sql = "SELECT
             t.RIB_QTY,
             t.NECK_QTY,
             {$reportMachine} AS MCNO,
+            COALESCE((
+                SELECT MAX(latest.DCOUNT)
+                FROM dyeing_batch_verification latest
+                WHERE TRIM(latest.BCARD) = TRIM(t.BCARD)
+            ), '') AS DCOUNT,
             t.SONO,
             t.BUYER,
             t.STYLE,
@@ -229,6 +235,7 @@ function dyeingReportEscape($value)
             ['RIB_QTY', 'Rib Qty'],
             ['NECK_QTY', 'Neck Qty'],
             ['MCNO', 'MCNO'],
+            ['DCOUNT', 'Load Count'],
             ['SONO', 'SONO'],
             ['BUYER', 'Buyer'],
             ['STYLE', 'Style'],
