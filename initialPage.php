@@ -29,7 +29,7 @@ $isDepartmentRestrictedUser = $userType === 'knitting_operator_user'
     && isset($departmentMenus[$userOperatorDept])
     && !$isK01Equivalent;
 $allowedDepartmentActions = $isDepartmentRestrictedUser ? $departmentMenus[$userOperatorDept] : array();
-$isKnittingMcnoAdmin = in_array($userId, array('k01', 'admin'), true) || $isPpqOperator || $isK01Equivalent;
+$isKnittingMcnoAdmin = in_array($userId, array('k01', 'admin', 'ppq30', 'ppq34'), true) || $isPpqOperator || $isK01Equivalent;
 $isKnittingOperator = $userType === 'operator';
 $isKnittingQc = $userType === 'qc' || $userType === 'user' && $userId === 'kqc';
 $isKnittingUser = $userId === 'k01' || $isPpqOperator || $isK01Equivalent || $isKnittingOperator || $isKnittingQc;
@@ -37,7 +37,8 @@ $isDyeingUser = in_array($userId, array('d01', 'd02', 'd03', 'd04'), true)
     || in_array($userType, array('dyeing_operator', 'dyeing_operator_user'), true);
 $isFinishingUser = $userId === 'f01' || $userType === 'finishing_operator';
 $userRole = strtolower(trim((string) ($_SESSION['user_role'] ?? '')));
-$isAdminUser = $userType === 'user' && ($userId === 'admin' || $userRole === 'admin');
+$isAdminUser = $userType === 'user'
+    && (in_array($userId, array('admin', 'ppq30', 'ppq34'), true) || $userRole === 'admin');
 $canAccessFinishing = $isFinishingUser || $isAdminUser;
 $restrictedMenusByUserId = array(
     'kin' => array('subcontract_input'),

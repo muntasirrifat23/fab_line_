@@ -25,11 +25,12 @@ $isKnittingOperator = $userType === 'operator';
 $isKnittingQc = $userType === 'qc' || $userType === 'user' && $user === 'kqc';
 $isDyeingUser = in_array($user, array('d01', 'd02', 'd03', 'd04'), true)
   || in_array($userType, array('dyeing_operator', 'dyeing_operator_user'), true);
-$isMachineReportUser = in_array($user, array('k01', 'admin'), true) || $isPpqOperator || $isKnitCardDepartment || $isK01Equivalent;
+$isMachineReportUser = in_array($user, array('k01', 'admin', 'ppq30', 'ppq34'), true) || $isPpqOperator || $isKnitCardDepartment || $isK01Equivalent;
 $isKnittingUser = $user === 'k01' || $isPpqOperator || $isK01Equivalent || $isKnittingOperator || $isKnittingQc;
 $isFinishingUser = $user === 'f01' || $userType === 'finishing_operator';
 $userRole = strtolower(trim((string) ($_SESSION['user_role'] ?? '')));
-$isAdminUser = $userType === 'user' && ($user === 'admin' || $userRole === 'admin');
+$isAdminUser = $userType === 'user'
+  && (in_array($user, array('admin', 'ppq30', 'ppq34'), true) || $userRole === 'admin');
 $canAccessFinishing = $isFinishingUser || $isAdminUser;
 
 // $adminUsers = ['admin', 'ppq30', 'ppq34', 'ppq70'];

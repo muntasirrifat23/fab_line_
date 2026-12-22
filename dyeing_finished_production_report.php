@@ -11,7 +11,8 @@ if (!isset($_SESSION['username'])) {
 $userId = strtolower(trim((string) $_SESSION['username']));
 $userType = strtolower(trim((string) ($_SESSION['user_type'] ?? '')));
 $userRole = strtolower(trim((string) ($_SESSION['user_role'] ?? '')));
-$isAdminUser = $userType === 'user' && ($userId === 'admin' || $userRole === 'admin');
+$isAdminUser = $userType === 'user'
+    && (in_array($userId, array('admin', 'ppq30', 'ppq34'), true) || $userRole === 'admin');
 if ($userId !== 'f01' && $userType !== 'finishing_operator' && !$isAdminUser) {
     http_response_code(403);
     exit('You are not authorized to view this report.');
