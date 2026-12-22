@@ -61,6 +61,7 @@ $timeSelectSql = $timeSelect
     : '';
 
 $sql = "SELECT
+            t.BUDAT,
             t.BCARD,
             t.ROLL,
             t.FT,
@@ -88,6 +89,7 @@ $sql = "SELECT
             t.YTYPE,
             t.YCOUNT,
             t.YBRAND,
+            t.LOT_NO,
             {$timeSelectSql}{$reportOperator} AS OPERATOR,
             {$reportOperatorId} AS OP_ID,
             " . implode(",\n            ", $processSelect) . "
@@ -192,6 +194,7 @@ function dyeingReportEscape($value)
             .report-table .action-column { display: none !important; }
         }
     </style>
+    <link rel="stylesheet" href="css/dyeing-report-print.css?v=2">
 </head>
 <body>
     <main>
@@ -220,6 +223,9 @@ function dyeingReportEscape($value)
             </div>
         </div>
     </main>
+    <section class="dyeing-print-report" id="dyeingPrintReport" aria-hidden="true"></section>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="js/dyeing-report-print.js"></script>
     <script>
         var reportRows = <?php echo json_encode($rows, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE); ?>;
         var reportColumns = [
@@ -287,10 +293,10 @@ function dyeingReportEscape($value)
         }
 
         function printBatch(batch) {
-            document.querySelectorAll('.report-table tbody tr').forEach(function(row) {
-                row.classList.toggle('print-target', row.dataset.batch === batch);
+            var batchRows = reportRows.filter(function(row) {
+                return String(row.BCARD || '') === String(batch);
             });
-            window.print();
+            DyeingReportPrint.print(batch, batchRows);
         }
 
         function renderReport(rows) {

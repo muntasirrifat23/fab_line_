@@ -27,12 +27,7 @@ $reportOperator = $reportConfig['operator'];
 $reportOperatorId = $reportConfig['operator_id'];
 $reportProcessAlias = $reportConfig['process_alias'];
 $reportOrder = $reportConfig['order'];
-$reportWhere = "NOT EXISTS (
-    SELECT 1
-    FROM dyeing_batch_verification redye_started
-    WHERE TRIM(redye_started.BCARD) = TRIM(t.BCARD)
-      AND redye_started.DCOUNT > t.DCOUNT
-)";
+$reportWhere = '';
 $reportThemeStart = $reportConfig['theme_start'];
 $reportThemeEnd = $reportConfig['theme_end'];
 $reportTimeColumns = isset($reportConfig['time_columns']) ? $reportConfig['time_columns'] : [];
@@ -60,6 +55,7 @@ foreach ($reportTimeColumns as $timeColumn) {
 }
 
 $sql = "SELECT
+            t.BUDAT,
             t.BCARD,
             t.ROLL,
             t.FT,
@@ -84,6 +80,7 @@ $sql = "SELECT
             t.YTYPE,
             t.YCOUNT,
             t.YBRAND,
+            t.LOT_NO,
             " . implode(",\n            ", $timeSelect) . ",
             {$reportOperator} AS OPERATOR,
             {$reportOperatorId} AS OP_ID,
@@ -98,7 +95,6 @@ $rows = [];
 $loadError = false;
 try {
     ensureDyeingCountColumn($db, 'dyeing_load');
-    ensureDyeingCountColumn($db, 'dyeing_batch_verification');
     ensureDyeingProcessColumns($db, 'dyeing_load');
     ensureDyeingOriginalMachineColumn($db);
 } catch (Throwable $error) {
@@ -191,6 +187,7 @@ function dyeingReportEscape($value)
             .report-table .action-column { display: none !important; }
         }
     </style>
+    <link rel="stylesheet" href="css/dyeing-report-print.css?v=2">
 </head>
 <body>
     <main>
@@ -219,6 +216,9 @@ function dyeingReportEscape($value)
             </div>
         </div>
     </main>
+    <section class="dyeing-print-report" id="dyeingPrintReport" aria-hidden="true"></section>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="js/dyeing-report-print.js"></script>
     <script>
         var reportRows = <?php echo json_encode($rows, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE); ?>;
         var reportColumns = [
@@ -284,10 +284,10 @@ function dyeingReportEscape($value)
         }
 
         function printBatch(groupKey) {
-            document.querySelectorAll('.report-table tbody tr').forEach(function(row) {
-                row.classList.toggle('print-target', row.dataset.group === groupKey);
+            var batchRows = reportRows.filter(function(row) {
+                return JSON.stringify([String(row.BCARD || ''), String(row.DCOUNT || '1')]) === groupKey;
             });
-            window.print();
+            DyeingReportPrint.print(batchRows.length ? batchRows[0].BCARD : '', batchRows);
         }
 
         function renderReport(rows) {

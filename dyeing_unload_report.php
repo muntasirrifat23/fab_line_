@@ -44,12 +44,7 @@ if ($isRedyeReport) {
         WHERE TRIM(verified.BCARD) = TRIM(t.BCARD)
     )";
 } else {
-    $reportWhere = "NOT EXISTS (
-        SELECT 1
-        FROM dyeing_batch_verification redye_started
-        WHERE TRIM(redye_started.BCARD) = TRIM(t.BCARD)
-          AND redye_started.DCOUNT > t.DCOUNT
-    )";
+    $reportWhere = '';
 }
 $reportThemeStart = $reportConfig['theme_start'];
 $reportThemeEnd = $reportConfig['theme_end'];
@@ -91,6 +86,7 @@ try {
     $loadError = true;
 }
 $sql = "SELECT
+            t.BUDAT,
             t.BCARD,
             t.ROLL,
             t.FT,
@@ -114,6 +110,7 @@ $sql = "SELECT
             t.YTYPE,
             t.YCOUNT,
             t.YBRAND,
+            t.LOT_NO,
             " . implode(",\n            ", $timeSelect) . ",
             {$reportOperator} AS OPERATOR,
             {$reportOperatorId} AS OP_ID,
@@ -222,6 +219,7 @@ function dyeingReportEscape($value)
             .report-table .action-column { display: none !important; }
         }
     </style>
+    <link rel="stylesheet" href="css/dyeing-report-print.css?v=2">
 </head>
 <body>
     <main>
@@ -250,6 +248,9 @@ function dyeingReportEscape($value)
             </div>
         </div>
     </main>
+    <section class="dyeing-print-report" id="dyeingPrintReport" aria-hidden="true"></section>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="js/dyeing-report-print.js"></script>
     <div class="confirm-modal" id="redyeConfirmModal" role="dialog" aria-modal="true" aria-labelledby="redyeConfirmTitle" aria-describedby="redyeConfirmText" aria-hidden="true">
         <div class="confirm-card">
             <div class="confirm-icon"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i></div>
@@ -328,10 +329,10 @@ function dyeingReportEscape($value)
         }
 
         function printBatch(batch) {
-            document.querySelectorAll('.report-table tbody tr').forEach(function(row) {
-                row.classList.toggle('print-target', row.dataset.group === batch);
+            var batchRows = reportRows.filter(function(row) {
+                return JSON.stringify([String(row.BCARD || ''), String(row.DCOUNT || '1')]) === batch;
             });
-            window.print();
+            DyeingReportPrint.print(batchRows.length ? batchRows[0].BCARD : '', batchRows);
         }
 
         function confirmRedyeing(batch) {

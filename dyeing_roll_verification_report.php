@@ -1,12 +1,11 @@
 <?php
 $reportConfig = [
     'title' => 'Dyeing Roll Verification Report',
-    'from' => 'dyeing_roll_verification t LEFT JOIN knitting_batch_delivery p ON p.BCARD = t.BCARD AND p.ROLL = t.ROLL AND p.BATCH_LINE_ID = t.BATCH_LINE_ID',
-    'machine' => "COALESCE(t.MCNO, p.DYMCNO, '')",
+    'from' => 'dyeing_roll_verification t',
+    'machine' => "COALESCE(t.MCNO, '')",
     'operator' => "COALESCE(t.DOP, '')",
     'operator_id' => "COALESCE(t.DID, '')",
-    'process_alias' => 'p',
-    'process_fallback_alias' => 't',
+    'process_alias' => 't',
     'order' => 't.BCARD, t.DRVTID',
     'theme_start' => '#9d174d',
     'theme_end' => '#db2777'
@@ -26,15 +25,8 @@ $reportMachine = $reportConfig['machine'];
 $reportOperator = $reportConfig['operator'];
 $reportOperatorId = $reportConfig['operator_id'];
 $reportProcessAlias = $reportConfig['process_alias'];
-$reportProcessFallbackAlias = isset($reportConfig['process_fallback_alias'])
-    ? $reportConfig['process_fallback_alias']
-    : '';
 $reportOrder = $reportConfig['order'];
-$reportWhere = 't.DCOUNT = (
-    SELECT MAX(current_cycle.DCOUNT)
-    FROM dyeing_batch_verification current_cycle
-    WHERE TRIM(current_cycle.BCARD) = TRIM(t.BCARD)
-)';
+$reportWhere = '';
 $reportThemeStart = $reportConfig['theme_start'];
 $reportThemeEnd = $reportConfig['theme_end'];
 $reportTimeColumns = isset($reportConfig['time_columns']) ? $reportConfig['time_columns'] : [];
@@ -43,12 +35,7 @@ $processFields = dyeingProcessFieldNames();
 
 $processSelect = [];
 foreach ($processFields as $field) {
-    if ($reportProcessFallbackAlias !== '') {
-        $processSelect[] = "COALESCE(NULLIF({$reportProcessAlias}.`{$field}`, ''), " .
-            "NULLIF({$reportProcessFallbackAlias}.`{$field}`, ''), '') AS `{$field}`";
-    } else {
-        $processSelect[] = "COALESCE({$reportProcessAlias}.`{$field}`, '') AS `{$field}`";
-    }
+    $processSelect[] = "COALESCE({$reportProcessAlias}.`{$field}`, '') AS `{$field}`";
 }
 
 $timeSelect = [];
@@ -70,6 +57,7 @@ $timeSelectSql = $timeSelect
     : '';
 
 $sql = "SELECT
+            t.BUDAT,
             t.BCARD,
             t.ROLL,
             t.FT,
@@ -93,6 +81,7 @@ $sql = "SELECT
             t.YTYPE,
             t.YCOUNT,
             t.YBRAND,
+            t.LOT_NO,
             {$timeSelectSql}{$reportOperator} AS OPERATOR,
             {$reportOperatorId} AS OP_ID,
             " . implode(",\n            ", $processSelect) . "
@@ -106,9 +95,7 @@ $rows = [];
 $loadError = false;
 try {
     ensureDyeingCountColumn($db, 'dyeing_roll_verification');
-    ensureDyeingCountColumn($db, 'dyeing_batch_verification');
     ensureDyeingProcessColumns($db, 'dyeing_roll_verification');
-    ensureDyeingProcessColumns($db, 'knitting_batch_delivery');
 } catch (Throwable $error) {
     error_log('Could not initialize Dyeing Roll Verification report count field: ' . $error->getMessage());
     http_response_code(500);
@@ -199,6 +186,7 @@ function dyeingReportEscape($value)
             .report-table .action-column { display: none !important; }
         }
     </style>
+    <link rel="stylesheet" href="css/dyeing-report-print.css?v=2">
 </head>
 <body>
     <main>
@@ -227,6 +215,9 @@ function dyeingReportEscape($value)
             </div>
         </div>
     </main>
+    <section class="dyeing-print-report" id="dyeingPrintReport" aria-hidden="true"></section>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="js/dyeing-report-print.js"></script>
     <script>
         var reportRows = <?php echo json_encode($rows, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE); ?>;
         var reportColumns = [
@@ -290,10 +281,10 @@ function dyeingReportEscape($value)
         }
 
         function printBatch(batch) {
-            document.querySelectorAll('.report-table tbody tr').forEach(function(row) {
-                row.classList.toggle('print-target', row.dataset.batch === batch);
+            var batchRows = reportRows.filter(function(row) {
+                return String(row.BCARD || '') === String(batch);
             });
-            window.print();
+            DyeingReportPrint.print(batch, batchRows);
         }
 
         function renderReport(rows) {
