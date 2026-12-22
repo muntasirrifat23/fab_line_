@@ -36,6 +36,9 @@ $isKnittingUser = $userId === 'k01' || $isPpqOperator || $isK01Equivalent || $is
 $isDyeingUser = in_array($userId, array('d01', 'd02', 'd03', 'd04'), true)
     || in_array($userType, array('dyeing_operator', 'dyeing_operator_user'), true);
 $isFinishingUser = $userId === 'f01' || $userType === 'finishing_operator';
+$userRole = strtolower(trim((string) ($_SESSION['user_role'] ?? '')));
+$isAdminUser = $userType === 'user' && ($userId === 'admin' || $userRole === 'admin');
+$canAccessFinishing = $isFinishingUser || $isAdminUser;
 $restrictedMenusByUserId = array(
     'kin' => array('subcontract_input'),
     'kpg' => array('knitting_program'),
@@ -538,9 +541,18 @@ mysqli_close($db);
         .btn-grid .w3-button .fa-solid,
         .btn-grid .w3-button .fa,
         .btn-grid .w3-button i {
+            display: inline-flex;
+            width: 36px;
+            height: 36px;
+            align-items: center;
+            justify-content: center;
             flex-shrink: 0;
+            border: 1px solid rgba(255, 255, 255, .28);
+            border-radius: 50%;
+            background: rgba(255, 255, 255, .18);
+            box-shadow: 0 3px 8px rgba(15, 23, 42, .16);
             line-height: 1;
-            font-size: clamp(0.68rem, 1vw, 0.95rem);
+            font-size: .95rem;
         }
 
         .btn-grid .w3-button {
@@ -562,6 +574,69 @@ mysqli_close($db);
             background: linear-gradient(135deg, #1d4ed8, #2563eb);
         }
 
+        .btn-grid .w3-button[name="subcontract_input"],
+        .btn-grid .w3-button[name="knitting_program"],
+        .btn-grid .w3-button[name="knit_card"],
+        .btn-grid .w3-button[name="knit_card_transfer"],
+        .btn-grid .w3-button[name="knitting_production"],
+        .btn-grid .w3-button[name="knitting_inspection"],
+        .btn-grid .w3-button[name="knitting_store_zone"],
+        .btn-grid .w3-button[name="knitting_store"],
+        .btn-grid .w3-button[name="knitting_data_transfer"],
+        .btn-grid .w3-button[name="knitting_roll_split"],
+        .btn-grid .w3-button[name="knitting_batch_delivery"],
+        .btn-grid .w3-button[name="knitting_mcno"] {
+            background: linear-gradient(135deg, #1e3a8a, #2563eb);
+            color: #fff;
+        }
+
+        .btn-grid .w3-button[name="subcontract_input"]:hover,
+        .btn-grid .w3-button[name="knitting_program"]:hover,
+        .btn-grid .w3-button[name="knit_card"]:hover,
+        .btn-grid .w3-button[name="knit_card_transfer"]:hover,
+        .btn-grid .w3-button[name="knitting_production"]:hover,
+        .btn-grid .w3-button[name="knitting_inspection"]:hover,
+        .btn-grid .w3-button[name="knitting_store_zone"]:hover,
+        .btn-grid .w3-button[name="knitting_store"]:hover,
+        .btn-grid .w3-button[name="knitting_data_transfer"]:hover,
+        .btn-grid .w3-button[name="knitting_roll_split"]:hover,
+        .btn-grid .w3-button[name="knitting_batch_delivery"]:hover,
+        .btn-grid .w3-button[name="knitting_mcno"]:hover {
+            background: linear-gradient(135deg, #172554, #1d4ed8);
+        }
+
+        .btn-grid .w3-button[name="dyeing_batch_card"],
+        .btn-grid .w3-button[name="dyeing_batch_split"],
+        .btn-grid .w3-button[name="batch_verification"],
+        .btn-grid .w3-button[name="roll_verification"],
+        .btn-grid .w3-button[name="dyeing_batch_transfer"],
+        .btn-grid .w3-button[name="dyeing_load"],
+        .btn-grid .w3-button[name="dyeing_unload"],
+        .btn-grid .w3-button[name="dyeing_redye"] {
+            background: linear-gradient(135deg, #0f766e, #14b8a6);
+            color: #fff;
+        }
+
+        .btn-grid .w3-button[name="dyeing_batch_card"]:hover,
+        .btn-grid .w3-button[name="dyeing_batch_split"]:hover,
+        .btn-grid .w3-button[name="batch_verification"]:hover,
+        .btn-grid .w3-button[name="roll_verification"]:hover,
+        .btn-grid .w3-button[name="dyeing_batch_transfer"]:hover,
+        .btn-grid .w3-button[name="dyeing_load"]:hover,
+        .btn-grid .w3-button[name="dyeing_unload"]:hover,
+        .btn-grid .w3-button[name="dyeing_redye"]:hover {
+            background: linear-gradient(135deg, #115e59, #0f766e);
+        }
+
+        .btn-grid .w3-button[name="finished_production"] {
+            background: linear-gradient(135deg, #6d28d9, #a855f7);
+            color: #fff;
+        }
+
+        .btn-grid .w3-button[name="finished_production"]:hover {
+            background: linear-gradient(135deg, #581c87, #7c3aed);
+        }
+
         .w3-black {
             background: linear-gradient(135deg, #374151, #111827);
             color: #fff;
@@ -579,6 +654,16 @@ mysqli_close($db);
 
         .w3-black:hover i {
             color: #000000 !important;
+        }
+
+        .btn-grid .w3-button:hover {
+            background: #111827 !important;
+            border-color: #111827 !important;
+            color: #fff !important;
+        }
+
+        .btn-grid .w3-button:hover i {
+            color: #fff !important;
         }
 
         .w3-modal .w3-modal-content {
@@ -621,6 +706,12 @@ mysqli_close($db);
             .btn-grid {
                 grid-template-columns: repeat(3, 1fr);
                 gap: 12px;
+            }
+        }
+
+        @media (min-width: 1101px) {
+            .btn-grid .w3-button {
+                font-size: clamp(0.72rem, 1.25vw, 1.12rem);
             }
         }
 
@@ -677,6 +768,8 @@ mysqli_close($db);
 
             .btn-grid .w3-button i {
                 align-self: end;
+                width: 34px;
+                height: 34px;
             }
         }
 
@@ -853,6 +946,11 @@ mysqli_close($db);
                             <i class="fas fa-rotate"></i> Dyeing Rreprocess
                         </button>
 
+                    <?php endif; ?>
+                    <?php if ($canAccessFinishing): ?>
+                        <button class="w3-button w3-teal" name="finished_production" id="finished_production">
+                            <i class="fas fa-circle-check"></i> Finished Production
+                        </button>
                     <?php endif; ?>
                     <?php if (!$isKnittingUser && !$isDyeingUser): ?>
                         <button class="w3-button w3-teal" name="user_management" id="user_management">

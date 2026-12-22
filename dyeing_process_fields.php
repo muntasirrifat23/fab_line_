@@ -407,12 +407,39 @@ function ensureDyeingCountColumn($db, $table)
             $columns[] = strtoupper($column['Field']);
         }
         $columnsResult->free();
-        $lastColumn = end($columns);
-        if ($lastColumn !== 'DCOUNT') {
-            $columnsWithoutCount = array_values(array_diff($columns, ['DCOUNT']));
-            positionDyeingColumnsAfter($db, $table, ['DCOUNT'], end($columnsWithoutCount), true);
+        $reprocessFields = [
+            'DR_OWASH', 'DR_EBP', 'DR_FT', 'DR_LW', 'DR_RD', 'DR_OTHERS',
+            'DR_ENZYME_BIOP', 'DR_FIXER', 'DR_LEVELLING', 'DR_REDY', 'DR_ENZYME', 'DR_BIOP'
+        ];
+        $presentReprocessFields = array_values(array_intersect($reprocessFields, $columns));
+        $trailingFields = array_values(array_intersect(['CATEGORY', 'DOP', 'DID'], $columns));
+        if ($presentReprocessFields) {
+            $columnsBeforeReprocess = array_values(array_diff(
+                $columns,
+                array_merge(['DCOUNT'], $presentReprocessFields, $trailingFields)
+            ));
+            $anchor = end($columnsBeforeReprocess);
+            if ($anchor === false) {
+                throw new RuntimeException('Could not position dyeing reprocess fields after DCOUNT in ' . $table . '.');
+            }
+            if (array_search('DCOUNT', $columns, true) !== array_search($anchor, $columns, true) + 1) {
+                positionDyeingColumnsAfter($db, $table, ['DCOUNT'], $anchor);
+            }
+            $columnsAfterCount = array_values(array_intersect($reprocessFields, $columns));
+            positionDyeingColumnsAfter($db, $table, $columnsAfterCount, 'DCOUNT');
+        } else {
+            $columnsBeforeTrailingFields = array_values(array_diff(
+                $columns,
+                array_merge(['DCOUNT'], $trailingFields)
+            ));
+            $anchor = end($columnsBeforeTrailingFields);
+            if ($anchor !== false &&
+                array_search('DCOUNT', $columns, true) !== array_search($anchor, $columns, true) + 1) {
+                positionDyeingColumnsAfter($db, $table, ['DCOUNT'], $anchor);
+            }
         }
     }
+    ensureDyeingTrailingColumns($db, $table);
 }
 
 function positionDyeingColumnsAfter($db, $table, $fields, $after, $moveToLast = false)
@@ -496,12 +523,8 @@ function ensureDyeingProcessColumnOrder($db, $table)
             $columns[] = strtoupper($column['Field']);
         }
         $columnsResult->free();
-        if (!in_array('DCOUNT', $columns, true)) {
-            return;
-        }
-        if (end($columns) !== 'DCOUNT') {
-            $columnsWithoutCount = array_values(array_diff($columns, ['DCOUNT']));
-            positionDyeingColumnsAfter($db, $table, ['DCOUNT'], end($columnsWithoutCount), true);
+        if (in_array('DCOUNT', $columns, true)) {
+            ensureDyeingCountColumn($db, $table);
         }
     } elseif ($table === 'dyeing_roll_verification') {
         positionDyeingColumnsAfter(
@@ -510,6 +533,55 @@ function ensureDyeingProcessColumnOrder($db, $table)
             array_merge($processFields, ['DCOUNT', 'CREATEDAT', 'DOP', 'DID']),
             'FT'
         );
+    }
+    ensureDyeingTrailingColumns($db, $table);
+}
+
+function ensureDyeingTrailingColumns($db, $table)
+{
+    $allowedTables = [
+        'knitting_batch_delivery',
+        'dyeing_batch_verification',
+        'dyeing_roll_verification',
+        'dyeing_load',
+        'dyeing_unload'
+    ];
+    if (!in_array($table, $allowedTables, true)) {
+        return;
+    }
+
+    $result = $db->query('SHOW COLUMNS FROM `' . $table . '`');
+    if (!$result) {
+        throw new RuntimeException('Could not inspect ' . $table . ' trailing columns: ' . $db->error);
+    }
+
+    $columns = [];
+    while ($column = $result->fetch_assoc()) {
+        $columns[] = strtoupper($column['Field']);
+    }
+    $result->free();
+
+    $trailingFields = array_values(array_intersect(['CATEGORY', 'DOP', 'DID'], $columns));
+    if (!$trailingFields ||
+        array_slice($columns, -count($trailingFields)) === $trailingFields) {
+        return;
+    }
+
+    foreach ($trailingFields as $field) {
+        $currentColumnsResult = $db->query('SHOW COLUMNS FROM `' . $table . '`');
+        if (!$currentColumnsResult) {
+            throw new RuntimeException('Could not inspect ' . $table . ' trailing columns: ' . $db->error);
+        }
+        $currentColumns = [];
+        while ($column = $currentColumnsResult->fetch_assoc()) {
+            $currentColumns[] = strtoupper($column['Field']);
+        }
+        $currentColumnsResult->free();
+
+        $lastColumn = end($currentColumns);
+        if ($lastColumn !== false && $lastColumn !== $field) {
+            positionDyeingColumnsAfter($db, $table, [$field], $lastColumn, true);
+        }
     }
 }
 
@@ -641,6 +713,73 @@ function dyeingProcessQuantitySql($alias = '')
         WHEN 'NECK' THEN COALESCE(" . $prefix . "`NECK_QTY`, 0)
         ELSE 0
     END";
+}
+
+function ensureDyeingReprocessColumns($db, $table = 'dyeing_batch_verification')
+{
+    $allowedTables = ['dyeing_batch_verification', 'dyeing_unload'];
+    if (!in_array($table, $allowedTables, true)) {
+        throw new InvalidArgumentException('Unsupported dyeing reprocess table.');
+    }
+
+    $columns = [
+        'DR_OWASH' => "VARCHAR(1) NOT NULL DEFAULT ''",
+        'DR_EBP' => "VARCHAR(1) NOT NULL DEFAULT ''",
+        'DR_FT' => "VARCHAR(1) NOT NULL DEFAULT ''",
+        'DR_LW' => "VARCHAR(1) NOT NULL DEFAULT ''",
+        'DR_RD' => "VARCHAR(1) NOT NULL DEFAULT ''",
+        'DR_OTHERS' => "VARCHAR(500) NOT NULL DEFAULT ''"
+    ];
+    ensureDyeingCountColumn($db, $table);
+
+    $result = $db->query('SHOW COLUMNS FROM `' . $table . '`');
+    if (!$result) {
+        throw new RuntimeException('Could not inspect ' . $table . ' reprocess columns: ' . $db->error);
+    }
+
+    $existing = [];
+    while ($column = $result->fetch_assoc()) {
+        $existing[strtoupper($column['Field'])] = true;
+    }
+    $result->free();
+
+    foreach ($columns as $name => $definition) {
+        if (isset($existing[$name])) {
+            continue;
+        }
+        if (!$db->query(
+            'ALTER TABLE `' . $table . '` ADD COLUMN `' . $name . '` ' . $definition
+        )) {
+            throw new RuntimeException('Could not add ' . $name . ' to ' . $table . ': ' . $db->error);
+        }
+    }
+
+    $legacyFields = [
+        'DR_ENZYME_BIOP' => 'DR_EBP',
+        'DR_ENZYME' => 'DR_EBP',
+        'DR_BIOP' => 'DR_EBP',
+        'DR_FIXER' => 'DR_FT',
+        'DR_LEVELLING' => 'DR_LW',
+        'DR_REDY' => 'DR_RD'
+    ];
+    foreach ($legacyFields as $legacy => $target) {
+        if (!isset($existing[$legacy])) {
+            continue;
+        }
+        if (!$db->query(
+            "UPDATE `" . $table . "`
+             SET `" . $target . "` = `" . $legacy . "`
+             WHERE (`" . $target . "` IS NULL OR TRIM(`" . $target . "`) = '')
+               AND `" . $legacy . "` IS NOT NULL AND TRIM(`" . $legacy . "`) <> ''"
+        )) {
+            throw new RuntimeException('Could not migrate ' . $legacy . ' to ' . $target . ' in ' . $table . ': ' . $db->error);
+        }
+        if (!$db->query('ALTER TABLE `' . $table . '` DROP COLUMN `' . $legacy . '`')) {
+            throw new RuntimeException('Could not remove legacy ' . $legacy . ' column from ' . $table . ': ' . $db->error);
+        }
+    }
+
+    positionDyeingColumnsAfter($db, $table, array_keys($columns), 'DCOUNT');
 }
 
 function ensureDyeingProcessColumns($db, $table)

@@ -83,6 +83,8 @@ try {
     ensureDyeingCountColumn($db, 'dyeing_unload');
     if ($isRedyeReport) {
         ensureDyeingCountColumn($db, 'dyeing_batch_verification');
+        ensureDyeingReprocessColumns($db, 'dyeing_unload');
+        ensureDyeingReprocessColumns($db, 'dyeing_batch_verification');
     }
 } catch (Throwable $error) {
     error_log('Could not initialize Dyeing report count fields: ' . $error->getMessage());
@@ -180,6 +182,24 @@ function dyeingReportEscape($value)
         .btn-print { padding: 6px 10px; background: #16a34a; }
         .btn-redye { padding: 6px 10px; background: #7c3aed; }
         .btn-redye:disabled { opacity: .6; cursor: wait; }
+        .reprocess-options-row td { padding: 0; background: #fff; white-space: normal; }
+        .reprocess-panel { padding: 18px 20px; border: 1px solid #cbd5e1; background: #f8fafc; }
+        .reprocess-panel h2 { margin: 0 0 14px; color: #134e4a; font-size: 1.1rem; }
+        .reprocess-grid { display: grid; width: max-content; max-width: 100%; grid-template-columns: repeat(3, minmax(0, 280px)); gap: 8px 10px; }
+        .reprocess-method { min-width: 0; padding: 9px 10px; border: 1px solid #dbe3ee; border-radius: 8px; background: #fff; }
+        .reprocess-option { display: flex; align-items: center; gap: 9px; min-height: 24px; color: #1e293b; font-weight: 650; cursor: pointer; }
+        .reprocess-option span { min-width: 0; white-space: nowrap; }
+        .reprocess-option input { width: 18px; height: 18px; flex: 0 0 18px; margin: 0; appearance: none; border: 2px solid #94a3b8; border-radius: 50%; background: #fff; cursor: pointer; }
+        .reprocess-option input:checked { border-color: #0f766e; background: radial-gradient(circle, #0f766e 0 4px, #fff 4.5px); }
+        .reprocess-option input:focus-visible { outline: 3px solid rgba(13, 148, 136, .25); outline-offset: 2px; }
+        .reprocess-others-input { width: 100%; margin-top: 8px; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 7px; font: inherit; }
+        .reprocess-others-input[hidden] { display: none; }
+        .reprocess-error { min-height: 1.25em; margin: 10px 0 0; color: #b91c1c; font-weight: 650; }
+        .reprocess-actions { display: flex; justify-content: flex-start; gap: 10px; margin-top: 12px; }
+        .btn-reprocess-confirm { background: #16a34a; }
+        .btn-reprocess-confirm:disabled { opacity: .55; cursor: not-allowed; }
+        .btn-reprocess-cancel { background: #dc2626; }
+        .btn-reprocess-cancel:disabled { opacity: .55; cursor: not-allowed; }
         .table-scroll { overflow: auto; max-height: calc(100vh - 190px); }
         table { width: 100%; min-width: 1850px; border-collapse: separate; border-spacing: 0; font-size: .9rem; }
         thead th { position: sticky; top: 0; z-index: 3; padding: 11px 9px; border-bottom: 3px solid <?php echo dyeingReportEscape($reportThemeEnd); ?>; background: #334155; color: #fff; text-align: left; white-space: nowrap; }
@@ -190,15 +210,9 @@ function dyeingReportEscape($value)
         .process-chip { padding: 3px 7px; border: 1px solid #99d5c9; border-radius: 6px; background: #e6f8f3; color: #075e54; font-size: .78rem; font-weight: 700; }
         .empty-row td, .error-row td { padding: 28px; color: #64748b; text-align: center; font-weight: 700; }
         .error-row td { color: #b91c1c; }
-        .confirm-modal { position: fixed; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(15, 23, 42, .48); }
-        .confirm-modal.show { display: flex; }
-        .confirm-card { position: relative; width: min(100%, 420px); padding: 30px 28px 24px; border-radius: 12px; background: #fff; box-shadow: 0 18px 48px rgba(15, 23, 42, .25); text-align: center; }
-        .confirm-icon { display: flex; width: 66px; height: 66px; align-items: center; justify-content: center; margin: 0 auto 16px; border: 2px solid #d97706; border-radius: 50%; color: #d97706; font-size: 1.8rem; }
-        .confirm-title { margin: 0 0 10px; color: #1f2937; font-size: 1.3rem; }
-        .confirm-text { margin: 0; color: #64748b; line-height: 1.5; }
-        .confirm-actions { display: flex; justify-content: center; gap: 10px; margin-top: 24px; }
-        .btn-confirm-yes { min-width: 90px; background: #16a34a; }
-        .btn-confirm-cancel { min-width: 90px; background: #64748b; }
+        @media (max-width: 900px) {
+            .reprocess-grid { grid-template-columns: repeat(2, minmax(0, 280px)); }
+        }
         @media (max-width: 700px) {
             body { padding: 10px; }
             .report-header { flex-wrap: wrap; gap: 8px; }
@@ -206,6 +220,9 @@ function dyeingReportEscape($value)
             .record-count { flex: 1; text-align: right; }
             .search-row { flex-wrap: wrap; }
             .search-row input { flex-basis: 100%; }
+        }
+        @media (max-width: 480px) {
+            .reprocess-grid { grid-template-columns: minmax(280px, 280px); }
         }
         @media print {
             @page { size: landscape; margin: 10mm; }
@@ -248,22 +265,11 @@ function dyeingReportEscape($value)
             </div>
         </div>
     </main>
-    <div class="confirm-modal" id="redyeConfirmModal" role="dialog" aria-modal="true" aria-labelledby="redyeConfirmTitle" aria-describedby="redyeConfirmText" aria-hidden="true">
-        <div class="confirm-card">
-            <div class="confirm-icon"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i></div>
-            <h2 class="confirm-title" id="redyeConfirmTitle">Confirm Dyeing Reprocess</h2>
-            <p class="confirm-text" id="redyeConfirmText"></p>
-            <div class="confirm-actions">
-                <button class="btn btn-confirm-yes" id="confirmRedyeYes" type="button">Yes</button>
-                <button class="btn btn-confirm-cancel" id="confirmRedyeCancel" type="button">Cancel</button>
-            </div>
-        </div>
-    </div>
     <script>
         var reportRows = <?php echo json_encode($rows, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE); ?>;
         var isRedyeReport = <?php echo $isRedyeReport ? 'true' : 'false'; ?>;
         var redyeCsrfToken = <?php echo json_encode($redyeCsrfToken, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
-        var redyeConfirmResolver = null;
+        var activeReprocessPanel = null;
         var reportColumns = [
             ['ACTION', 'ACTION'],
             ['BCARD', 'Batch'],
@@ -331,67 +337,185 @@ function dyeingReportEscape($value)
             window.print();
         }
 
-        function confirmRedyeing(batch) {
-            var modal = document.getElementById('redyeConfirmModal');
-            document.getElementById('redyeConfirmText').textContent =
-                'Send Batch ' + batch + ' back toBatch Approval for re-dyeing?';
-            modal.classList.add('show');
-            modal.setAttribute('aria-hidden', 'false');
-            document.getElementById('confirmRedyeYes').focus();
-            return new Promise(function(resolve) {
-                redyeConfirmResolver = resolve;
-            });
+        function closeReprocessPanel() {
+            if (!activeReprocessPanel) return;
+            if (activeReprocessPanel.parentNode) {
+                activeReprocessPanel.parentNode.removeChild(activeReprocessPanel);
+            }
+            activeReprocessPanel = null;
         }
 
-        function closeRedyeConfirmation(confirmed) {
-            if (!redyeConfirmResolver) return;
-            var resolve = redyeConfirmResolver;
-            redyeConfirmResolver = null;
-            var modal = document.getElementById('redyeConfirmModal');
-            modal.classList.remove('show');
-            modal.setAttribute('aria-hidden', 'true');
-            resolve(confirmed);
-        }
-
-        function startRedyeing(batch, button) {
-            confirmRedyeing(batch).then(function(confirmed) {
-                if (!confirmed) return;
-                button.disabled = true;
-                fetch('ajaxDyeing_redye.php', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ card_no: batch, csrf_token: redyeCsrfToken })
+        function startRedyeing(batch, selection, actionButton, confirmButton, cancelButton, inputs, errorMessage, updateConfirmState) {
+            actionButton.disabled = true;
+            confirmButton.disabled = true;
+            fetch('ajaxDyeing_redye.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    card_no: batch,
+                    methods: selection.methods,
+                    others_text: selection.others_text,
+                    csrf_token: redyeCsrfToken
                 })
-                    .then(function(response) {
-                        return response.json().then(function(data) {
-                            if (!response.ok || !data.success) {
-                                throw new Error(data.message || 'Could not start re-dyeing.');
-                            }
-                            window.location.reload();
-                        });
-                    })
-                    .catch(function(error) {
-                        button.disabled = false;
-                        window.alert(error.message);
+            })
+                .then(function(response) {
+                    return response.json().then(function(data) {
+                        if (!response.ok || !data.success) {
+                            throw new Error(data.message || 'Could not start dyeing reprocess.');
+                        }
+                        window.location.reload();
                     });
-            });
+                })
+                .catch(function(error) {
+                    actionButton.disabled = false;
+                    cancelButton.disabled = false;
+                    inputs.forEach(function(input) {
+                        input.disabled = false;
+                    });
+                    errorMessage.textContent = error.message;
+                    updateConfirmState();
+                });
         }
 
-        document.getElementById('confirmRedyeYes').addEventListener('click', function() {
-            closeRedyeConfirmation(true);
-        });
-        document.getElementById('confirmRedyeCancel').addEventListener('click', function() {
-            closeRedyeConfirmation(false);
-        });
-        document.getElementById('redyeConfirmModal').addEventListener('click', function(event) {
-            if (event.target === this) closeRedyeConfirmation(false);
-        });
-        document.addEventListener('keydown', function(event) {
-            if (event.key === 'Escape') closeRedyeConfirmation(false);
-        });
+        function toggleReprocessOptions(batch, actionButton, groupEndRow) {
+            if (activeReprocessPanel && activeReprocessPanel.dataset.batch === batch) {
+                closeReprocessPanel();
+                return;
+            }
+            closeReprocessPanel();
+
+            var panelRow = document.createElement('tr');
+            panelRow.className = 'reprocess-options-row';
+            panelRow.dataset.batch = batch;
+            var panelCell = panelRow.insertCell();
+            panelCell.colSpan = reportColumns.length;
+
+            var panel = document.createElement('section');
+            panel.className = 'reprocess-panel';
+            var heading = document.createElement('h2');
+            heading.textContent = 'Reprocess Methods';
+            panel.appendChild(heading);
+
+            var grid = document.createElement('div');
+            grid.className = 'reprocess-grid';
+            var methodOptions = [
+                ['DR_OWASH', 'Only Wash'],
+                ['DR_EBP', 'Enzyme / Bio-Polish Treatment'],
+                ['DR_FT', 'Fixer Treatment'],
+                ['DR_LW', 'Levelling Wash'],
+                ['DR_RD', 'Re-Dyeing'],
+                ['DR_OTHERS', 'Others']
+            ];
+            var checkboxes = [];
+            var othersCheckbox = null;
+            var othersInput = null;
+
+            methodOptions.forEach(function(option) {
+                var methodCard = document.createElement('div');
+                methodCard.className = 'reprocess-method';
+                var label = document.createElement('label');
+                label.className = 'reprocess-option';
+                var checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.value = option[0];
+                checkbox.setAttribute('aria-label', option[1]);
+                label.appendChild(checkbox);
+                var labelText = document.createElement('span');
+                labelText.textContent = option[1];
+                label.appendChild(labelText);
+                methodCard.appendChild(label);
+                checkboxes.push(checkbox);
+
+                if (option[0] === 'DR_OTHERS') {
+                    othersCheckbox = checkbox;
+                    othersInput = document.createElement('input');
+                    othersInput.type = 'text';
+                    othersInput.className = 'reprocess-others-input';
+                    othersInput.maxLength = 500;
+                    othersInput.placeholder = 'Enter other reprocess method';
+                    othersInput.setAttribute('aria-label', 'Other reprocess method');
+                    othersInput.hidden = true;
+                    methodCard.appendChild(othersInput);
+                }
+                grid.appendChild(methodCard);
+            });
+            panel.appendChild(grid);
+
+            var errorMessage = document.createElement('p');
+            errorMessage.className = 'reprocess-error';
+            errorMessage.setAttribute('role', 'alert');
+            panel.appendChild(errorMessage);
+
+            var actions = document.createElement('div');
+            actions.className = 'reprocess-actions';
+            var confirmButton = document.createElement('button');
+            confirmButton.type = 'button';
+            confirmButton.className = 'btn btn-reprocess-confirm';
+            confirmButton.textContent = 'Confirm Dyeing Reprocess';
+            confirmButton.disabled = true;
+            var cancelButton = document.createElement('button');
+            cancelButton.type = 'button';
+            cancelButton.className = 'btn btn-reprocess-cancel';
+            cancelButton.textContent = 'Cancel';
+            actions.appendChild(confirmButton);
+            actions.appendChild(cancelButton);
+            panel.appendChild(actions);
+            panelCell.appendChild(panel);
+
+            function updateConfirmState() {
+                var hasSelection = checkboxes.some(function(input) {
+                    return input.checked;
+                });
+                var othersValid = !othersCheckbox.checked || othersInput.value.trim() !== '';
+                confirmButton.disabled = !hasSelection || !othersValid;
+            }
+
+            checkboxes.forEach(function(input) {
+                input.addEventListener('change', function() {
+                    if (input === othersCheckbox) {
+                        othersInput.hidden = !input.checked;
+                        if (!input.checked) othersInput.value = '';
+                    }
+                    updateConfirmState();
+                });
+            });
+            othersInput.addEventListener('input', updateConfirmState);
+            cancelButton.addEventListener('click', closeReprocessPanel);
+            confirmButton.addEventListener('click', function() {
+                if (confirmButton.disabled) return;
+                var selection = {
+                    methods: checkboxes.filter(function(input) {
+                        return input.checked;
+                    }).map(function(input) {
+                        return input.value;
+                    }),
+                    others_text: othersCheckbox.checked ? othersInput.value.trim() : ''
+                };
+                checkboxes.forEach(function(input) {
+                    input.disabled = true;
+                });
+                othersInput.disabled = true;
+                cancelButton.disabled = true;
+                startRedyeing(
+                    batch,
+                    selection,
+                    actionButton,
+                    confirmButton,
+                    cancelButton,
+                    checkboxes.concat([othersInput]),
+                    errorMessage,
+                    updateConfirmState
+                );
+            });
+
+            groupEndRow.parentNode.insertBefore(panelRow, groupEndRow.nextSibling);
+            activeReprocessPanel = panelRow;
+            checkboxes[0].focus();
+        }
 
         function renderReport(rows) {
             var body = document.getElementById('reportBody');
+            closeReprocessPanel();
             body.replaceChildren();
             document.getElementById('recordCount').textContent = rows.length + ' roll(s)';
             if (!rows.length) {
@@ -412,8 +536,10 @@ function dyeingReportEscape($value)
             });
 
             groups.forEach(function(group, groupKey) {
+                var groupEndRow = null;
                 group.forEach(function(row, index) {
                     var tr = body.insertRow();
+                    groupEndRow = tr;
                     tr.dataset.batch = String(group[0].BCARD || '');
                     tr.dataset.group = groupKey;
                     if (index === 0) {
@@ -428,7 +554,11 @@ function dyeingReportEscape($value)
                             : '<i class="fa-solid fa-print"></i> Print';
                         actionButton.addEventListener('click', function() {
                             if (isRedyeReport) {
-                                startRedyeing(String(group[0].BCARD || ''), actionButton);
+                                toggleReprocessOptions(
+                                    String(group[0].BCARD || ''),
+                                    actionButton,
+                                    groupEndRow
+                                );
                             } else {
                                 printBatch(groupKey);
                             }
