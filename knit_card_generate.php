@@ -243,11 +243,11 @@ if ($uid_col_chk && $uid_col_chk->num_rows === 0) {
     @$db->query("ALTER TABLE knit_card ADD COLUMN UID varchar(100) DEFAULT NULL AFTER UNAME");
 }
 
-$remarks_col_chk = $db->query("SHOW COLUMNS FROM knit_card LIKE 'REMARKS'");
-if (!$remarks_col_chk) {
-    $error = "Unable to check the knit_card REMARKS column: " . $db->error;
-} elseif ($remarks_col_chk->num_rows === 0 && !$db->query("ALTER TABLE knit_card ADD COLUMN REMARKS text DEFAULT NULL AFTER CATEGORY")) {
-    $error = "Unable to add REMARKS to knit_card: " . $db->error;
+try {
+    ensure_knit_card_remarks_columns($db);
+} catch (Throwable $remarksError) {
+    error_log('Knit Card remarks initialization failed: ' . $remarksError->getMessage());
+    $error = 'Could not initialize Knit Card remarks. Please contact the administrator.';
 }
 
 if ($remaining_qty <= 0) {
@@ -258,10 +258,16 @@ if ($remaining_qty <= 0) {
 // Fetch MCNO list for dropdown
 $mcno_list = [];
 $mcno_res = $db->query(
-    "SELECT DISTINCT TRIM(MCNO) AS MCNO
-     FROM knitting_mcno
-     WHERE MCNO IS NOT NULL AND TRIM(MCNO) <> ''
-     ORDER BY MCNO ASC"
+    "SELECT MCNO
+     FROM (
+        SELECT DISTINCT TRIM(MCNO) AS MCNO
+        FROM knitting_mcno
+        WHERE MCNO IS NOT NULL AND TRIM(MCNO) <> ''
+     ) AS machine_list
+     ORDER BY
+        SUBSTRING_INDEX(MCNO, '-', 1) ASC,
+        CAST(SUBSTRING_INDEX(MCNO, '-', -1) AS UNSIGNED) ASC,
+        MCNO ASC"
 );
 if ($mcno_res) {
     while ($mcno_row = $mcno_res->fetch_assoc()) {
@@ -282,6 +288,7 @@ if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST' &
     $raw_machines = isset($_POST['machine_no']) ? (array)$_POST['machine_no'] : (isset($_POST['MCNO']) ? (array)$_POST['MCNO'] : []);
     $raw_shifts   = isset($_POST['shift']) ? (array)$_POST['shift'] : (isset($_POST['SHIFT']) ? (array)$_POST['SHIFT'] : []);
     $raw_qtys     = isset($_POST['required_qty']) ? (array)$_POST['required_qty'] : (isset($_POST['REQ_QTY']) ? (array)$_POST['REQ_QTY'] : []);
+    $raw_kcremarks = isset($_POST['KCREMARKS']) ? (array)$_POST['KCREMARKS'] : [];
 
     $rows_data = [];
     $total_user_req_qty = 0.00;
@@ -291,6 +298,8 @@ if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST' &
         $mc  = isset($raw_machines[$i]) ? trim($raw_machines[$i]) : '';
         $sh  = $shift; // Always strictly auto real-time shift
         $qty = isset($raw_qtys[$i]) ? floatval($raw_qtys[$i]) : 0.0;
+        $kc_remarks_value = $raw_kcremarks[$i] ?? '';
+        $kc_remarks = is_scalar($kc_remarks_value) ? trim((string)$kc_remarks_value) : '';
 
         if (empty($mc)) {
             $error = "Row #" . ($i + 1) . ": Machine Number (M/C No) is required.";
@@ -308,7 +317,8 @@ if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST' &
         $rows_data[] = [
             'mcno'  => $mc,
             'shift' => $sh,
-            'qty'   => $qty
+            'qty'   => $qty,
+            'kcremarks' => $kc_remarks
         ];
         $total_user_req_qty += $qty;
     }
@@ -412,8 +422,8 @@ if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST' &
                         {$kc_prog_col}, PROGRAM_ROW_ID, KNITCARD, MCNO, QTY, PO_NUMBER, SONO, BUYER, STYLE, COLOR,
                         FGSM, FDIA, O_T, FTYPE, YTYPE, CUSTOMER, YCOUNT, SL, MCDIA,
                         FEEDER_PLAN, LOT, SHIFT, KNIT_MATERIAL_CODE, KNIT_M_DESCRIPTION, UNAME,
-                        UID, YBRAND, CATEGORY, REMARKS
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        UID, YBRAND, CATEGORY, REMARKS, KCREMARKS
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ");
 
                 if (!$ins) {
@@ -432,9 +442,10 @@ if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST' &
                     $r_mcno  = $row_item['mcno'];
                     $r_shift = $row_item['shift'];
                     $r_qty   = (float)$row_item['qty'];
+                    $r_kcremarks = $row_item['kcremarks'];
 
                     $ins->bind_param(
-                        $kc_prog_bind_type . 'issd' . str_repeat('s', 24),
+                        $kc_prog_bind_type . 'issd' . str_repeat('s', 25),
                         $kc_prog_insert_value,
                         $p_kptid,
                         $current_knitcard,
@@ -463,7 +474,8 @@ if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST' &
                         $p_uid,
                         $p_yarn_brand,
                         $p_category,
-                        $p_remarks
+                        $p_remarks,
+                        $r_kcremarks
                     );
 
                     if (!$ins->execute()) {
@@ -805,7 +817,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
         }
 
         .spec-item-box.remarks-spec-item {
-            grid-column: span 3;
+            grid-column: span 4;
             align-items: flex-start;
         }
 
@@ -933,8 +945,39 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
 
         .allocation-grid {
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
+            grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+            align-items: stretch;
             gap: 8px;
+        }
+        .allocation-fields-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 8px;
+        }
+        .allocation-fields-grid > div,
+        .allocation-remarks-field {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+        .allocation-grid .form-label-custom {
+            display: flex;
+            align-items: center;
+            min-height: 29px;
+        }
+        .allocation-grid .allocation-fields-grid .form-input-custom,
+        .allocation-fields-grid .mcno-trigger,
+        .allocation-remarks-field textarea {
+            width: 100%;
+            height: 78px !important;
+            min-height: 78px !important;
+            padding: 8px !important;
+            border: 1px solid #000000;
+            border-radius: 0 0 8px 8px;
+        }
+        .allocation-remarks-field textarea {
+            resize: vertical;
+            font: inherit;
         }
         .mcno-dropdown {
             position: relative;
@@ -1023,12 +1066,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
             color: #64748b;
             font-size: 12px;
         }
-        @media (max-width: 768px) {
-            .allocation-grid {
-                grid-template-columns: 1fr;
-            }
-        }
-
         .btn-remove-row {
             background: #ffffff;
             border: 1px solid #fecaca;
@@ -1373,6 +1410,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
         .alert { border-radius: 12px !important; }
         @media (max-width: 1100px) {
             .spec-grid-container { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+            .spec-item-box.remarks-spec-item { grid-column: span 3; }
         }
         @media (max-width: 800px) {
             .top-bar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
@@ -1384,6 +1422,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
                 justify-content: flex-start;
             }
             .spec-grid-container { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+            .allocation-grid,
+            .allocation-fields-grid {
+                grid-template-columns: 1fr;
+            }
         }
         @media (max-width: 600px) {
             body { padding: 12px; }
@@ -1409,10 +1451,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
             .metric-lbl { font-size: 9px; }
             .metric-val-blue, .metric-val-gray, .metric-val-green { font-size: 18px; }
             .spec-grid-container { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+            .spec-item-box.remarks-spec-item { grid-column: 1 / -1; }
             .spec-item-box { min-height: 58px; padding: 0 8px 8px; }
             .workspace-card { padding: 12px; border-radius: 13px; }
             .card-header-custom { align-items: flex-start; }
-            .allocation-grid { grid-template-columns: 1fr; gap: 12px; }
+            .allocation-grid { gap: 12px; }
+            .allocation-fields-grid { gap: 10px; }
             .allocation-summary-box { padding: 12px; }
             .bottom-actions { bottom: 8px; gap: 8px; padding: 9px; }
             .btn-cancel { flex: 0 0 auto; }
@@ -1420,7 +1464,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
         }
         @media (max-width: 380px) {
             .metrics-grid-container, .spec-grid-container { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-            .spec-item-box.remarks-spec-item { grid-column: span 2; }
             .spec-box-value { font-size: 11px; }
             .bottom-actions { position: static; flex-direction: column-reverse; }
             .btn-cancel, .btn-submit { width: 100%; }
@@ -1612,7 +1655,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
                         </div>
                     </div>
                     <div class="spec-item-box remarks-spec-item">
-                        <div class="spec-box-head">Remarks</div>
+                        <div class="spec-box-head">PROGRAM REMARKS</div>
                         <div class="spec-box-value"><?php echo htmlspecialchars(trim((string) $p_remarks) !== '' ? trim((string) $p_remarks) : 'N/A'); ?></div>
                     </div>
                 </div>
@@ -1640,21 +1683,27 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
                             </button>
                         </div>
                         <div class="allocation-grid">
-                            <div>
-                                <label class="form-label-custom required-label">Machine (M/C NO)</label>
-                                <div class="mcno-dropdown-host"></div>
-                            </div>
-                            <div>
-                                <label class="form-label-custom">Shift</label>
-                                <input type="hidden" name="shift[]" value="<?php echo $shift; ?>">
-                                <div class="form-input-custom bg-light fw-bold text-primary d-flex align-items-center justify-content-between">
-                                    <span>Shift <?php echo $shift; ?></span>
-                                    <span class="badge bg-primary text-white" style="font-size: 10px; font-weight:700;">Auto Real-time</span>
+                            <div class="allocation-fields-grid">
+                                <div>
+                                    <label class="form-label-custom required-label">Machine (M/C NO)</label>
+                                    <div class="mcno-dropdown-host"></div>
+                                </div>
+                                <div>
+                                    <label class="form-label-custom">Shift</label>
+                                    <input type="hidden" name="shift[]" value="<?php echo $shift; ?>">
+                                    <div class="form-input-custom bg-light fw-bold text-primary d-flex align-items-center justify-content-between">
+                                        <span>Shift <?php echo $shift; ?></span>
+                                        <span class="badge bg-primary text-white" style="font-size: 10px; font-weight:700;">Auto Real-time</span>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="form-label-custom required-label">Card Quantity</label>
+                                    <input type="text" inputmode="decimal" pattern="[0-9]+([.][0-9]{1,3})?" name="required_qty[]" class="form-input-custom row-qty" value="" required placeholder="Enter QTY">
                                 </div>
                             </div>
-                            <div>
-                                <label class="form-label-custom required-label">Card Quantity (KG)</label>
-                                <input type="text" inputmode="decimal" pattern="[0-9]+([.][0-9]{1,3})?" name="required_qty[]" class="form-input-custom row-qty" value="" required placeholder="Enter QTY">
+                            <div class="allocation-remarks-field">
+                                <label class="form-label-custom">Knit Card Remarks</label>
+                                <textarea name="KCREMARKS[]" rows="3" maxlength="5000" placeholder="Please Enter Knit Card Remarks"></textarea>
                             </div>
                         </div>
                     </div>
@@ -1912,21 +1961,27 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
                             </button>
                         </div>
                         <div class="allocation-grid">
-                            <div>
-                                <label class="form-label-custom required-label">Machine (M/C NO)</label>
-                                <div class="mcno-dropdown-host"></div>
-                            </div>
-                            <div>
-                                <label class="form-label-custom">Shift</label>
-                                <input type="hidden" name="shift[]" value="${defaultShift}">
-                                <div class="form-input-custom bg-light fw-bold text-primary d-flex align-items-center justify-content-between">
-                                    <span>Shift ${defaultShift}</span>
-                                    <span class="badge bg-primary text-white" style="font-size: 10px; font-weight:700;">Auto Real-time</span>
+                            <div class="allocation-fields-grid">
+                                <div>
+                                    <label class="form-label-custom required-label">Machine (M/C NO)</label>
+                                    <div class="mcno-dropdown-host"></div>
+                                </div>
+                                <div>
+                                    <label class="form-label-custom">Shift</label>
+                                    <input type="hidden" name="shift[]" value="${defaultShift}">
+                                    <div class="form-input-custom bg-light fw-bold text-primary d-flex align-items-center justify-content-between">
+                                        <span>Shift ${defaultShift}</span>
+                                        <span class="badge bg-primary text-white" style="font-size: 10px; font-weight:700;">Auto Real-time</span>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="form-label-custom required-label">Card Quantity</label>
+                                    <input type="text" inputmode="decimal" pattern="[0-9]+([.][0-9]{1,3})?" name="required_qty[]" class="form-input-custom row-qty" value="" required placeholder="Enter quantity">
                                 </div>
                             </div>
-                            <div>
-                                <label class="form-label-custom required-label">Card Quantity (KG)</label>
-                                <input type="text" inputmode="decimal" pattern="[0-9]+([.][0-9]{1,3})?" name="required_qty[]" class="form-input-custom row-qty" value="" required placeholder="Enter quantity">
+                            <div class="allocation-remarks-field">
+                                <label class="form-label-custom">Knit Card Remarks</label>
+                                <textarea name="KCREMARKS[]" rows="3" maxlength="5000" placeholder="Please Enter Knit Card Remarks"></textarea>
                             </div>
                         </div>
                     `;

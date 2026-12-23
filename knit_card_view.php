@@ -9,10 +9,11 @@ if (!isset($_SESSION['username'])) {
 }
 try {
     ensure_knit_card_program_row_column($db);
+    ensure_knit_card_remarks_columns($db);
 } catch (Throwable $error) {
-    error_log('Knit Card view row-reference initialization failed: ' . $error->getMessage());
+    error_log('Knit Card view schema initialization failed: ' . $error->getMessage());
     http_response_code(500);
-    exit('Could not initialize Knit Card row references. Please contact the administrator.');
+    exit('Could not initialize Knit Card data. Please contact the administrator.');
 }
 
 $raw_ids = '';
@@ -306,6 +307,7 @@ foreach ($cards_list as $card) {
     $val_ycount       = !empty($card['YCOUNT']) ? $card['YCOUNT'] : ($card['prog_ycount'] ?? 'N/A');
     $val_ybrand       = !empty($card['YBRAND']) ? $card['YBRAND'] : ($card['prog_ybrand'] ?? 'N/A');
     $val_remarks      = !empty($card['REMARKS']) ? $card['REMARKS'] : ($card['prog_remarks'] ?? 'N/A');
+    $val_kcremarks    = !empty($card['KCREMARKS']) ? $card['KCREMARKS'] : 'N/A';
     $val_lot          = !empty($card['LOT']) ? $card['LOT'] : 'N/A';
     $val_fgsm         = !empty($card['FGSM']) ? $card['FGSM'] : (!empty($card['prog_fgsm']) ? $card['prog_fgsm'] : 'N/A');
     $val_fdia         = !empty($card['FDIA']) ? $card['FDIA'] : (!empty($card['prog_fdia']) ? $card['prog_fdia'] : 'N/A');
@@ -336,6 +338,7 @@ foreach ($cards_list as $card) {
         'val_ycount'    => $val_ycount,
         'val_ybrand'    => $val_ybrand,
         'val_remarks'   => $val_remarks,
+        'val_kcremarks' => $val_kcremarks,
         'val_lot'       => $val_lot,
         'val_fgsm'      => $val_fgsm,
         'val_fdia'      => $val_fdia,
@@ -836,7 +839,10 @@ foreach ($cards_data as $fi => $fc) {
                                 <td><span class="tag-lbl">Feeder:</span> <span class="tag-val"><?php echo htmlspecialchars($c['val_feeder']); ?></span></td>
                             </tr>
                             <tr>
-                                <td colspan="2"><span class="tag-lbl">Remarks:</span> <span class="tag-val"><?php echo htmlspecialchars($c['val_remarks']); ?></span></td>
+                                <td colspan="2"><span class="tag-lbl">PROGRAM REMARKS:</span> <span class="tag-val"><?php echo htmlspecialchars($c['val_remarks']); ?></span></td>
+                            </tr>
+                            <tr>
+                                <td colspan="2"><span class="tag-lbl">Knit Card Remarks:</span> <span class="tag-val"><?php echo htmlspecialchars($c['val_kcremarks']); ?></span></td>
                             </tr>
                         </table>
                     </div>

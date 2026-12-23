@@ -213,15 +213,7 @@ try {
         throw new RuntimeException('Unable to add the Knit Card UID column.');
     }
 
-    $remarksResult = $db->query("SHOW COLUMNS FROM knit_card LIKE 'REMARKS'");
-    if (!$remarksResult) {
-        throw new RuntimeException('Unable to inspect the Knit Card remarks column.');
-    }
-    $hasRemarks = $remarksResult->num_rows > 0;
-    $remarksResult->free();
-    if (!$hasRemarks && !$db->query('ALTER TABLE knit_card ADD COLUMN REMARKS text DEFAULT NULL AFTER CATEGORY')) {
-        throw new RuntimeException('Unable to add the Knit Card remarks column.');
-    }
+    ensure_knit_card_remarks_columns($db);
 
     if (!$db->begin_transaction()) {
         throw new RuntimeException('Unable to start the Knit Card update transaction.');
@@ -344,13 +336,13 @@ try {
             {$programColumn}, PROGRAM_ROW_ID, KNITCARD, MCNO, QTY, PO_NUMBER, SONO, BUYER, STYLE, COLOR,
             FGSM, FDIA, O_T, FTYPE, YTYPE, CUSTOMER, YCOUNT, SL, MCDIA,
             FEEDER_PLAN, LOT, SHIFT, KNIT_MATERIAL_CODE, KNIT_M_DESCRIPTION, UNAME,
-            UID, YBRAND, CATEGORY, REMARKS
+            UID, YBRAND, CATEGORY, REMARKS, KCREMARKS
         )
         SELECT
             {$programColumn}, PROGRAM_ROW_ID, ?, MCNO, ?, PO_NUMBER, SONO, BUYER, STYLE, COLOR,
             FGSM, FDIA, O_T, FTYPE, YTYPE, CUSTOMER, YCOUNT, SL, MCDIA,
             FEEDER_PLAN, LOT, SHIFT, KNIT_MATERIAL_CODE, KNIT_M_DESCRIPTION, ?,
-            ?, YBRAND, CATEGORY, REMARKS
+            ?, YBRAND, CATEGORY, REMARKS, KCREMARKS
         FROM knit_card
         WHERE KCTID = ?"
     );

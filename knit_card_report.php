@@ -7,6 +7,14 @@ if (!isset($_SESSION['username'])) {
     exit();
 }
 
+try {
+    ensure_knit_card_remarks_columns($db);
+} catch (Throwable $error) {
+    error_log('Knit Card report schema initialization failed: ' . $error->getMessage());
+    http_response_code(500);
+    exit('Could not initialize Knit Card remarks. Please contact the administrator.');
+}
+
 $search_filter = isset($_GET['search']) && is_scalar($_GET['search']) ? trim((string)$_GET['search']) : '';
 
 // Ensure UID column exists in knit_card (auto-heal for imported DBs)
@@ -660,7 +668,8 @@ $page_rows = $rows_array;
                             <th>Yarn Count</th>
                             <th>Yarn Brand</th>
                             <th>Lot No</th>
-                            <th>Remarks</th>
+                            <th>Program Remarks</th>
+                            <th>Knit Card Remarks</th>
                             <th class="text-nowrap">Card Creation</th>
                         </tr>
                     </thead>
@@ -706,6 +715,7 @@ $page_rows = $rows_array;
                                     <td><?php echo htmlspecialchars($row['YBRAND'] ?? ''); ?></td>
                                     <td><?php echo htmlspecialchars($row['LOT'] ?? ''); ?></td>
                                     <td><?php echo htmlspecialchars(!empty($row['REMARKS']) ? $row['REMARKS'] : ($row['prog_remarks'] ?? '')); ?></td>
+                                    <td><?php echo htmlspecialchars($row['KCREMARKS'] ?? ''); ?></td>
                                     <td>
                                         <?php
                                         $card_creator = trim((string)($row['UNAME'] ?? ''));
@@ -716,7 +726,7 @@ $page_rows = $rows_array;
                             <?php endforeach; ?>
                         <?php else: ?>
                             <tr>
-                                <td colspan="23" class="text-center py-5 text-muted">
+                                <td colspan="24" class="text-center py-5 text-muted">
                                     <i class="fa-solid fa-folder-open fa-3x mb-3 text-secondary d-block"></i>
                                     <h6 class="fw-bold">No Knit Cards Found</h6>
                                     <p class="small mb-0">Try clearing your search filters or generate a new card from the Knitting Programs page.</p>

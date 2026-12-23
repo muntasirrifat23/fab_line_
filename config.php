@@ -284,6 +284,42 @@ if (!function_exists('ensure_knit_card_program_row_column')) {
     }
 }
 
+if (!function_exists('ensure_knit_card_remarks_columns')) {
+    function ensure_knit_card_remarks_columns($database_conn = null) {
+        global $db;
+        $conn = $database_conn ?: $db;
+        if (!$conn) {
+            throw new RuntimeException('Database connection is unavailable.');
+        }
+
+        $remarksResult = mysqli_query($conn, "SHOW COLUMNS FROM knit_card LIKE 'REMARKS'");
+        if (!$remarksResult) {
+            throw new RuntimeException('Could not inspect Knit Card program remarks: ' . mysqli_error($conn));
+        }
+        $hasRemarks = mysqli_num_rows($remarksResult) > 0;
+        mysqli_free_result($remarksResult);
+        if (!$hasRemarks && !mysqli_query(
+            $conn,
+            'ALTER TABLE knit_card ADD COLUMN REMARKS text DEFAULT NULL AFTER CATEGORY'
+        )) {
+            throw new RuntimeException('Could not add Knit Card program remarks: ' . mysqli_error($conn));
+        }
+
+        $kcRemarksResult = mysqli_query($conn, "SHOW COLUMNS FROM knit_card LIKE 'KCREMARKS'");
+        if (!$kcRemarksResult) {
+            throw new RuntimeException('Could not inspect Knit Card remarks: ' . mysqli_error($conn));
+        }
+        $hasKcRemarks = mysqli_num_rows($kcRemarksResult) > 0;
+        mysqli_free_result($kcRemarksResult);
+        if (!$hasKcRemarks && !mysqli_query(
+            $conn,
+            'ALTER TABLE knit_card ADD COLUMN KCREMARKS text DEFAULT NULL AFTER REMARKS'
+        )) {
+            throw new RuntimeException('Could not add KCREMARKS to knit_card: ' . mysqli_error($conn));
+        }
+    }
+}
+
 if (!function_exists('can_access_knit_card_transfer')) {
     function can_access_knit_card_transfer($session = null) {
         $session = is_array($session) ? $session : (isset($_SESSION) ? $_SESSION : []);
