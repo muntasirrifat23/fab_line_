@@ -258,7 +258,7 @@
   <div class="container">
     <form method="post">
       <div class="row">
-        <div class="col"><img src="image/fabline.jpg" alt="FabLine Logo"></div>
+        <div class="col"><img src="image/fabline.jpeg" alt="FabLine Logo"></div>
         <div class="col">
           <div class="hide-md-lg"></div>
           <input type="text" name="username" id="uname" placeholder="User ID / Operator ID" required>
