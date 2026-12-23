@@ -496,7 +496,9 @@ $rows_array = $all_rows;
         }
 
         .top-banner {
-            position: relative;
+            position: sticky;
+            top: 0;
+            z-index: 30;
             background: linear-gradient(135deg, var(--header-from) 0%, var(--header-mid) 50%, var(--header-to) 100%);
             color: white;
             padding: 12px 18px;
@@ -572,6 +574,9 @@ $rows_array = $all_rows;
            SEARCH & FILTER PANEL
         ═══════════════════════════════════════════ */
         .search-panel {
+            position: sticky;
+            top: var(--knit-search-sticky-top, 60px);
+            z-index: 29;
             background: #ffffff;
             border-radius: 10px;
             padding: 8px 12px !important;
@@ -659,7 +664,7 @@ $rows_array = $all_rows;
             padding: 10px 12px;
             box-shadow: var(--card-shadow);
             border: 1px solid #e2e8f0;
-            overflow: hidden;
+            overflow: visible;
         }
 
         .custom-table { width: 100%; border-collapse: separate; border-spacing: 0; }
@@ -738,6 +743,10 @@ $rows_array = $all_rows;
 
         .table-responsive {
             overflow: auto;
+            position: sticky;
+            top: var(--knit-table-content-sticky-top, 150px);
+            z-index: 10;
+            max-height: var(--knit-table-scroll-height, 70vh);
             -webkit-overflow-scrolling: touch;
             border-radius: 8px;
         }
@@ -746,6 +755,9 @@ $rows_array = $all_rows;
            TABLE HEADER (STICKY TITLE + PAGE NUMBER)
         ═══════════════════════════════════════════ */
         .table-head {
+            position: sticky;
+            top: var(--knit-table-title-sticky-top, 120px);
+            z-index: 20;
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -754,6 +766,7 @@ $rows_array = $all_rows;
             padding: 2px 2px 10px;
             margin-bottom: 8px;
             border-bottom: 1px solid #f1f5f9;
+            background: #ffffff;
         }
         .table-title {
             display: inline-flex;
@@ -764,6 +777,18 @@ $rows_array = $all_rows;
             color: #0f172a;
         }
         .table-title i { color: #2563eb; }
+
+        .long-text-cell {
+            width: 160px;
+            min-width: 140px;
+            max-width: 180px;
+            white-space: normal;
+        }
+        .long-text-content {
+            white-space: normal;
+            overflow-wrap: anywhere;
+            line-height: 1.4;
+        }
 
         .row-actions {
             display: flex;
@@ -957,14 +982,14 @@ $rows_array = $all_rows;
                                     <td class="text-nowrap"><?php echo htmlspecialchars($p_ytype ?: 'N/A'); ?></td>
                                     <td class="text-nowrap"><?php echo htmlspecialchars($p_ycount ?: 'N/A'); ?></td>
                                     <td class="text-nowrap"><?php echo htmlspecialchars($p_ybrand ?: 'N/A'); ?></td>
-                                    <td class="text-nowrap"><?php echo htmlspecialchars($p_lot ?: 'N/A'); ?></td>
+                                    <td class="long-text-cell"><div class="long-text-content"><?php echo htmlspecialchars($p_lot ?: 'N/A'); ?></div></td>
                                     <td class="text-nowrap"><?php echo htmlspecialchars($p_ot ?: 'N/A'); ?></td>
                                     <td class="text-nowrap"><?php echo htmlspecialchars($p_mcdia ?: 'N/A'); ?></td>
                                     <td class="text-nowrap"><?php echo htmlspecialchars($p_fdia ?: 'N/A'); ?></td>
                                     <td class="text-nowrap"><?php echo htmlspecialchars($p_fgsm ?: 'N/A'); ?></td>
                                     <td class="text-nowrap"><?php echo htmlspecialchars($p_sl ?: 'N/A'); ?></td>
-                                    <td class="text-nowrap"><?php echo htmlspecialchars($p_feeder_plan ?: 'N/A'); ?></td>
-                                    <td class="text-nowrap"><?php echo htmlspecialchars($p_remarks ?: 'N/A'); ?></td>
+                                    <td class="long-text-cell"><div class="long-text-content"><?php echo htmlspecialchars($p_feeder_plan ?: 'N/A'); ?></div></td>
+                                    <td class="long-text-cell"><div class="long-text-content"><?php echo htmlspecialchars($p_remarks ?: 'N/A'); ?></div></td>
                                     <td class="text-nowrap"><?php echo htmlspecialchars($p_category ?: 'N/A'); ?></td>
                                 </tr>
                             <?php endforeach; ?>
@@ -988,6 +1013,40 @@ $rows_array = $all_rows;
     <script src="js/bootstrap.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script>
+        (function () {
+            var banner = document.querySelector('.top-banner');
+            var search = document.querySelector('.search-panel');
+            var tablePanel = document.querySelector('.table-panel');
+            var tableHead = document.querySelector('.table-head');
+            var tableScroller = document.querySelector('.table-responsive');
+            if (!banner || !search || !tablePanel || !tableHead || !tableScroller) return;
+
+            function cssPixels(element, property) {
+                return parseFloat(window.getComputedStyle(element)[property]) || 0;
+            }
+
+            function updateStickyLayout() {
+                var searchTop = banner.offsetHeight + cssPixels(banner, 'marginBottom');
+                var tableTitleTop = searchTop + search.offsetHeight
+                    + cssPixels(search, 'marginBottom')
+                    + cssPixels(tablePanel, 'paddingTop');
+                var tableContentTop = tableTitleTop + tableHead.offsetHeight
+                    + cssPixels(tableHead, 'marginBottom');
+
+                document.documentElement.style.setProperty('--knit-search-sticky-top', searchTop + 'px');
+                document.documentElement.style.setProperty('--knit-table-title-sticky-top', tableTitleTop + 'px');
+                document.documentElement.style.setProperty('--knit-table-content-sticky-top', tableContentTop + 'px');
+                document.documentElement.style.setProperty(
+                    '--knit-table-scroll-height',
+                    Math.max(180, window.innerHeight - tableContentTop - 24) + 'px'
+                );
+            }
+
+            updateStickyLayout();
+            window.addEventListener('resize', updateStickyLayout);
+            window.addEventListener('load', updateStickyLayout);
+        })();
+
         var generationSuccessMessage = <?php echo json_encode($knit_card_generation_success, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT); ?>;
         if (generationSuccessMessage) {
             if (typeof Swal !== 'undefined') {
