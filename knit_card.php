@@ -789,6 +789,22 @@ $rows_array = $all_rows;
             overflow-wrap: anywhere;
             line-height: 1.4;
         }
+        .program-long-text-cell {
+            width: 360px;
+            min-width: 340px;
+            max-width: 400px;
+        }
+        .lot-number-cell {
+            width: 300px;
+            min-width: 280px;
+            max-width: 340px;
+        }
+        .long-text-content.max-three-lines {
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 3;
+            overflow: hidden;
+        }
 
         .row-actions {
             display: flex;
@@ -982,14 +998,14 @@ $rows_array = $all_rows;
                                     <td class="text-nowrap"><?php echo htmlspecialchars($p_ytype ?: 'N/A'); ?></td>
                                     <td class="text-nowrap"><?php echo htmlspecialchars($p_ycount ?: 'N/A'); ?></td>
                                     <td class="text-nowrap"><?php echo htmlspecialchars($p_ybrand ?: 'N/A'); ?></td>
-                                    <td class="long-text-cell"><div class="long-text-content"><?php echo htmlspecialchars($p_lot ?: 'N/A'); ?></div></td>
+                                    <td class="long-text-cell lot-number-cell"><div class="long-text-content max-three-lines" title="<?php echo htmlspecialchars($p_lot ?: 'N/A', ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($p_lot ?: 'N/A'); ?></div></td>
                                     <td class="text-nowrap"><?php echo htmlspecialchars($p_ot ?: 'N/A'); ?></td>
                                     <td class="text-nowrap"><?php echo htmlspecialchars($p_mcdia ?: 'N/A'); ?></td>
                                     <td class="text-nowrap"><?php echo htmlspecialchars($p_fdia ?: 'N/A'); ?></td>
                                     <td class="text-nowrap"><?php echo htmlspecialchars($p_fgsm ?: 'N/A'); ?></td>
                                     <td class="text-nowrap"><?php echo htmlspecialchars($p_sl ?: 'N/A'); ?></td>
-                                    <td class="long-text-cell"><div class="long-text-content"><?php echo htmlspecialchars($p_feeder_plan ?: 'N/A'); ?></div></td>
-                                    <td class="long-text-cell"><div class="long-text-content"><?php echo htmlspecialchars($p_remarks ?: 'N/A'); ?></div></td>
+                                    <td class="long-text-cell program-long-text-cell"><div class="long-text-content max-three-lines" title="<?php echo htmlspecialchars($p_feeder_plan ?: 'N/A', ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($p_feeder_plan ?: 'N/A'); ?></div></td>
+                                    <td class="long-text-cell program-long-text-cell"><div class="long-text-content max-three-lines" title="<?php echo htmlspecialchars($p_remarks ?: 'N/A', ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($p_remarks ?: 'N/A'); ?></div></td>
                                     <td class="text-nowrap"><?php echo htmlspecialchars($p_category ?: 'N/A'); ?></td>
                                 </tr>
                             <?php endforeach; ?>

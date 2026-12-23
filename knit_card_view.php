@@ -1095,8 +1095,8 @@ foreach ($cards_data as $fi => $fc) {
                 iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
                 document.body.appendChild(iframe);
 
-                // Place cards in pairs on A4 pages, leaving a 3/4-inch top margin.
-                var pageBottom = 297 - TAG_PAGE_MARGIN_MM;
+                // Move any unused page height into the gap between each pair.
+                var pageBottom = 297;
                 var pagesHtml = '';
                 var pageTop = images.length > 1 ? TAG_MULTI_PRINT_TOP_MM : TAG_PRINT_TOP_MM;
                 var availableHeight = pageBottom - pageTop;
@@ -1120,8 +1120,8 @@ foreach ($cards_data as $fi => $fc) {
 
                     if (images[pageIndex + 1]) {
                         var secondCard = images[pageIndex + 1];
-                        var secondTopMm = pageTop + firstHeightMm + TAG_GAP_MM;
                         var secondHeightMm = secondCard.heightMm * printScale;
+                        var secondTopMm = pageBottom - secondHeightMm;
                         pageImgs +=
                             '<img src="' + secondCard.src + '" alt="Knit Tag Card" style="top:' + secondTopMm.toFixed(2) + 'mm;left:' + cardLeftMm.toFixed(2) + 'mm;width:' + cardWidthMm.toFixed(2) + 'mm;height:' + secondHeightMm.toFixed(2) + 'mm;" />';
                     }
