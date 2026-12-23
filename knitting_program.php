@@ -1126,11 +1126,11 @@
         <!-- SEARCH -->
         <div class="card-unified">
             <div class="search-controls">
-                <input type="text" id="bookingInput" placeholder="Please Enter PO Number">
+                <input type="text" id="bookingInput" placeholder="Please Enter PO Number or SONO">
                 <button class="btn-search" id="searchBtn"><i class="fa-solid fa-magnifying-glass me-1"></i>Search</button>
                 <button class="btn-clear" id="clearBtn"><i class="fa-solid fa-rotate-left me-1"></i>Clear</button>
             </div>
-            <div class="error-message" id="searchError"><i class="fa-solid fa-circle-exclamation me-1"></i>Not available PO number</div>
+            <div class="error-message" id="searchError"><i class="fa-solid fa-circle-exclamation me-1"></i>Not available PO Number or SONO</div>
         </div>
 
         <!-- FORM CONTAINER -->
@@ -1350,12 +1350,12 @@
 
                         } else {
                             $('#formContainer').addClass('hidden');
-                            showPageAlert(resp.error || 'Not available PO number', 'error', 5000);
+                            showPageAlert(resp.error || 'Not available PO Number or SONO', 'error', 5000);
                         }
                     },
                     error: function() {
                         $('#formContainer').addClass('hidden');
-                        showPageAlert('Not available PO number', 'error', 5000);
+                        showPageAlert('Not available PO Number or SONO', 'error', 5000);
                     },
                     complete: function() {
                         $('#searchBtn').prop('disabled', false).html('<i class="fa-solid fa-magnifying-glass me-1"></i>Search');

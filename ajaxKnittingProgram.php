@@ -210,6 +210,7 @@ if ($search === '') {
 }
 
 $s = mysqli_real_escape_string($db, $search);
+$bookingSearch = $search;
 
 
 $progQuery = "SELECT * FROM knitting_program WHERE PROGRAM_NO = '$s' OR KPTID = '$s' LIMIT 1";
@@ -297,6 +298,78 @@ if (!$result) {
     exit();
 }
 
+if (mysqli_num_rows($result) === 0) {
+    mysqli_free_result($result);
+    $sonoQuery = "SELECT DISTINCT TRIM(PO_NUMBER) AS PO_NUMBER
+                  FROM knitting_input
+                  WHERE TRIM(COALESCE(SONO, '')) = '$s'
+                    AND PO_NUMBER IS NOT NULL
+                    AND TRIM(PO_NUMBER) <> ''
+                  ORDER BY PO_NUMBER
+                  LIMIT 2";
+    $sonoResult = mysqli_query($db, $sonoQuery);
+    if (!$sonoResult) {
+        http_response_code(500);
+        echo json_encode([
+            'success' => false,
+            'error' => 'Unable to search knitting data by SONO: ' . mysqli_error($db)
+        ]);
+        exit();
+    }
+
+    $matchedBookings = [];
+    while ($sonoRow = mysqli_fetch_assoc($sonoResult)) {
+        $matchedBookings[] = trim((string)$sonoRow['PO_NUMBER']);
+    }
+    mysqli_free_result($sonoResult);
+
+    if (count($matchedBookings) > 1) {
+        echo json_encode([
+            'success' => false,
+            'error' => 'This SONO is linked to multiple PO numbers. Please search using a PO Number.'
+        ]);
+        exit();
+    }
+
+    if (!$matchedBookings) {
+        echo json_encode([
+            'success' => false,
+            'error' => 'No data found for PO Number or SONO: ' . $search
+        ]);
+        exit();
+    }
+
+    $bookingSearch = $matchedBookings[0];
+    $s = mysqli_real_escape_string($db, $bookingSearch);
+    $query = "SELECT
+            PO_NUMBER,
+            BUYER,
+            SONO,
+            STYLE,
+            COLOR,
+            CUSTOMER,
+            YARN_TYPE,
+            FABRICS_TYPE,
+            FINISH_GSM,
+            FINISH_DIA,
+            OPEN_TUBE,
+            KNIT_MATERIAL_CODE,
+            KNIT_M_DESCRIPTION,
+            QTY,
+            BUDAT
+        FROM knitting_input
+        WHERE PO_NUMBER = '$s'";
+    $result = mysqli_query($db, $query);
+    if (!$result) {
+        http_response_code(500);
+        echo json_encode([
+            'success' => false,
+            'error' => 'Query error: ' . mysqli_error($db)
+        ]);
+        exit();
+    }
+}
+
 $allData = [];
 $descriptions = [];
 $firstRow = null;
@@ -340,7 +413,7 @@ $response = [
 $allocated = 0;
 try {
     list($allocatedByDesc, $allocatedByDescColor) =
-        loadKnittingProgramAllocations($db, $search);
+        loadKnittingProgramAllocations($db, $bookingSearch);
     $allocated = array_sum($allocatedByDesc);
 } catch (Throwable $error) {
     http_response_code(500);
