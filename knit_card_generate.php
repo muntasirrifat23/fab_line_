@@ -1502,12 +1502,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
             <div class="top-bar-title-wrap">
                 <h1>Generate Knit Card <span>(<?php echo htmlspecialchars(!empty($prog['PROGRAM_NO']) ? $prog['PROGRAM_NO'] : $p_kptid); ?>)</span></h1>
             </div>
-            <div class="header-operator">
-                <div class="header-operator-item">
-                    <span class="header-operator-label">Operator</span>
-                    <span class="header-operator-value"><?php echo htmlspecialchars(($operator_name ?: 'Unavailable') . ($operator_id !== '' ? ' (' . $operator_id . ')' : '')); ?></span>
-                </div>
-            </div>
         </div>
 
         <!-- ═══ ERROR DISPLAY ═══ -->

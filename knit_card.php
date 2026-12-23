@@ -871,6 +871,7 @@ $rows_array = $all_rows;
                             <th class="text-nowrap">GSM</th>
                             <th class="text-nowrap">SL/VDQ</th>
                             <th class="text-nowrap">Feeder Plan</th>
+                            <th class="text-nowrap">Program Remarks</th>
                             <th class="text-nowrap">Category</th>
                         </tr>
                     </thead>
@@ -897,6 +898,7 @@ $rows_array = $all_rows;
                                 $p_sl          = $row['SL']          ?? '';
                                 $p_fgsm        = $row['FGSM']        ?? '';
                                 $p_feeder_plan = $row['FEEDER_PLAN'] ?? '';
+                                $p_remarks     = $row['REMARKS']     ?? '';
                                 $p_category    = $row['CATEGORY']    ?? '';
                                 $p_card_id     = $row['card_id'] ?? '';
                                 $prog_total_qty = floatval($row['QTY'] ?? 0);
@@ -962,12 +964,13 @@ $rows_array = $all_rows;
                                     <td class="text-nowrap"><?php echo htmlspecialchars($p_fgsm ?: 'N/A'); ?></td>
                                     <td class="text-nowrap"><?php echo htmlspecialchars($p_sl ?: 'N/A'); ?></td>
                                     <td class="text-nowrap"><?php echo htmlspecialchars($p_feeder_plan ?: 'N/A'); ?></td>
+                                    <td class="text-nowrap"><?php echo htmlspecialchars($p_remarks ?: 'N/A'); ?></td>
                                     <td class="text-nowrap"><?php echo htmlspecialchars($p_category ?: 'N/A'); ?></td>
                                 </tr>
                             <?php endforeach; ?>
                         <?php else: ?>
                             <tr>
-                                <td colspan="23" class="text-center py-5 text-muted">
+                                <td colspan="24" class="text-center py-5 text-muted">
                                     <i class="fa-solid fa-folder-open fa-3x mb-3 text-secondary d-block"></i>
                                     <h6 class="fw-bold">No Knitting Programs Found</h6>
                                     <p class="small mb-0">Try adjusting your filters or click "New Program" to add an entry.</p>

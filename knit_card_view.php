@@ -316,6 +316,8 @@ foreach ($cards_list as $card) {
     $val_feeder       = !empty($card['FEEDER_PLAN']) ? $card['FEEDER_PLAN'] : ($card['prog_feeder_plan'] ?? 'N/A');
     $val_qty          = number_format(floatval($card['QTY'] ?? 0), 3) . ' KG';
     $val_category     = !empty($card['CATEGORY']) ? $card['CATEGORY'] : (!empty($card['prog_category']) ? $card['prog_category'] : 'N/A');
+    $val_prepared_by  = trim((string)($card['UNAME'] ?? ''));
+    $val_prepared_by  = $val_prepared_by !== '' ? $val_prepared_by : 'N/A';
 
     $cards_data[] = [
         'card_id'       => $card_id,
@@ -347,6 +349,7 @@ foreach ($cards_list as $card) {
         'val_feeder'    => $val_feeder,
         'val_qty'       => $val_qty,
         'val_category'  => $val_category,
+        'val_prepared_by' => $val_prepared_by,
     ];
 }
 
@@ -473,6 +476,9 @@ foreach ($cards_data as $fi => $fc) {
         .card-preview-viewport {
             width: 100%;
             overflow-x: auto;
+        }
+        .card-signature-row {
+            display: none;
         }
 
         /* ═══ KNIT TAG CARD (fixed 660px design; printed/downloaded at 190mm wide) ═══ */
@@ -693,9 +699,10 @@ foreach ($cards_data as $fi => $fc) {
             body.print-only > *:not(.print-target) { display: none !important; }
             body.print-only .card-unit-wrapper.print-target {
                 display: block !important;
+                position: relative;
                 width: 210mm;
                 max-width: none;
-                height: 296mm;
+                height: 297mm;
                 margin: 0;
                 padding: 25.4mm 0 0 10mm;
                 break-after: page;
@@ -710,6 +717,34 @@ foreach ($cards_data as $fi => $fc) {
                 min-width: 190mm !important;
                 max-width: 190mm !important;
                 margin: 0;
+            }
+            body.print-only .card-unit-wrapper.print-target .card-signature-row {
+                position: absolute;
+                right: 10mm;
+                bottom: 25.4mm;
+                left: 10mm;
+                display: grid;
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+                gap: 8mm;
+                color: #000000;
+                text-align: center;
+            }
+            body.print-only .card-unit-wrapper.print-target .signature-rule {
+                height: 2mm;
+                border-bottom: 1px solid #000000;
+                margin-bottom: 2mm;
+            }
+            body.print-only .card-unit-wrapper.print-target .signature-label {
+                font-size: 14px;
+                font-weight: 700;
+            }
+            body.print-only .card-unit-wrapper.print-target .signature-name {
+                height: 4mm;
+                line-height: 4mm;
+                font-size: 12px;
+                font-weight: 600;
+                margin: 0;
+                white-space: nowrap;
             }
         }
     </style>
@@ -771,7 +806,7 @@ foreach ($cards_data as $fi => $fc) {
         </div>
 
         <div class="card-preview-viewport">
-            <div class="knit-tag-card" id="card_box_<?php echo $idx; ?>">
+            <div class="knit-tag-card" id="card_box_<?php echo $idx; ?>" data-prepared-by="<?php echo htmlspecialchars($c['val_prepared_by'], ENT_QUOTES, 'UTF-8'); ?>">
 
                 <div class="card-top-header">
                     <div class="company-title">Purbani Fabrics Ltd.</div>
@@ -848,6 +883,28 @@ foreach ($cards_data as $fi => $fc) {
                     </div>
                 </div>
 
+            </div>
+        </div>
+        <div class="card-signature-row">
+            <div class="signature-item">
+                <div class="signature-name"><?php echo htmlspecialchars($c['val_prepared_by']); ?></div>
+                <div class="signature-rule"></div>
+                <div class="signature-label">Prepared By</div>
+            </div>
+            <div class="signature-item">
+                <div class="signature-name">&nbsp;</div>
+                <div class="signature-rule"></div>
+                <div class="signature-label">Technical Manager</div>
+            </div>
+            <div class="signature-item">
+                <div class="signature-name">&nbsp;</div>
+                <div class="signature-rule"></div>
+                <div class="signature-label">Quality Incharge</div>
+            </div>
+            <div class="signature-item">
+                <div class="signature-name">&nbsp;</div>
+                <div class="signature-rule"></div>
+                <div class="signature-label">Authorized By</div>
             </div>
         </div>
     </div>
@@ -973,7 +1030,8 @@ foreach ($cards_data as $fi => $fc) {
                         document.body.removeChild(holder);
                         resolve({
                             src: canvas.toDataURL('image/png'),
-                            heightMm: TAG_PRINT_WIDTH_MM * canvas.height / canvas.width
+                            heightMm: TAG_PRINT_WIDTH_MM * canvas.height / canvas.width,
+                            preparedBy: cardElement.getAttribute('data-prepared-by') || 'N/A'
                         });
                     }).catch(function(err) {
                         if (holder.parentNode) document.body.removeChild(holder);
@@ -997,30 +1055,61 @@ foreach ($cards_data as $fi => $fc) {
 
                 // Fill A4 pages top-to-bottom. Every card gets 1 inch of blank paper above it,
                 // so after cutting, each card still has room to punch a hole and tie it to the roll.
-                var pageBottom = 297 - TAG_PAGE_MARGIN_MM;
+                var signatureBottomMarginMm = 25.4;
+                var signatureBlockHeightMm = 20;
+                var pageBottom = 297 - signatureBottomMarginMm - signatureBlockHeightMm - 5;
                 var pagesHtml = '';
                 var pageImgs = '';
+                var pagePreparedBy = '';
                 var y = 0;   // mm used on the current page
+                function escapePrintHtml(value) {
+                    return String(value).replace(/[&<>"']/g, function(character) {
+                        return {
+                            '&': '&amp;',
+                            '<': '&lt;',
+                            '>': '&gt;',
+                            '"': '&quot;',
+                            "'": '&#039;'
+                        }[character];
+                    });
+                }
+                function finishPage() {
+                    var preparedBy = escapePrintHtml(pagePreparedBy || 'N/A');
+                    var signatures =
+                        '<div class="signature-row">' +
+                        '<div class="signature-item"><div class="signature-name">' + preparedBy + '</div><div class="signature-rule"></div><div class="signature-label">Prepared By</div></div>' +
+                        '<div class="signature-item"><div class="signature-name">&nbsp;</div><div class="signature-rule"></div><div class="signature-label">Technical Manager</div></div>' +
+                        '<div class="signature-item"><div class="signature-name">&nbsp;</div><div class="signature-rule"></div><div class="signature-label">Quality Incharge</div></div>' +
+                        '<div class="signature-item"><div class="signature-name">&nbsp;</div><div class="signature-rule"></div><div class="signature-label">Authorized By</div></div>' +
+                        '</div>';
+                    pagesHtml += '<div class="lbl-page">' + pageImgs + signatures + '</div>';
+                }
                 images.forEach(function(im) {
                     var top = y + TAG_PRINT_TOP_MM;
                     if (pageImgs && (top + im.heightMm) > pageBottom) {
-                        pagesHtml += '<div class="lbl-page">' + pageImgs + '</div>';
+                        finishPage();
                         pageImgs = '';
+                        pagePreparedBy = '';
                         y = 0;
                         top = TAG_PRINT_TOP_MM;
                     }
+                    if (!pagePreparedBy) pagePreparedBy = im.preparedBy || 'N/A';
                     pageImgs += '<img src="' + im.src + '" alt="Knit Tag Card" style="top:' + top.toFixed(2) + 'mm;height:' + im.heightMm.toFixed(2) + 'mm;" />';
                     y = top + im.heightMm;
                 });
-                if (pageImgs) pagesHtml += '<div class="lbl-page">' + pageImgs + '</div>';
+                if (pageImgs) finishPage();
 
                 var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + (title || 'Knit Tag Card') + '</title>' +
                     '<style>' +
                     '@page { size: A4 portrait; margin: 0; }' +
                     'html, body { margin: 0 !important; padding: 0 !important; background: #ffffff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }' +
-                    '.lbl-page { position: relative; width: 210mm; height: 296mm; overflow: hidden; page-break-after: always; break-after: page; }' +
+                    '.lbl-page { position: relative; width: 210mm; height: 297mm; overflow: hidden; page-break-after: always; break-after: page; }' +
                     '.lbl-page:last-child { page-break-after: auto; break-after: auto; }' +
                     '.lbl-page img { position: absolute; left: ' + TAG_PAGE_MARGIN_MM + 'mm; width: ' + TAG_PRINT_WIDTH_MM + 'mm; display: block; margin: 0; padding: 0; }' +
+                    '.signature-row { position: absolute; left: 10mm; right: 10mm; bottom: 25.4mm; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8mm; color: #000; text-align: center; font-family: Arial, sans-serif; }' +
+                    '.signature-rule { height: 2mm; border-bottom: 1px solid #000; margin-bottom: 2mm; }' +
+                    '.signature-label { font-size: 14px; font-weight: 700; }' +
+                    '.signature-name { height: 4mm; line-height: 4mm; margin: 0; font-size: 12px; font-weight: 600; white-space: nowrap; }' +
                     '<\/style><\/head><body>' + pagesHtml + '<\/body><\/html>';
 
                 var doc = iframe.contentWindow.document;
