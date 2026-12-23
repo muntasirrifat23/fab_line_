@@ -245,6 +245,7 @@ if (!in_array($category, $categoryOptions, true)) {
     mysqli_close($db);
     exit();
 }
+$isMaterialQuantityCategory = in_array($category, ['In House (Sample)', 'Knitting (Service)'], true);
 
 $categoryCodeMap = [
     'In House (Bulk)' => 'IB',
@@ -284,9 +285,11 @@ foreach ($mcnoQtyData as $row) {
     if (!isset($requestedQtyByDescriptionColor[$rowDescriptionKey])) {
         $requestedQtyByDescriptionColor[$rowDescriptionKey] = [
             'description' => $rowDescription,
+            'total_qty' => 0,
             'colors' => []
         ];
     }
+    $requestedQtyByDescriptionColor[$rowDescriptionKey]['total_qty'] += $qty;
     $requestedQtyByDescriptionColor[$rowDescriptionKey]['colors'][$rowColor] =
         ($requestedQtyByDescriptionColor[$rowDescriptionKey]['colors'][$rowColor] ?? 0) + $qty;
 }
@@ -384,7 +387,7 @@ $targetStmt = mysqli_prepare(
      FROM knitting_input
      WHERE PO_NUMBER = ?
        AND UPPER(TRIM(COALESCE(KNIT_M_DESCRIPTION, ''))) = UPPER(TRIM(?))
-       AND UPPER(TRIM(COALESCE(COLOR, ''))) = ?"
+       AND (? = '' OR UPPER(TRIM(COALESCE(COLOR, ''))) = ?)"
 );
 $allocatedStmt = mysqli_prepare(
     $db,
@@ -392,7 +395,7 @@ $allocatedStmt = mysqli_prepare(
      FROM knitting_program
      WHERE PO_NUMBER = ?
        AND UPPER(TRIM(COALESCE(KNIT_M_DESCRIPTION, ''))) = UPPER(TRIM(?))
-       AND UPPER(TRIM(COALESCE(COLOR, ''))) = ?"
+       AND (? = '' OR UPPER(TRIM(COALESCE(COLOR, ''))) = ?)"
 );
 if (!$targetStmt || !$allocatedStmt) {
     $error = mysqli_error($db);
@@ -400,22 +403,39 @@ if (!$targetStmt || !$allocatedStmt) {
     if ($allocatedStmt) mysqli_stmt_close($allocatedStmt);
     mysqli_rollback($db);
     http_response_code(500);
-    echo json_encode(['success' => false, 'message' => 'Could not validate color-wise knitting quantities: ' . $error]);
+    echo json_encode(['success' => false, 'message' => 'Could not validate knitting quantities: ' . $error]);
     mysqli_close($db);
     exit();
 }
 
 foreach ($requestedQtyByDescriptionColor as $descriptionData) {
-    foreach ($descriptionData['colors'] as $rowColor => $requestedQty) {
-        $rowDescription = $descriptionData['description'];
-        if (!mysqli_stmt_bind_param($targetStmt, 'sss', $booking, $rowDescription, $rowColor) ||
+    $rowDescription = $descriptionData['description'];
+    if ($isMaterialQuantityCategory) {
+        $allocationChecks = [[
+            'color' => '',
+            'qty' => (float)$descriptionData['total_qty']
+        ]];
+    } else {
+        $allocationChecks = [];
+        foreach ($descriptionData['colors'] as $rowColor => $requestedQty) {
+            $allocationChecks[] = [
+                'color' => $rowColor,
+                'qty' => (float)$requestedQty
+            ];
+        }
+    }
+
+    foreach ($allocationChecks as $allocationCheck) {
+        $rowColor = $allocationCheck['color'];
+        $requestedQty = $allocationCheck['qty'];
+        if (!mysqli_stmt_bind_param($targetStmt, 'ssss', $booking, $rowDescription, $rowColor, $rowColor) ||
             !mysqli_stmt_execute($targetStmt)) {
             $error = mysqli_stmt_error($targetStmt);
             mysqli_stmt_close($targetStmt);
             mysqli_stmt_close($allocatedStmt);
             mysqli_rollback($db);
             http_response_code(500);
-            echo json_encode(['success' => false, 'message' => 'Could not check the target for ' . $rowDescription . ' / ' . $rowColor . ': ' . $error]);
+            echo json_encode(['success' => false, 'message' => 'Could not check the target for ' . $rowDescription . ': ' . $error]);
             mysqli_close($db);
             exit();
         }
@@ -423,14 +443,14 @@ foreach ($requestedQtyByDescriptionColor as $descriptionData) {
         $targetRow = $targetResult ? mysqli_fetch_assoc($targetResult) : null;
         if ($targetResult) mysqli_free_result($targetResult);
 
-        if (!mysqli_stmt_bind_param($allocatedStmt, 'sss', $booking, $rowDescription, $rowColor) ||
+        if (!mysqli_stmt_bind_param($allocatedStmt, 'ssss', $booking, $rowDescription, $rowColor, $rowColor) ||
             !mysqli_stmt_execute($allocatedStmt)) {
             $error = mysqli_stmt_error($allocatedStmt);
             mysqli_stmt_close($targetStmt);
             mysqli_stmt_close($allocatedStmt);
             mysqli_rollback($db);
             http_response_code(500);
-            echo json_encode(['success' => false, 'message' => 'Could not check existing allocation for ' . $rowDescription . ' / ' . $rowColor . ': ' . $error]);
+            echo json_encode(['success' => false, 'message' => 'Could not check existing allocation for ' . $rowDescription . ': ' . $error]);
             mysqli_close($db);
             exit();
         }
@@ -444,9 +464,13 @@ foreach ($requestedQtyByDescriptionColor as $descriptionData) {
             mysqli_stmt_close($allocatedStmt);
             mysqli_rollback($db);
             http_response_code(409);
+            $quantityScope = $isMaterialQuantityCategory
+                ? 'remaining material quantity of '
+                : 'remaining color-wise target of ';
             echo json_encode([
                 'success' => false,
-                'message' => 'QTY for ' . $rowDescription . ' / ' . $rowColor . ' exceeds its remaining color-wise target of ' . number_format(max(0, $availableQty), 3) . '.'
+                'message' => 'QTY for ' . $rowDescription . ($isMaterialQuantityCategory ? '' : ' / ' . $rowColor) .
+                    ' exceeds its ' . $quantityScope . number_format(max(0, $availableQty), 3) . '.'
             ]);
             mysqli_close($db);
             exit();

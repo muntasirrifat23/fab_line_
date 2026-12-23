@@ -436,6 +436,30 @@
             min-width: 0;
         }
 
+        .color-entry-control {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .color-entry-control .color-input-control {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+
+        .color-options-toggle {
+            flex: 0 0 34px;
+            min-height: 34px;
+            border: 2px solid #e2e8f0;
+            border-radius: 10px;
+            background: #fff;
+            color: #334155;
+        }
+
+        .color-options-toggle:hover {
+            background: #f1f5f9;
+        }
+
         .yarn-material-toggle {
             flex: 0 0 34px;
             border: 1px solid #cbd5e1;
@@ -1285,9 +1309,9 @@
             var allocatedByDescriptionColor = {};
             var materialDescriptions = [];
             var finishGsmOptions = [];
+            var colorDatalistSequence = 0;
 
-            function populateColorSelectForDescription(select, description, selectedValue) {
-                var selected = $.trim(selectedValue || '');
+            function getColorsForDescription(description) {
                 var selectedDescription = normalizeDescription(description);
                 var colors = [];
                 var seenColors = {};
@@ -1302,8 +1326,18 @@
                 });
                 if (!allRowsData.length && bookingData &&
                     normalizeDescription(bookingData.KNIT_M_DESCRIPTION) === selectedDescription && bookingData.COLOR) {
-                    colors.push($.trim(String(bookingData.COLOR)));
+                    var bookingColor = $.trim(String(bookingData.COLOR));
+                    var bookingColorKey = normalizeColor(bookingColor);
+                    if (bookingColor && !seenColors[bookingColorKey]) {
+                        colors.push(bookingColor);
+                    }
                 }
+                return colors;
+            }
+
+            function populateColorSelectForDescription(select, description, selectedValue) {
+                var selected = $.trim(selectedValue || '');
+                var colors = getColorsForDescription(description);
                 select.empty().append($('<option>', { value: '', text: 'Select Color' }));
                 colors.sort().forEach(function(value) {
                     select.append($('<option>', { value: value, text: value }));
@@ -1312,6 +1346,45 @@
                     select.append($('<option>', { value: selected, text: selected }));
                 }
                 select.val(selected);
+            }
+
+            function populateColorDatalistForDescription(datalist, description) {
+                datalist.empty();
+                getColorsForDescription(description).sort().forEach(function(value) {
+                    datalist.append($('<option>', { value: value }));
+                });
+            }
+
+            function isEditableColorCategory() {
+                var category = $('#category').val();
+                return category === 'In House (Sample)' || category === 'Knitting (Service)';
+            }
+
+            function isMaterialQuantityCategory() {
+                return isEditableColorCategory();
+            }
+
+            function setRowColorControl(row, selectedValue) {
+                var selectedColor = selectedValue;
+                if (selectedColor === undefined) {
+                    selectedColor = row.find('.color_row').val() || '';
+                }
+                selectedColor = $.trim(String(selectedColor || ''));
+
+                var description = row.find('.material_description_row').val();
+                var colorSelect = row.find('.color-select-control');
+                var colorInput = row.find('.color-input-control');
+                var colorEntryControl = row.find('.color-entry-control');
+                var editable = isEditableColorCategory();
+                if (!editable && selectedColor && !isColorAvailableForDescription(description, selectedColor)) {
+                    selectedColor = '';
+                }
+                populateColorSelectForDescription(colorSelect, description, selectedColor);
+                populateColorDatalistForDescription(row.find('datalist'), description);
+
+                colorSelect.toggleClass('color_row', !editable).toggle(!editable);
+                colorInput.val(selectedColor).toggleClass('color_row', editable);
+                colorEntryControl.toggle(editable);
             }
 
             function setAvailableFinishGsm(value) {
@@ -1509,6 +1582,15 @@ $('#mc_dia').val('');
                 return allocated;
             }
 
+            function getDescriptionRemainingQty(description) {
+                var fallback = 0;
+                if (!allRowsData.length && bookingData &&
+                    normalizeDescription(bookingData.KNIT_M_DESCRIPTION) === normalizeDescription(description)) {
+                    fallback = parseQuantity(bookingData.QTY);
+                }
+                return Math.max(0, getDescriptionTargetQty(description, fallback) - getDescriptionAllocatedQty(description));
+            }
+
             function getTotalRemainingTargetQty(fallback) {
                 if (!materialDescriptions.length) {
                     return Math.max(0, (parseFloat(fallback) || 0) - getDescriptionAllocatedQty($('#knit_m_description').val()));
@@ -1541,21 +1623,34 @@ $('#mc_dia').val('');
                 return Math.max(0, target - allocated);
             }
 
-            function areRowsWithinColorTargets() {
-                var totalByDescriptionColor = {};
+            function isColorAvailableForDescription(description, color) {
+                var normalizedColor = normalizeColor(color);
+                return getColorsForDescription(description).some(function(availableColor) {
+                    return normalizeColor(availableColor) === normalizedColor;
+                });
+            }
+
+            function areRowsWithinTargets() {
+                var totalByTarget = {};
+                var materialQuantityMode = isMaterialQuantityCategory();
                 var valid = true;
                 $('#mcnoQtyTableBody tr').each(function() {
                     var description = $.trim($(this).find('.material_description_row').val() || '');
                     var color = normalizeColor($(this).find('.color_row').val());
                     var qty = parseFloat($(this).find('.qty-input').val()) || 0;
                     if (qty <= 0) return true;
-                    if (!description || !color) {
+                    if (!description || !color ||
+                        (!materialQuantityMode && !isColorAvailableForDescription(description, color))) {
                         valid = false;
                         return false;
                     }
-                    var key = normalizeDescription(description) + '|' + color;
-                    totalByDescriptionColor[key] = (totalByDescriptionColor[key] || 0) + qty;
-                    if (totalByDescriptionColor[key] - getColorRemainingQty(description, color) > 0.000001) {
+                    var key = normalizeDescription(description);
+                    if (!materialQuantityMode) key += '|' + color;
+                    totalByTarget[key] = (totalByTarget[key] || 0) + qty;
+                    var availableQty = materialQuantityMode
+                        ? getDescriptionRemainingQty(description)
+                        : getColorRemainingQty(description, color);
+                    if (totalByTarget[key] - availableQty > 0.000001) {
                         valid = false;
                         return false;
                     }
@@ -1605,9 +1700,27 @@ $('#mc_dia').val('');
                 }
                 descriptionSelect.val(selectedDescription);
                 row.append($('<td>', { 'data-label': 'Material Description' }).append(descriptionSelect));
-                var colorSelect = $('<select>', { class: 'color_row', 'aria-label': 'Color' });
-                populateColorSelectForDescription(colorSelect, selectedDescription, '');
-                row.append($('<td>', { 'data-label': 'Color' }).append(colorSelect));
+                var colorSelect = $('<select>', {
+                    class: 'color-select-control',
+                    'aria-label': 'Color'
+                });
+                var datalistId = 'colorOptions_' + (++colorDatalistSequence);
+                var colorInput = $('<input>', {
+                    type: 'text',
+                    class: 'color-input-control',
+                    list: datalistId,
+                    placeholder: 'Select or type Color',
+                    'aria-label': 'Color'
+                }).attr('autocomplete', 'off');
+                var colorOptionsToggle = $('<button>', {
+                    type: 'button',
+                    class: 'color-options-toggle',
+                    title: 'Browse Color options',
+                    'aria-label': 'Browse Color options'
+                }).append($('<i>', { class: 'fa-solid fa-chevron-down' }));
+                var colorDatalist = $('<datalist>', { id: datalistId });
+                var colorEntryControl = $('<div>', { class: 'color-entry-control' }).append(colorInput, colorOptionsToggle);
+                row.append($('<td>', { 'data-label': 'Color' }).append(colorSelect, colorEntryControl, colorDatalist));
                 row.append($('<td>', { 'data-label': 'Lot No' }).html('<input type="text" class="lot_no_row" placeholder="Lot No">'));
                 row.append($('<td>', { 'data-label': 'QTY' }).html('<input type="number" class="qty-input" placeholder="QTY" step="0.001">'));
                 row.append($('<td>', { 'data-label': 'Available Qty' }).html('<input type="text" class="available-qty" readonly placeholder="Available">'));
@@ -1624,18 +1737,24 @@ $('#mc_dia').val('');
                 ));
 
                 tbody.append(row);
+                setRowColorControl(row, '');
 
                  descriptionSelect.on('change', function() {
-                     populateColorSelectForDescription(colorSelect, descriptionSelect.val(), '');
+                     setRowColorControl(row, '');
                      row.find('.qty-input, .available-qty, .remaining-qty').val('');
                      updateRemainingQty();
                      checkSubmitButton();
                      updateAddRowButton();
                  });
-                 row.find('.qty-input, .yarn_count_row, .yarn_brand_row, .color_row, .lot_no_row').on('input change', function() {
+                 row.find('.qty-input, .yarn_count_row, .yarn_brand_row, .color-select-control, .color-input-control, .lot_no_row').on('input change', function() {
                      updateRemainingQty();
                      checkSubmitButton();
                      updateAddRowButton();
+                 });
+                 row.find('.color-options-toggle').on('click', function() {
+                     var input = colorInput[0];
+                     input.focus();
+                     if (typeof input.showPicker === 'function') input.showPicker();
                  });
                  updateRemainingQty();
                  checkSubmitButton();
@@ -1663,7 +1782,7 @@ $('#mc_dia').val('');
                     }
                 });
 
-                var withinTarget = targetQty > 0 && totalQty <= targetQty && areRowsWithinColorTargets();
+                var withinTarget = targetQty > 0 && totalQty <= targetQty && areRowsWithinTargets();
                 $('#addMcnoRowBtn').prop('disabled', !(allRowsComplete && withinTarget));
             }
 
@@ -1672,6 +1791,8 @@ $('#mc_dia').val('');
                 var rows = $('#mcnoQtyTableBody tr');
                 var overAlertShown = false;
                 var usedByDescriptionColor = {};
+                var usedByDescription = {};
+                var materialQuantityMode = isMaterialQuantityCategory();
                 rows.each(function() {
                     var rowQty = parseFloat($(this).find('.qty-input').val()) || 0;
                     var description = $.trim($(this).find('.material_description_row').val() || '');
@@ -1681,16 +1802,31 @@ $('#mc_dia').val('');
                         totalQty += rowQty;
                         return true;
                     }
-                    var key = normalizeDescription(description) + '|' + color;
-                    var availableBefore = Math.max(0, getColorRemainingQty(description, color) - (usedByDescriptionColor[key] || 0));
+                    var descriptionKey = normalizeDescription(description);
+                    var key = materialQuantityMode ? descriptionKey : descriptionKey + '|' + color;
+                    var usedBefore = materialQuantityMode
+                        ? (usedByDescription[key] || 0)
+                        : (usedByDescriptionColor[key] || 0);
+                    var rowTargetQty = materialQuantityMode
+                        ? getDescriptionRemainingQty(description)
+                        : getColorRemainingQty(description, color);
+                    var availableBefore = Math.max(0, rowTargetQty - usedBefore);
                     $(this).find('.available-qty').val(availableBefore.toFixed(3));
                     if (!overAlertShown && rowQty > availableBefore) {
-                        showPageAlert('Over QTY for color ' + color + '. Remaining color quantity is ' + availableBefore.toFixed(3) + '.', 'error', 3000);
+                        var quantityLabel = materialQuantityMode
+                            ? 'material ' + description + '. Remaining material quantity is '
+                            : 'color ' + color + '. Remaining color quantity is ';
+                        showPageAlert('Over QTY for ' + quantityLabel + availableBefore.toFixed(3) + '.', 'error', 3000);
                         overAlertShown = true;
                     }
-                    usedByDescriptionColor[key] = (usedByDescriptionColor[key] || 0) + rowQty;
+                    if (materialQuantityMode) {
+                        usedByDescription[key] = (usedByDescription[key] || 0) + rowQty;
+                    } else {
+                        usedByDescriptionColor[key] = (usedByDescriptionColor[key] || 0) + rowQty;
+                    }
                     totalQty += rowQty;
-                    var newRemaining = getColorRemainingQty(description, color) - usedByDescriptionColor[key];
+                    var totalUsed = materialQuantityMode ? usedByDescription[key] : usedByDescriptionColor[key];
+                    var newRemaining = rowTargetQty - totalUsed;
                     $(this).find('.remaining-qty').val(newRemaining >= 0 ? newRemaining.toFixed(3) : '0.000');
                 });
                 $('#totalQtyDisplay').text(totalQty.toFixed(3));
@@ -1979,7 +2115,7 @@ $('#mc_dia').val('');
                      var qty = parseFloat($(this).find('.qty-input').val()) || 0;
                      if (qty > 0) totalQty += qty;
                  });
-                 if (hasData && (totalQty > targetQty || !areRowsWithinColorTargets())) allValid = false;
+                 if (hasData && (totalQty > targetQty || !areRowsWithinTargets())) allValid = false;
 
                  var manualValid = isManualDataValid();
                  var submitEnabled = allValid && hasData && manualValid;
@@ -2191,6 +2327,15 @@ $('#mc_dia').val('');
                     addMcnoRow($('#knit_m_description').val());
                 });
 
+                $('#category').on('change', function() {
+                    $('#mcnoQtyTableBody tr').each(function() {
+                        setRowColorControl($(this));
+                    });
+                    updateRemainingQty();
+                    checkSubmitButton();
+                    updateAddRowButton();
+                });
+
                 $('#mcnoQtyTableBody').on('click', '.btn-delete-row', function() {
                     $(this).closest('tr').remove();
                     updateRemainingQty();
@@ -2317,7 +2462,7 @@ $('#mc_dia').val('');
                         totalQty += item.qty;
                     });
                     var targetVal = parseFloat($('#display_target_qty').text()) || 0;
-                    if (totalQty > targetVal || !areRowsWithinColorTargets()) {
+                    if (totalQty > targetVal || !areRowsWithinTargets()) {
                         showAlert('QTY exceeds the remaining target for its selected color. Adjust the color-wise quantities.', 'error');
                         return;
                     }
