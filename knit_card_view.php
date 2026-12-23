@@ -477,8 +477,39 @@ foreach ($cards_data as $fi => $fc) {
             width: 100%;
             overflow-x: auto;
         }
+        .knit-tag-print-unit {
+            width: 660px;
+            min-width: 660px;
+            max-width: 660px;
+            margin: 0 auto;
+        }
         .card-signature-row {
             display: none;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 8px;
+            margin: 12px 0 0;
+            color: #000000;
+            text-align: center;
+        }
+        .knit-tag-print-unit.print-render .card-signature-row {
+            display: grid;
+        }
+        .signature-name {
+            height: 4mm;
+            line-height: 4mm;
+            margin: 0;
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        .signature-rule {
+            height: 2mm;
+            margin-bottom: 2mm;
+            border-bottom: 1px solid #000000;
+        }
+        .signature-label {
+            font-size: 14px;
+            font-weight: 700;
         }
 
         /* ═══ KNIT TAG CARD (fixed 660px design; printed/downloaded at 190mm wide) ═══ */
@@ -490,7 +521,7 @@ foreach ($cards_data as $fi => $fc) {
             border: 2px solid #000000;
             border-radius: 8px;
             margin: 0 auto;
-            padding: 12px 16px;
+            padding: 12px 16px 2px;
             box-sizing: border-box;
             display: flex;
             flex-direction: column;
@@ -529,14 +560,13 @@ foreach ($cards_data as $fi => $fc) {
         .card-main-row {
             display: flex;
             flex-direction: row;
-            gap: 12px;
+            gap: 0;
             align-items: center;
         }
 
         .col-qr-left {
             width: 155px;
             flex-shrink: 0;
-            padding-right: 10px;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -644,8 +674,6 @@ foreach ($cards_data as $fi => $fc) {
             display: flex;
             flex-direction: column;
             justify-content: center;
-            border-left: 2px solid #000000;
-            padding-left: 12px;
         }
 
         .tag-table {
@@ -660,7 +688,7 @@ foreach ($cards_data as $fi => $fc) {
             color: #000000;
             width: 50%;
             word-break: break-word;
-            font-size: 11.5px;
+            font-size: 10.5px;
             line-height: 1.3;
             vertical-align: middle;
         }
@@ -668,7 +696,7 @@ foreach ($cards_data as $fi => $fc) {
         .tag-table .tag-lbl {
             font-weight: 700;
             text-transform: uppercase;
-            font-size: 10.5px;
+            font-size: 9.5px;
         }
 
         .tag-table .tag-val {
@@ -677,7 +705,7 @@ foreach ($cards_data as $fi => $fc) {
 
         .tag-table td.knit-card-cell {
             white-space: nowrap;
-            font-size: 14px;
+            font-size: 13px;
         }
 
         .tag-table td.knit-card-cell .tag-lbl,
@@ -687,6 +715,20 @@ foreach ($cards_data as $fi => $fc) {
 
         .tag-table td.req-qty .tag-val {
             font-size: 13px;
+        }
+        .tag-table td.remarks-cell {
+            padding: 2px 7px;
+            vertical-align: top;
+        }
+        .remarks-cell-content {
+            height: 33px;
+            overflow: hidden;
+            overflow-wrap: anywhere;
+            font-size: 9px;
+            line-height: 11px;
+        }
+        .remarks-cell-content .tag-lbl {
+            font-size: 0.9em;
         }
 
         @page {
@@ -704,13 +746,19 @@ foreach ($cards_data as $fi => $fc) {
                 max-width: none;
                 height: 297mm;
                 margin: 0;
-                padding: 25.4mm 0 0 10mm;
+                padding: 19.05mm 0 0 10mm;
                 break-after: page;
                 visibility: visible;
             }
             body.print-only .card-unit-wrapper.print-target .card-preview-viewport {
                 width: 190mm;
                 overflow: visible;
+            }
+            body.print-only .card-unit-wrapper.print-target .knit-tag-print-unit {
+                width: 190mm !important;
+                min-width: 190mm !important;
+                max-width: 190mm !important;
+                margin: 0;
             }
             body.print-only .card-unit-wrapper.print-target .knit-tag-card {
                 width: 190mm !important;
@@ -719,32 +767,7 @@ foreach ($cards_data as $fi => $fc) {
                 margin: 0;
             }
             body.print-only .card-unit-wrapper.print-target .card-signature-row {
-                position: absolute;
-                right: 10mm;
-                bottom: 25.4mm;
-                left: 10mm;
                 display: grid;
-                grid-template-columns: repeat(4, minmax(0, 1fr));
-                gap: 8mm;
-                color: #000000;
-                text-align: center;
-            }
-            body.print-only .card-unit-wrapper.print-target .signature-rule {
-                height: 2mm;
-                border-bottom: 1px solid #000000;
-                margin-bottom: 2mm;
-            }
-            body.print-only .card-unit-wrapper.print-target .signature-label {
-                font-size: 14px;
-                font-weight: 700;
-            }
-            body.print-only .card-unit-wrapper.print-target .signature-name {
-                height: 4mm;
-                line-height: 4mm;
-                font-size: 12px;
-                font-weight: 600;
-                margin: 0;
-                white-space: nowrap;
             }
         }
     </style>
@@ -806,7 +829,8 @@ foreach ($cards_data as $fi => $fc) {
         </div>
 
         <div class="card-preview-viewport">
-            <div class="knit-tag-card" id="card_box_<?php echo $idx; ?>" data-prepared-by="<?php echo htmlspecialchars($c['val_prepared_by'], ENT_QUOTES, 'UTF-8'); ?>">
+            <div class="knit-tag-print-unit" id="card_box_<?php echo $idx; ?>">
+                <div class="knit-tag-card">
 
                 <div class="card-top-header">
                     <div class="company-title">Purbani Fabrics Ltd.</div>
@@ -855,11 +879,10 @@ foreach ($cards_data as $fi => $fc) {
                             </tr>
                             <tr>
                                 <td><span class="tag-lbl">Color:</span> <span class="tag-val"><?php echo htmlspecialchars($c['val_color']); ?></span></td>
-                                <td><span class="tag-lbl">Yarn Count:</span> <span class="tag-val"><?php echo htmlspecialchars($c['val_ycount']); ?></span></td>
+                                <td><span class="tag-lbl">Yarn Brand:</span> <span class="tag-val"><?php echo htmlspecialchars($c['val_ybrand']); ?></span></td>
                             </tr>
                             <tr>
-                                <td><span class="tag-lbl">Shift:</span> <span class="tag-val"><?php echo htmlspecialchars($c['val_shift']); ?></span></td>
-                                <td><span class="tag-lbl">Yarn Brand:</span> <span class="tag-val"><?php echo htmlspecialchars($c['val_ybrand']); ?></span></td>
+                                <td colspan="2"><span class="tag-lbl">Yarn Count:</span> <span class="tag-val"><?php echo htmlspecialchars($c['val_ycount']); ?></span></td>
                             </tr>
                             <tr>
                                 <td><span class="tag-lbl">Customer:</span> <span class="tag-val"><?php echo htmlspecialchars($c['val_customer']); ?></span></td>
@@ -874,37 +897,39 @@ foreach ($cards_data as $fi => $fc) {
                                 <td><span class="tag-lbl">Feeder:</span> <span class="tag-val"><?php echo htmlspecialchars($c['val_feeder']); ?></span></td>
                             </tr>
                             <tr>
-                                <td colspan="2"><span class="tag-lbl">PROGRAM REMARKS:</span> <span class="tag-val"><?php echo htmlspecialchars($c['val_remarks']); ?></span></td>
+                                <td colspan="2" class="remarks-cell"><div class="remarks-cell-content"><span class="tag-lbl">PROGRAM REMARKS:</span> <span class="tag-val"><?php echo htmlspecialchars($c['val_remarks']); ?></span></div></td>
                             </tr>
                             <tr>
-                                <td colspan="2"><span class="tag-lbl">Knit Card Remarks:</span> <span class="tag-val"><?php echo htmlspecialchars($c['val_kcremarks']); ?></span></td>
+                                <td colspan="2" class="remarks-cell"><div class="remarks-cell-content"><span class="tag-lbl">Knit Card Remarks:</span> <span class="tag-val"><?php echo htmlspecialchars($c['val_kcremarks']); ?></span></div></td>
                             </tr>
                         </table>
                     </div>
                 </div>
 
-            </div>
-        </div>
-        <div class="card-signature-row">
-            <div class="signature-item">
-                <div class="signature-name"><?php echo htmlspecialchars($c['val_prepared_by']); ?></div>
-                <div class="signature-rule"></div>
-                <div class="signature-label">Prepared By</div>
-            </div>
-            <div class="signature-item">
-                <div class="signature-name">&nbsp;</div>
-                <div class="signature-rule"></div>
-                <div class="signature-label">Technical Manager</div>
-            </div>
-            <div class="signature-item">
-                <div class="signature-name">&nbsp;</div>
-                <div class="signature-rule"></div>
-                <div class="signature-label">Quality Incharge</div>
-            </div>
-            <div class="signature-item">
-                <div class="signature-name">&nbsp;</div>
-                <div class="signature-rule"></div>
-                <div class="signature-label">Authorized By</div>
+                </div>
+
+                <div class="card-signature-row">
+                    <div class="signature-item">
+                        <div class="signature-name"><?php echo htmlspecialchars($c['val_prepared_by']); ?></div>
+                        <div class="signature-rule"></div>
+                        <div class="signature-label">Prepared By</div>
+                    </div>
+                    <div class="signature-item">
+                        <div class="signature-name">&nbsp;</div>
+                        <div class="signature-rule"></div>
+                        <div class="signature-label">Technical Incharge</div>
+                    </div>
+                    <div class="signature-item">
+                        <div class="signature-name">&nbsp;</div>
+                        <div class="signature-rule"></div>
+                        <div class="signature-label">Quality Incharge</div>
+                    </div>
+                    <div class="signature-item">
+                        <div class="signature-name">&nbsp;</div>
+                        <div class="signature-rule"></div>
+                        <div class="signature-label">Authorized By</div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -913,6 +938,22 @@ foreach ($cards_data as $fi => $fc) {
     <script src="js/bootstrap.bundle.min.js"></script>
     <script>
         document.addEventListener("DOMContentLoaded", function () {
+            function fitRemarksToThreeLines() {
+                document.querySelectorAll('.remarks-cell-content').forEach(function (content) {
+                    var fontSize = 9;
+                    content.style.fontSize = fontSize + 'px';
+                    while (content.scrollHeight > content.clientHeight + 1 && fontSize > 4) {
+                        fontSize -= 0.25;
+                        content.style.fontSize = fontSize + 'px';
+                    }
+                });
+            }
+
+            fitRemarksToThreeLines();
+            if (document.fonts && document.fonts.ready) {
+                document.fonts.ready.then(fitRemarksToThreeLines);
+            }
+
             document.querySelectorAll('.mcno-line').forEach(function (line) {
                 var label = line.querySelector('.mcno-label');
                 var value = line.querySelector('.mcno-value');
@@ -974,12 +1015,14 @@ foreach ($cards_data as $fi => $fc) {
         var TAG_PRINT_WIDTH_MM = 190;   // card width on paper
         var TAG_PAGE_MARGIN_MM = 10;    // left/top margin on A4
         var TAG_GAP_MM         = 6;     // gap between cards when several go on one page
-        var TAG_DOWNLOAD_TOP_MM = 25.4; // 1 inch blank space on top of downloaded PDF (for punching a hole / tying)
-        var TAG_PRINT_TOP_MM    = 25.4; // 1 inch blank space above EVERY printed card (hole for the string)
+        var TAG_DOWNLOAD_TOP_MM = 19.05; // 3/4 inch blank space on top of downloaded PDF
+        var TAG_PRINT_TOP_MM    = 19.05; // 3/4 inch blank space above the first card on each page
+        var TAG_MULTI_PRINT_TOP_MM = 12.7; // 1/2 inch blank space above the first card when printing multiple cards
 
         function prepareCardClone(cardElement) {
             var clone = cardElement.cloneNode(true);
             clone.removeAttribute('id');
+            clone.classList.add('print-render');
             clone.style.margin = '0';
 
             // qrcode.js puts both a <canvas> and an <img> in the box -> keep exactly one image
@@ -1030,8 +1073,7 @@ foreach ($cards_data as $fi => $fc) {
                         document.body.removeChild(holder);
                         resolve({
                             src: canvas.toDataURL('image/png'),
-                            heightMm: TAG_PRINT_WIDTH_MM * canvas.height / canvas.width,
-                            preparedBy: cardElement.getAttribute('data-prepared-by') || 'N/A'
+                            heightMm: TAG_PRINT_WIDTH_MM * canvas.height / canvas.width
                         });
                     }).catch(function(err) {
                         if (holder.parentNode) document.body.removeChild(holder);
@@ -1053,51 +1095,38 @@ foreach ($cards_data as $fi => $fc) {
                 iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
                 document.body.appendChild(iframe);
 
-                // Fill A4 pages top-to-bottom. Every card gets 1 inch of blank paper above it,
-                // so after cutting, each card still has room to punch a hole and tie it to the roll.
-                var signatureBottomMarginMm = 25.4;
-                var signatureBlockHeightMm = 20;
-                var pageBottom = 297 - signatureBottomMarginMm - signatureBlockHeightMm - 5;
+                // Place cards in pairs on A4 pages, leaving a 3/4-inch top margin.
+                var pageBottom = 297 - TAG_PAGE_MARGIN_MM;
                 var pagesHtml = '';
-                var pageImgs = '';
-                var pagePreparedBy = '';
-                var y = 0;   // mm used on the current page
-                function escapePrintHtml(value) {
-                    return String(value).replace(/[&<>"']/g, function(character) {
-                        return {
-                            '&': '&amp;',
-                            '<': '&lt;',
-                            '>': '&gt;',
-                            '"': '&quot;',
-                            "'": '&#039;'
-                        }[character];
-                    });
-                }
-                function finishPage() {
-                    var preparedBy = escapePrintHtml(pagePreparedBy || 'N/A');
-                    var signatures =
-                        '<div class="signature-row">' +
-                        '<div class="signature-item"><div class="signature-name">' + preparedBy + '</div><div class="signature-rule"></div><div class="signature-label">Prepared By</div></div>' +
-                        '<div class="signature-item"><div class="signature-name">&nbsp;</div><div class="signature-rule"></div><div class="signature-label">Technical Manager</div></div>' +
-                        '<div class="signature-item"><div class="signature-name">&nbsp;</div><div class="signature-rule"></div><div class="signature-label">Quality Incharge</div></div>' +
-                        '<div class="signature-item"><div class="signature-name">&nbsp;</div><div class="signature-rule"></div><div class="signature-label">Authorized By</div></div>' +
-                        '</div>';
-                    pagesHtml += '<div class="lbl-page">' + pageImgs + signatures + '</div>';
-                }
-                images.forEach(function(im) {
-                    var top = y + TAG_PRINT_TOP_MM;
-                    if (pageImgs && (top + im.heightMm) > pageBottom) {
-                        finishPage();
-                        pageImgs = '';
-                        pagePreparedBy = '';
-                        y = 0;
-                        top = TAG_PRINT_TOP_MM;
+                var pageTop = images.length > 1 ? TAG_MULTI_PRINT_TOP_MM : TAG_PRINT_TOP_MM;
+                var availableHeight = pageBottom - pageTop;
+                var printScale = 1;
+
+                for (var pairIndex = 0; pairIndex < images.length; pairIndex += 2) {
+                    var pairHeight = images[pairIndex].heightMm;
+                    if (images[pairIndex + 1]) {
+                        pairHeight += TAG_GAP_MM + images[pairIndex + 1].heightMm;
                     }
-                    if (!pagePreparedBy) pagePreparedBy = im.preparedBy || 'N/A';
-                    pageImgs += '<img src="' + im.src + '" alt="Knit Tag Card" style="top:' + top.toFixed(2) + 'mm;height:' + im.heightMm.toFixed(2) + 'mm;" />';
-                    y = top + im.heightMm;
-                });
-                if (pageImgs) finishPage();
+                    printScale = Math.min(printScale, availableHeight / pairHeight);
+                }
+
+                var cardWidthMm = TAG_PRINT_WIDTH_MM * printScale;
+                var cardLeftMm = (210 - cardWidthMm) / 2;
+                for (var pageIndex = 0; pageIndex < images.length; pageIndex += 2) {
+                    var firstCard = images[pageIndex];
+                    var firstHeightMm = firstCard.heightMm * printScale;
+                    var pageImgs =
+                        '<img src="' + firstCard.src + '" alt="Knit Tag Card" style="top:' + pageTop.toFixed(2) + 'mm;left:' + cardLeftMm.toFixed(2) + 'mm;width:' + cardWidthMm.toFixed(2) + 'mm;height:' + firstHeightMm.toFixed(2) + 'mm;" />';
+
+                    if (images[pageIndex + 1]) {
+                        var secondCard = images[pageIndex + 1];
+                        var secondTopMm = pageTop + firstHeightMm + TAG_GAP_MM;
+                        var secondHeightMm = secondCard.heightMm * printScale;
+                        pageImgs +=
+                            '<img src="' + secondCard.src + '" alt="Knit Tag Card" style="top:' + secondTopMm.toFixed(2) + 'mm;left:' + cardLeftMm.toFixed(2) + 'mm;width:' + cardWidthMm.toFixed(2) + 'mm;height:' + secondHeightMm.toFixed(2) + 'mm;" />';
+                    }
+                    pagesHtml += '<div class="lbl-page">' + pageImgs + '</div>';
+                }
 
                 var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + (title || 'Knit Tag Card') + '</title>' +
                     '<style>' +
@@ -1105,11 +1134,7 @@ foreach ($cards_data as $fi => $fc) {
                     'html, body { margin: 0 !important; padding: 0 !important; background: #ffffff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }' +
                     '.lbl-page { position: relative; width: 210mm; height: 297mm; overflow: hidden; page-break-after: always; break-after: page; }' +
                     '.lbl-page:last-child { page-break-after: auto; break-after: auto; }' +
-                    '.lbl-page img { position: absolute; left: ' + TAG_PAGE_MARGIN_MM + 'mm; width: ' + TAG_PRINT_WIDTH_MM + 'mm; display: block; margin: 0; padding: 0; }' +
-                    '.signature-row { position: absolute; left: 10mm; right: 10mm; bottom: 25.4mm; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8mm; color: #000; text-align: center; font-family: Arial, sans-serif; }' +
-                    '.signature-rule { height: 2mm; border-bottom: 1px solid #000; margin-bottom: 2mm; }' +
-                    '.signature-label { font-size: 14px; font-weight: 700; }' +
-                    '.signature-name { height: 4mm; line-height: 4mm; margin: 0; font-size: 12px; font-weight: 600; white-space: nowrap; }' +
+                    '.lbl-page img { position: absolute; display: block; margin: 0; padding: 0; }' +
                     '<\/style><\/head><body>' + pagesHtml + '<\/body><\/html>';
 
                 var doc = iframe.contentWindow.document;
@@ -1149,7 +1174,7 @@ foreach ($cards_data as $fi => $fc) {
         }
 
         function printAllCards() {
-            printCardImages(document.querySelectorAll('.knit-tag-card'), 'All Knit Tag Cards');
+            printCardImages(document.querySelectorAll('.knit-tag-print-unit'), 'All Knit Tag Cards');
         }
 
         function downloadSingleCard(boxId, roll, cardId) {
