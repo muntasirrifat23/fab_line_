@@ -803,6 +803,7 @@ $rows_array = $all_rows;
             display: -webkit-box;
             -webkit-box-orient: vertical;
             -webkit-line-clamp: 3;
+            line-clamp: 3;
             overflow: hidden;
         }
 

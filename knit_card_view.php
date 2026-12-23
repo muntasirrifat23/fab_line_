@@ -1018,6 +1018,7 @@ foreach ($cards_data as $fi => $fc) {
         var TAG_DOWNLOAD_TOP_MM = 19.05; // 3/4 inch blank space on top of downloaded PDF
         var TAG_PRINT_TOP_MM    = 19.05; // 3/4 inch blank space above the first card on each page
         var TAG_MULTI_PRINT_TOP_MM = 12.7; // 1/2 inch blank space above the first card when printing multiple cards
+        var TAG_MULTI_PRINT_BOTTOM_MM = 8; // small bottom gap beneath cards when printing multiple cards
 
         function prepareCardClone(cardElement) {
             var clone = cardElement.cloneNode(true);
@@ -1096,7 +1097,7 @@ foreach ($cards_data as $fi => $fc) {
                 document.body.appendChild(iframe);
 
                 // Move any unused page height into the gap between each pair.
-                var pageBottom = 297;
+                var pageBottom = 297 - (images.length > 1 ? TAG_MULTI_PRINT_BOTTOM_MM : 0);
                 var pagesHtml = '';
                 var pageTop = images.length > 1 ? TAG_MULTI_PRINT_TOP_MM : TAG_PRINT_TOP_MM;
                 var availableHeight = pageBottom - pageTop;
