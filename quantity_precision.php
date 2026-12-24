@@ -1,5 +1,19 @@
 <?php
 
+if (!function_exists('formatCompactQuantity')) {
+    function formatCompactQuantity(mixed $value): string
+    {
+        if (!is_numeric($value)) {
+            $value = 0;
+        }
+
+        $formatted = number_format((float)$value, 3, '.', '');
+        $formatted = rtrim(rtrim($formatted, '0'), '.');
+
+        return $formatted === '' ? '0' : $formatted;
+    }
+}
+
 if (!function_exists('ensureThreeDecimalQuantity')) {
     function ensureThreeDecimalQuantity(mysqli $db, string $tableName, string $columnName = 'QTY'): void
     {

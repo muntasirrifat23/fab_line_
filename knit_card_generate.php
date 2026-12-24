@@ -405,7 +405,7 @@ if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST' &
 
                 // Check if user required quantity exceeds remaining quantity
                 if ($total_user_req_qty > $remaining_qty_locked + 0.000001) {
-                    throw new Exception("Total required quantity (" . number_format($total_user_req_qty, 3) . " KG) exceeds the remaining program quantity (" . number_format($remaining_qty_locked, 3) . " KG).");
+                    throw new Exception("Total required quantity (" . formatCompactQuantity($total_user_req_qty) . " KG) exceeds the remaining program quantity (" . formatCompactQuantity($remaining_qty_locked) . " KG).");
                 }
 
                 // Generate next KNITCARD number (always increments globally, even for the same PO)
@@ -1526,15 +1526,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
                 <div class="metrics-grid-container">
                     <div class="metric-box">
                         <span class="metric-lbl">Program Qty (KG)</span>
-                        <span class="metric-val-blue"><?php echo number_format($program_qty, 3); ?></span>
+                        <span class="metric-val-blue"><?php echo formatCompactQuantity($program_qty); ?></span>
                     </div>
                     <div class="metric-box">
                         <span class="metric-lbl">Already Carded (KG)</span>
-                        <span class="metric-val-gray"><?php echo number_format($already_carded, 3); ?></span>
+                        <span class="metric-val-gray"><?php echo formatCompactQuantity($already_carded); ?></span>
                     </div>
                     <div class="metric-box">
                         <span class="metric-lbl">Remaining (KG)</span>
-                        <span class="metric-val-green" id="metricRemainingQty"><?php echo number_format($remaining_qty, 3); ?></span>
+                        <span class="metric-val-green" id="metricRemainingQty"><?php echo formatCompactQuantity($remaining_qty); ?></span>
                     </div>
                     <div class="metric-box">
                         <span class="metric-lbl">Rolls Complete</span>
@@ -1726,6 +1726,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
     <!-- ═══ METRICS & DYNAMIC MULTI-ROW SCRIPT ═══ -->
     <script>
         document.addEventListener("DOMContentLoaded", function() {
+            function formatCompactQuantity(value) {
+                const quantity = Number(value);
+                if (!Number.isFinite(quantity)) return "0";
+                return quantity.toFixed(3).replace(/\.?0+$/, "");
+            }
+
             const initialRemaining = <?php echo floatval($remaining_qty); ?>;
             const defaultShift     = "<?php echo htmlspecialchars($shift); ?>";
             const operatorAvailable = <?php echo $operator_id !== '' ? 'true' : 'false'; ?>;
@@ -1890,7 +1896,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
                     liveValidationMessage.textContent = "Program quantity is already 100% carded.";
                     if (submitBtn) submitBtn.disabled = true;
                 } else if (isExceeded) {
-                    const exceedDiff = (totalAllocated - initialRemaining).toFixed(3);
+                    const exceedDiff = formatCompactQuantity(totalAllocated - initialRemaining);
                     liveValidationMessage.hidden = false;
                     liveValidationMessage.className = "validation-msg allocation-validation text-danger";
                     liveValidationMessage.textContent = "Exceeds available program capacity by " + exceedDiff + " KG";
@@ -1901,7 +1907,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_knit_
                 } else if (isEmptyOrZero) {
                     liveValidationMessage.hidden = false;
                     liveValidationMessage.className = "validation-msg allocation-validation text-primary";
-                    liveValidationMessage.textContent = "Enter any amount up to " + initialRemaining.toFixed(3) + " KG to generate this card.";
+                    liveValidationMessage.textContent = "Enter any amount up to " + formatCompactQuantity(initialRemaining) + " KG to generate this card.";
                     if (submitBtn) submitBtn.disabled = true;
                 } else {
                     liveValidationMessage.className = "validation-msg allocation-validation text-success";

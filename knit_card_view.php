@@ -85,13 +85,66 @@ if (!empty($raw_ids)) {
 }
 $card_ids = array_values(array_unique($card_ids));
 
+$program_scope_id = isset($_GET['program_id']) ? intval($_GET['program_id']) : 0;
+if ($program_scope_id > 0) {
+    $program_card_col = get_knit_card_program_col($db);
+    $program_cards_stmt = $db->prepare(
+        "SELECT kc.KCTID
+         FROM knitting_program kp
+         JOIN knit_card kc
+           ON (
+               (
+                   kc.PROGRAM_ROW_ID = kp.KPTID
+                   AND LOWER(TRIM(COALESCE(kc.PO_NUMBER, ''))) = LOWER(TRIM(COALESCE(kp.PO_NUMBER, '')))
+                   AND LOWER(TRIM(COALESCE(kc.FTYPE, ''))) = LOWER(TRIM(COALESCE(kp.FTYPE, '')))
+                   AND LOWER(TRIM(COALESCE(kc.COLOR, ''))) = LOWER(TRIM(COALESCE(kp.COLOR, '')))
+               )
+               OR (
+                   kc.PROGRAM_ROW_ID IS NULL
+                   AND (kp.PROGRAM_NO = kc.{$program_card_col} OR kp.KPTID = kc.{$program_card_col})
+                   AND LOWER(TRIM(COALESCE(kc.PO_NUMBER, ''))) = LOWER(TRIM(COALESCE(kp.PO_NUMBER, '')))
+                   AND LOWER(TRIM(COALESCE(kc.FTYPE, ''))) = LOWER(TRIM(COALESCE(kp.FTYPE, '')))
+                   AND LOWER(TRIM(COALESCE(kc.COLOR, ''))) = LOWER(TRIM(COALESCE(kp.COLOR, '')))
+               )
+           )
+         WHERE kp.KPTID = ?
+         ORDER BY kc.KCTID ASC"
+    );
+    if (!$program_cards_stmt) {
+        error_log('Knit Card program list lookup failed: ' . $db->error);
+        http_response_code(500);
+        exit('Could not load Knit Card records. Please contact the administrator.');
+    }
+    $program_cards_stmt->bind_param('i', $program_scope_id);
+    if (!$program_cards_stmt->execute()) {
+        error_log('Knit Card program list lookup failed: ' . $program_cards_stmt->error);
+        $program_cards_stmt->close();
+        http_response_code(500);
+        exit('Could not load Knit Card records. Please contact the administrator.');
+    }
+    $program_cards_result = $program_cards_stmt->get_result();
+    if (!$program_cards_result) {
+        error_log('Knit Card program list result failed: ' . $program_cards_stmt->error);
+        $program_cards_stmt->close();
+        http_response_code(500);
+        exit('Could not load Knit Card records. Please contact the administrator.');
+    }
+    $card_ids = [];
+    while ($program_card = $program_cards_result->fetch_assoc()) {
+        $card_ids[] = intval($program_card['KCTID']);
+    }
+    $program_cards_result->free();
+    $program_cards_stmt->close();
+}
+
 if (empty($card_ids)) {
     header("Location: " . $back_url . "?error=Invalid+Card+ID");
     exit();
 }
 
 $focus_card_id = $card_ids[0];
-if (empty($_GET['ids']) &&
+if ($program_scope_id <= 0 &&
+    empty($_GET['ids']) &&
     count($card_ids) === 1 &&
     empty($_GET['print']) &&
     empty($_GET['download'])) {
@@ -159,7 +212,7 @@ if (empty($_GET['ids']) &&
     }
 }
 
-if (empty($_GET['ids']) && count($card_ids) === 1) {
+if ($program_scope_id <= 0 && empty($_GET['ids']) && count($card_ids) === 1) {
     $batch_col = get_knit_card_program_col($db);
     $batch_sql = "SELECT b.KCTID
                     FROM knit_card a
@@ -314,7 +367,7 @@ foreach ($cards_list as $card) {
     $val_sl           = !empty($card['SL']) ? $card['SL'] : 'N/A';
     $val_mcdia        = !empty($card['MCDIA']) ? $card['MCDIA'] : (!empty($card['prog_mcdia']) ? $card['prog_mcdia'] : 'N/A');
     $val_feeder       = !empty($card['FEEDER_PLAN']) ? $card['FEEDER_PLAN'] : ($card['prog_feeder_plan'] ?? 'N/A');
-    $val_qty          = number_format(floatval($card['QTY'] ?? 0), 3) . ' KG';
+    $val_qty          = formatCompactQuantity($card['QTY'] ?? 0) . ' KG';
     $val_category     = !empty($card['CATEGORY']) ? $card['CATEGORY'] : (!empty($card['prog_category']) ? $card['prog_category'] : 'N/A');
     $val_prepared_by  = trim((string)($card['UNAME'] ?? ''));
     $val_prepared_by  = $val_prepared_by !== '' ? $val_prepared_by : 'N/A';

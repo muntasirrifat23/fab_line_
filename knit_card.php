@@ -954,15 +954,15 @@ $rows_array = $all_rows;
                                                 <a href="knit_card.php?generate_program_id=<?php echo $p_id; ?>"
                                                    class="btn btn-sm btn-teal"
                                                    style="border-radius:10px; font-size:12.5px;"
-                                                   title="Generate Knit Card (Remaining: <?php echo number_format($prog_rem, 3); ?> KG)">
+                                                   title="Generate Knit Card (Remaining: <?php echo formatCompactQuantity($prog_rem); ?> KG)">
                                                     <i class="fa-solid fa-file-circle-plus me-1"></i> Generate Card
                                                 </a>
                                             <?php endif; ?>
 
                                             <?php if (!empty($p_card_id)): ?>
-                                                <a href="knit_card_view.php?id=<?php echo intval($p_card_id); ?>&from=card"
+                                                <a href="knit_card_view.php?program_id=<?php echo $p_id; ?>&from=card"
                                                    class="btn btn-sm btn-action-view"
-                                                   title="View Latest Generated Card">
+                                                   title="View Cards for this PO, Fabric Type and Color">
                                                     <i class="fa-solid fa-eye me-1"></i> View Card
                                                 </a>
                                             <?php endif; ?>
@@ -986,9 +986,9 @@ $rows_array = $all_rows;
                                     <td class="text-nowrap"><?php echo htmlspecialchars($p_color ?: 'N/A'); ?></td>
                                     <td class="text-nowrap">
                                         <div style="line-height:1.6; font-size:12.5px;">
-                                            <div><span style="color:#64748b; font-weight:600;">Req:</span> <strong><?php echo number_format($prog_total_qty, 3); ?> KG</strong></div>
-                                            <div><span style="color:#059669; font-weight:600;">Carded:</span> <strong style="color:#059669;"><?php echo number_format($prog_carded, 3); ?> KG</strong></div>
-                                            <div><span style="color:#d97706; font-weight:600;">Rem:</span> <strong style="color:#d97706;"><?php echo number_format($prog_rem, 3); ?> KG</strong></div>
+                                            <div><span style="color:#64748b; font-weight:600;">Req:</span> <strong><?php echo formatCompactQuantity($prog_total_qty); ?> KG</strong></div>
+                                            <div><span style="color:#059669; font-weight:600;">Carded:</span> <strong style="color:#059669;"><?php echo formatCompactQuantity($prog_carded); ?> KG</strong></div>
+                                            <div><span style="color:#d97706; font-weight:600;">Rem:</span> <strong style="color:#d97706;"><?php echo formatCompactQuantity($prog_rem); ?> KG</strong></div>
                                         </div>
                                     </td>
                                     <td class="text-nowrap"><?php echo htmlspecialchars($p_sono ?: 'N/A'); ?></td>
