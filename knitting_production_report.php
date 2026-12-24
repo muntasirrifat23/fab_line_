@@ -84,18 +84,6 @@
             background: transparent;
         }
 
-        .report-load-status {
-            min-height: 22px;
-            margin: 0 0 8px;
-            color: #475569;
-            font-size: 13px;
-            font-weight: 600;
-        }
-
-        .report-load-status.is-error {
-            color: #b91c1c;
-        }
-
         .table-responsive {
             max-width: 100%;
             overflow-x: auto;
@@ -529,7 +517,6 @@
 
         <div class="table-container">
             <div class="panel">
-                <div class="report-load-status" id="reportLoadStatus" role="status" aria-live="polite"></div>
                 <div class="table-responsive">
                     <table class="table table-bordered table-striped table-hover table-sm report-table">
                         <thead class="table-dark">
@@ -588,41 +575,42 @@
     </div>
 
     <script src="jquery.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
     <script>
-        var reportStatusInterval = null;
-        var reportStatusStartedAt = 0;
+        var printLibrariesPromise = null;
 
-        function updateReportStatus(message, isError) {
-            var elapsed = ((Date.now() - reportStatusStartedAt) / 1000).toFixed(1);
-            $('#reportLoadStatus')
-                .toggleClass('is-error', !!isError)
-                .text(message + ' (' + elapsed + ' sec)');
-            var previewLoading = $('#previewBody .preview-loading');
-            if (previewLoading.length) {
-                previewLoading.text(message + ' (' + elapsed + ' sec)');
+        function loadPrintLibrary(src, globalName) {
+            if (window[globalName]) return Promise.resolve();
+            return new Promise(function(resolve, reject) {
+                var script = document.createElement('script');
+                script.src = src;
+                script.async = true;
+                script.onload = function() {
+                    if (window[globalName]) {
+                        resolve();
+                    } else {
+                        reject(new Error(globalName + ' failed to initialize.'));
+                    }
+                };
+                script.onerror = function() {
+                    reject(new Error('Unable to load ' + globalName + '.'));
+                };
+                document.head.appendChild(script);
+            });
+        }
+
+        function ensurePrintLibraries() {
+            if (window.QRCode && window.html2canvas) return Promise.resolve();
+            if (!printLibrariesPromise) {
+                printLibrariesPromise = Promise.all([
+                    loadPrintLibrary('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js', 'QRCode'),
+                    loadPrintLibrary('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', 'html2canvas')
+                ]).catch(function(error) {
+                    printLibrariesPromise = null;
+                    throw error;
+                });
             }
-        }
-
-        function startReportStatus(message) {
-            clearInterval(reportStatusInterval);
-            reportStatusStartedAt = Date.now();
-            updateReportStatus(message, false);
-            reportStatusInterval = setInterval(function() {
-                updateReportStatus(message, false);
-            }, 100);
-        }
-
-        function finishReportStatus(message, isError) {
-            var elapsed = ((Date.now() - reportStatusStartedAt) / 1000).toFixed(2);
-            clearInterval(reportStatusInterval);
-            reportStatusInterval = null;
-            $('#reportLoadStatus')
-                .toggleClass('is-error', !!isError)
-                .text(message + ' (' + elapsed + ' sec)');
-            return elapsed;
+            return printLibrariesPromise;
         }
 
         function buildRowCardElement(row) {
@@ -772,56 +760,59 @@
         }
 
         function renderCardImage(row, done, fail) {
-            var card = buildRowCardElement(row);
             var startedAt = Date.now();
-            card.querySelectorAll('.pdf-top-detail, .pdf-item').forEach(function(item) {
-                fitPrintableText(item, 12);
+            ensurePrintLibraries().then(function() {
+                var card = buildRowCardElement(row);
+                card.querySelectorAll('.pdf-top-detail, .pdf-item').forEach(function(item) {
+                    fitPrintableText(item, 12);
+                });
+                fitStickerFieldsToHeight(card);
+
+                requestAnimationFrame(function() {
+                    var ignoredSiblings = [];
+                    Array.prototype.forEach.call(document.body.children, function(element) {
+                        if (element === card) return;
+                        ignoredSiblings.push({
+                            element: element,
+                            previousValue: element.getAttribute('data-html2canvas-ignore')
+                        });
+                        element.setAttribute('data-html2canvas-ignore', 'true');
+                    });
+
+                    var restoreIgnoredSiblings = function() {
+                        ignoredSiblings.forEach(function(entry) {
+                            if (entry.previousValue === null) {
+                                entry.element.removeAttribute('data-html2canvas-ignore');
+                            } else {
+                                entry.element.setAttribute('data-html2canvas-ignore', entry.previousValue);
+                            }
+                        });
+                    };
+
+                    html2canvas(card, {
+                        scale: 1,
+                        useCORS: true,
+                        backgroundColor: '#ffffff',
+                        logging: false
+                    }).then(function(canvas) {
+                        restoreIgnoredSiblings();
+                        if (card.parentNode) card.parentNode.removeChild(card);
+                        done(canvas.toDataURL('image/png'), ((Date.now() - startedAt) / 1000).toFixed(2));
+                    }).catch(function(err) {
+                        restoreIgnoredSiblings();
+                        console.error('Render error:', err);
+                        if (card.parentNode) card.parentNode.removeChild(card);
+                        if (fail) fail(err);
+                    });
+                });
+            }).catch(function(error) {
+                console.error('Print label dependency error:', error);
+                if (fail) fail(error);
             });
-            fitStickerFieldsToHeight(card);
-
-            requestAnimationFrame(function() {
-                var ignoredSiblings = [];
-                Array.prototype.forEach.call(document.body.children, function(element) {
-                    if (element === card) return;
-                    ignoredSiblings.push({
-                        element: element,
-                        previousValue: element.getAttribute('data-html2canvas-ignore')
-                    });
-                    element.setAttribute('data-html2canvas-ignore', 'true');
-                });
-
-                var restoreIgnoredSiblings = function() {
-                    ignoredSiblings.forEach(function(entry) {
-                        if (entry.previousValue === null) {
-                            entry.element.removeAttribute('data-html2canvas-ignore');
-                        } else {
-                            entry.element.setAttribute('data-html2canvas-ignore', entry.previousValue);
-                        }
-                    });
-                };
-
-                html2canvas(card, {
-                    scale: 1,
-                    useCORS: true,
-                    backgroundColor: '#ffffff',
-                    logging: false
-                }).then(function(canvas) {
-                    restoreIgnoredSiblings();
-                    if (card.parentNode) card.parentNode.removeChild(card);
-                    done(canvas.toDataURL('image/png'), ((Date.now() - startedAt) / 1000).toFixed(2));
-                }).catch(function(err) {
-                    restoreIgnoredSiblings();
-                    console.error('Render error:', err);
-                    if (card.parentNode) card.parentNode.removeChild(card);
-                    if (fail) fail(err);
-                });
-            }, 400);
         }
 
         function printRow(row, cachedImageData) {
-            startReportStatus('Preparing print');
             var openPrintDialog = function(imgData) {
-                finishReportStatus('Print label ready');
                 var iframe = document.createElement('iframe');
                 iframe.setAttribute('aria-hidden', 'true');
                 iframe.style.position = 'fixed';
@@ -870,19 +861,16 @@
             renderCardImage(row, function(imgData) {
                 openPrintDialog(imgData);
             }, function() {
-                finishReportStatus('Could not prepare print label', true);
                 alert('Error preparing print. Please try again.');
             });
         }
 
         function viewRow(row) {
             var body = $('#previewBody');
-            startReportStatus('Preparing preview');
             body.html('<div class="preview-loading">Preparing preview...</div>');
             $('#previewOverlay').addClass('show');
 
             renderCardImage(row, function(imgData) {
-                finishReportStatus('Preview ready');
                 body.empty();
                 var availWidth = body.width() - 20;
                 var maxW = Math.min(availWidth, 520);
@@ -902,7 +890,6 @@
                     printRow(row, imgData);
                 });
             }, function() {
-                finishReportStatus('Could not prepare preview', true);
                 body.html('<div class="preview-loading">Failed to render preview.</div>');
             });
         }
@@ -987,7 +974,6 @@
             }
 
             $('#searchBtn').prop('disabled', true).html('Searching...');
-            startReportStatus('Searching data');
 
             $.ajax({
                     url: 'ajaxKnittingProduction_Report.php',
@@ -1000,19 +986,16 @@
                 .done(function(resp) {
                     if (resp && resp.success) {
                         renderTableRows(resp.data);
-                        finishReportStatus('Loaded ' + (resp.count || resp.data.length) + ' records');
                     } else {
                         $('#tableBody').html(
                             '<tr><td colspan="22" class="text-center small-muted">No data found</td></tr>'
                         );
-                        finishReportStatus('No data found');
                     }
                 })
                 .fail(function() {
                     $('#tableBody').html(
                         '<tr><td colspan="22" class="text-center text-danger">Error searching</td></tr>'
                     );
-                    finishReportStatus('Error searching data', true);
                 })
                 .always(function() {
                     $('#searchBtn').prop('disabled', false).html(
@@ -1023,7 +1006,6 @@
 
         function loadAll() {
             $('#tableBody').html('<tr><td colspan="22" class="text-center small-muted">Loading data...</td></tr>');
-            startReportStatus('Loading data');
             $.ajax({
                     url: 'ajaxKnittingProduction_Report.php',
                     dataType: 'json',
@@ -1032,15 +1014,12 @@
                 .done(function(resp) {
                     if (resp && resp.success) {
                         renderTableRows(resp.data);
-                        finishReportStatus('Loaded ' + (resp.count || resp.data.length) + ' records');
                     } else {
                         $('#tableBody').html('<tr><td colspan="22" class="text-center small-muted">No data returned</td></tr>');
-                        finishReportStatus('No data returned');
                     }
                 })
                 .fail(function() {
                     $('#tableBody').html('<tr><td colspan="22" class="text-center text-danger">Error loading data</td></tr>');
-                    finishReportStatus('Error loading data', true);
                 });
         }
 
@@ -1071,6 +1050,9 @@
 
             // initial load: show all data
             loadAll();
+            ensurePrintLibraries().catch(function(error) {
+                console.error('Print label libraries could not be preloaded:', error);
+            });
         });
     </script>
 
