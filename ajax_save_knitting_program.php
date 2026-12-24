@@ -246,7 +246,7 @@ if (!in_array($category, $categoryOptions, true)) {
     exit();
 }
 $isServiceCategory = $category === 'Knitting (Service)';
-$isMaterialQuantityCategory = $category === 'In House (Sample)';
+$isDescriptionQuantityCategory = !$isServiceCategory;
 
 $categoryCodeMap = [
     'In House (Bulk)' => 'IB',
@@ -450,7 +450,7 @@ foreach ($requestedQtyByDescriptionColor as $descriptionData) {
                 'qty' => (float)$requestedQty
             ];
         }
-    } elseif ($isMaterialQuantityCategory) {
+    } elseif ($isDescriptionQuantityCategory) {
         $allocationChecks = [[
             'color' => '',
             'qty' => (float)$descriptionData['total_qty']
@@ -510,14 +510,14 @@ foreach ($requestedQtyByDescriptionColor as $descriptionData) {
             mysqli_stmt_close($allocatedStmt);
             mysqli_rollback($db);
             http_response_code(409);
-            $quantityScope = $isMaterialQuantityCategory
+            $quantityScope = $isDescriptionQuantityCategory
                 ? 'remaining material quantity of '
                 : 'remaining color-wise target of ';
             echo json_encode([
                 'success' => false,
                 'message' => 'QTY for ' .
                     ($isServiceCategory ? 'color ' . $rowColor :
-                        $rowDescription . ($isMaterialQuantityCategory ? '' : ' / ' . $rowColor)) .
+                        $rowDescription . ($isDescriptionQuantityCategory ? '' : ' / ' . $rowColor)) .
                     ' exceeds its ' . $quantityScope . number_format(max(0, $availableQty), 3) . '.'
             ]);
             mysqli_close($db);

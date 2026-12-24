@@ -1371,8 +1371,8 @@
                 return $('#category').val() === 'Knitting (Service)';
             }
 
-            function isMaterialQuantityCategory() {
-                return $('#category').val() === 'In House (Sample)';
+            function isDescriptionQuantityCategory() {
+                return !isServiceCategory();
             }
 
             function getDescriptionForServiceColor(color) {
@@ -1707,7 +1707,7 @@ $('#mc_dia').val('');
 
             function areRowsWithinTargets() {
                 var totalByTarget = {};
-                var materialQuantityMode = isMaterialQuantityCategory();
+                var descriptionQuantityMode = isDescriptionQuantityCategory();
                 var valid = true;
                 $('#mcnoQtyTableBody tr').each(function() {
                     var description = $.trim($(this).find('.material_description_row').val() || '');
@@ -1715,14 +1715,13 @@ $('#mc_dia').val('');
                     var qty = parseFloat($(this).find('.qty-input').val()) || 0;
                     if (qty <= 0) return true;
                     if ((!description && !isServiceCategory()) || !color ||
-                        (!materialQuantityMode && !isColorAvailableForDescription(description, color))) {
+                        (!isEditableColorCategory() && !isColorAvailableForDescription(description, color))) {
                         valid = false;
                         return false;
                     }
                     var key = isServiceCategory() ? color : normalizeDescription(description);
-                    if (!materialQuantityMode && !isServiceCategory()) key += '|' + color;
                     totalByTarget[key] = (totalByTarget[key] || 0) + qty;
-                    var availableQty = materialQuantityMode
+                    var availableQty = descriptionQuantityMode
                         ? getDescriptionRemainingQty(description)
                         : getColorRemainingQty(description, color);
                     if (totalByTarget[key] - availableQty > 0.000001) {
@@ -1883,7 +1882,7 @@ $('#mc_dia').val('');
                 var overAlertShown = false;
                 var usedByDescriptionColor = {};
                 var usedByDescription = {};
-                var materialQuantityMode = isMaterialQuantityCategory();
+                var descriptionQuantityMode = isDescriptionQuantityCategory();
                 var serviceColorMode = isServiceCategory();
                 rows.each(function() {
                     var rowQty = parseFloat($(this).find('.qty-input').val()) || 0;
@@ -1896,31 +1895,29 @@ $('#mc_dia').val('');
                     }
                     var descriptionKey = normalizeDescription(description);
                     var key = serviceColorMode ? color :
-                        (materialQuantityMode ? descriptionKey : descriptionKey + '|' + color);
+                        descriptionKey;
                     var usedBefore = serviceColorMode
                         ? (usedByDescriptionColor[key] || 0)
-                        : (materialQuantityMode
-                            ? (usedByDescription[key] || 0)
-                            : (usedByDescriptionColor[key] || 0));
-                    var rowTargetQty = materialQuantityMode
+                        : (usedByDescription[key] || 0);
+                    var rowTargetQty = descriptionQuantityMode
                         ? getDescriptionRemainingQty(description)
                         : getColorRemainingQty(description, color);
                     var availableBefore = Math.max(0, rowTargetQty - usedBefore);
                     $(this).find('.available-qty').val(availableBefore.toFixed(3));
                     if (!overAlertShown && rowQty > availableBefore) {
-                        var quantityLabel = materialQuantityMode
+                        var quantityLabel = descriptionQuantityMode
                             ? 'material ' + description + '. Remaining material quantity is '
                             : 'color ' + color + '. Remaining color quantity is ';
                         showPageAlert('Over QTY for ' + quantityLabel + availableBefore.toFixed(3) + '.', 'error', 3000);
                         overAlertShown = true;
                     }
-                    if (materialQuantityMode && !serviceColorMode) {
+                    if (descriptionQuantityMode && !serviceColorMode) {
                         usedByDescription[key] = (usedByDescription[key] || 0) + rowQty;
                     } else {
                         usedByDescriptionColor[key] = (usedByDescriptionColor[key] || 0) + rowQty;
                     }
                     totalQty += rowQty;
-                    var totalUsed = materialQuantityMode && !serviceColorMode
+                    var totalUsed = descriptionQuantityMode && !serviceColorMode
                         ? usedByDescription[key]
                         : usedByDescriptionColor[key];
                     var newRemaining = rowTargetQty - totalUsed;
