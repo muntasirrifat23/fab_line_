@@ -455,7 +455,7 @@
         .row-edit-confirm[hidden] { display: none !important; }
 
         .two-line-cell {
-            max-width: 180px;
+            max-width: 220px;
             white-space: normal !important;
         }
 
@@ -464,9 +464,10 @@
             overflow: hidden;
             overflow-wrap: anywhere;
             line-height: 1.35;
-            max-height: 2.7em;
+            max-height: 4.05em;
             -webkit-box-orient: vertical;
-            -webkit-line-clamp: 2;
+            -webkit-line-clamp: 3;
+            line-clamp: 3;
         }
 
         .row-edit-input {
@@ -1066,17 +1067,17 @@
                 editCell.append(editActions);
                 tr.append(editCell);
 
-                function appendCell(field, value, className, displayValue, wrapTwoLines) {
+                function appendCell(field, value, className, displayValue, allowWrap) {
                     var cell = $('<td>');
                     var shownValue = displayValue === undefined ? (value || '') : displayValue;
                     if (editableProgramFields.indexOf(field) !== -1) {
                         cell.attr('data-edit-field', field);
                     }
-                    if (wrapTwoLines) {
+                    if (allowWrap) {
                         cell.addClass('two-line-cell')
-                            .append($('<span>').addClass('two-line-value').text(shownValue));
+                            .append($('<span>').addClass('two-line-value').text(shownValue).attr('title', shownValue));
                     } else {
-                        cell.text(shownValue);
+                        cell.text(shownValue).attr('title', shownValue);
                     }
                     if (className) cell.addClass(className);
                     tr.append(cell);
@@ -1097,7 +1098,7 @@
                 appendCell('FDIA', row.FDIA);
                 appendCell('FTYPE', row.FTYPE);
                 appendCell('YTYPE', row.YTYPE);
-                appendCell('YCOUNT', row.YCOUNT);
+                appendCell('YCOUNT', row.YCOUNT, null, undefined, true);
                 appendCell('YBRAND', row.YBRAND);
                 appendCell('SL', row.SL);
                 appendCell('MCDIA', row.MCDIA);
@@ -1106,7 +1107,7 @@
                 appendCell('CATEGORY', row.CATEGORY, null, row.CATEGORY || 'N/A');
                 appendCell('CUSTOMER', row.CUSTOMER);
                 appendCell('UNAME', row.UNAME);
-                appendCell('REMARKS', row.REMARKS);
+                appendCell('REMARKS', row.REMARKS, null, undefined, true);
                 tbody.append(tr);
             });
         }

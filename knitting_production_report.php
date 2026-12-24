@@ -84,6 +84,18 @@
             background: transparent;
         }
 
+        .report-load-status {
+            min-height: 22px;
+            margin: 0 0 8px;
+            color: #475569;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .report-load-status.is-error {
+            color: #b91c1c;
+        }
+
         .table-responsive {
             max-width: 100%;
             overflow-x: auto;
@@ -119,6 +131,31 @@
             font-size: 16px;
             padding: 12px 8px;
             white-space: nowrap;
+        }
+
+        .report-table tbody td:nth-child(3) {
+            font-weight: bold;
+        }
+
+        .report-table tbody td.report-data-cell {
+            white-space: nowrap;
+        }
+
+        .report-table tbody td.report-data-cell--wrap {
+            max-width: 200px;
+            white-space: normal;
+        }
+
+        .report-data-cell--wrap .report-data-value {
+            display: -webkit-box;
+            max-width: 200px;
+            max-height: 3.9em;
+            overflow: hidden;
+            overflow-wrap: anywhere;
+            line-height: 1.3;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 3;
+            line-clamp: 3;
         }
 
         .small-muted {
@@ -222,6 +259,16 @@
 
         .pdf-top-detail {
             max-width: 100%;
+        }
+
+        .pdf-roll-detail {
+            width: 100%;
+            box-sizing: border-box;
+            font-size: 48px !important;
+            /* font-weight: 700 !important; */
+            line-height: 1.15;
+            white-space: nowrap;
+            text-align: center;
         }
 
         .pdf-label,
@@ -482,6 +529,7 @@
 
         <div class="table-container">
             <div class="panel">
+                <div class="report-load-status" id="reportLoadStatus" role="status" aria-live="polite"></div>
                 <div class="table-responsive">
                     <table class="table table-bordered table-striped table-hover table-sm report-table">
                         <thead class="table-dark">
@@ -544,6 +592,39 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
     <script>
+        var reportStatusInterval = null;
+        var reportStatusStartedAt = 0;
+
+        function updateReportStatus(message, isError) {
+            var elapsed = ((Date.now() - reportStatusStartedAt) / 1000).toFixed(1);
+            $('#reportLoadStatus')
+                .toggleClass('is-error', !!isError)
+                .text(message + ' (' + elapsed + ' sec)');
+            var previewLoading = $('#previewBody .preview-loading');
+            if (previewLoading.length) {
+                previewLoading.text(message + ' (' + elapsed + ' sec)');
+            }
+        }
+
+        function startReportStatus(message) {
+            clearInterval(reportStatusInterval);
+            reportStatusStartedAt = Date.now();
+            updateReportStatus(message, false);
+            reportStatusInterval = setInterval(function() {
+                updateReportStatus(message, false);
+            }, 100);
+        }
+
+        function finishReportStatus(message, isError) {
+            var elapsed = ((Date.now() - reportStatusStartedAt) / 1000).toFixed(2);
+            clearInterval(reportStatusInterval);
+            reportStatusInterval = null;
+            $('#reportLoadStatus')
+                .toggleClass('is-error', !!isError)
+                .text(message + ' (' + elapsed + ' sec)');
+            return elapsed;
+        }
+
         function buildRowCardElement(row) {
             var escapeLabelValue = function(value) {
                 return String(value === null || value === undefined ? '' : value)
@@ -585,7 +666,7 @@
                 '<span style="display:block;width:100%;height:3px;background:#000000;margin-top:2px;"></span>' +
                 '</div>' +
                 '<div style="font-weight:500;color:#000000;line-height:1.3;word-break:break-word;">' +
-                '<div class="pdf-top-detail" style="font-size:36px;">ROLL: ' + escapeLabelValue(row.ROLL || '') + '</div>' +
+                '<div class="pdf-top-detail pdf-roll-detail" style="font-size:48px;">ROLL: ' + escapeLabelValue(row.ROLL || '') + '</div>' +
                 '<div class="pdf-top-detail" style="font-size:33px;">QTY: ' + escapeLabelValue(Number(row.PQTY || 0).toFixed(3)) + '</div>' +
                 '<div class="pdf-top-detail" style="font-size:36px;">PO NO: ' + escapeLabelValue(row.PO_NUMBER || '') + '</div>' +
                 '<div class="pdf-top-detail" style="font-size:29px;">DATE: ' + escapeLabelValue(row.BUDAT || '') + '</div>' +
@@ -664,7 +745,7 @@
             var items = Array.prototype.slice.call(grid.querySelectorAll('.pdf-item'));
             var targetHeight = root.clientHeight - header.offsetHeight - 12;
 
-            for (var iteration = 0; iteration < 24; iteration += 1) {
+            for (var iteration = 0; iteration < 12; iteration += 1) {
                 var currentHeight = grid.scrollHeight;
                 var direction = currentHeight < targetHeight ? 1 : -1;
                 if (Math.abs(currentHeight - targetHeight) <= 2) break;
@@ -692,21 +773,44 @@
 
         function renderCardImage(row, done, fail) {
             var card = buildRowCardElement(row);
+            var startedAt = Date.now();
             card.querySelectorAll('.pdf-top-detail, .pdf-item').forEach(function(item) {
                 fitPrintableText(item, 12);
             });
             fitStickerFieldsToHeight(card);
 
-            setTimeout(function() {
+            requestAnimationFrame(function() {
+                var ignoredSiblings = [];
+                Array.prototype.forEach.call(document.body.children, function(element) {
+                    if (element === card) return;
+                    ignoredSiblings.push({
+                        element: element,
+                        previousValue: element.getAttribute('data-html2canvas-ignore')
+                    });
+                    element.setAttribute('data-html2canvas-ignore', 'true');
+                });
+
+                var restoreIgnoredSiblings = function() {
+                    ignoredSiblings.forEach(function(entry) {
+                        if (entry.previousValue === null) {
+                            entry.element.removeAttribute('data-html2canvas-ignore');
+                        } else {
+                            entry.element.setAttribute('data-html2canvas-ignore', entry.previousValue);
+                        }
+                    });
+                };
+
                 html2canvas(card, {
-                    scale: 3,
+                    scale: 1,
                     useCORS: true,
                     backgroundColor: '#ffffff',
                     logging: false
                 }).then(function(canvas) {
+                    restoreIgnoredSiblings();
                     if (card.parentNode) card.parentNode.removeChild(card);
-                    done(canvas.toDataURL('image/png'));
+                    done(canvas.toDataURL('image/png'), ((Date.now() - startedAt) / 1000).toFixed(2));
                 }).catch(function(err) {
+                    restoreIgnoredSiblings();
                     console.error('Render error:', err);
                     if (card.parentNode) card.parentNode.removeChild(card);
                     if (fail) fail(err);
@@ -714,8 +818,10 @@
             }, 400);
         }
 
-        function printRow(row) {
-            renderCardImage(row, function(imgData) {
+        function printRow(row, cachedImageData) {
+            startReportStatus('Preparing print');
+            var openPrintDialog = function(imgData) {
+                finishReportStatus('Print label ready');
                 var iframe = document.createElement('iframe');
                 iframe.setAttribute('aria-hidden', 'true');
                 iframe.style.position = 'fixed';
@@ -726,7 +832,6 @@
                 iframe.style.border = '0';
                 document.body.appendChild(iframe);
 
-                // A4 portrait, card image 6cm x 6cm at the top-left edge.
                 var doc = iframe.contentWindow.document;
                 doc.open();
                 doc.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Knitting Production</title><style>' +
@@ -739,35 +844,45 @@
                     '</body></html>');
                 doc.close();
 
+                var printImg = doc.querySelector('img');
                 var doPrint = function() {
                     iframe.contentWindow.focus();
                     iframe.contentWindow.print();
                 };
-
-                var printImg = doc.querySelector('img');
                 if (printImg && !printImg.complete) {
                     printImg.onload = function() {
-                        setTimeout(doPrint, 150);
+                        requestAnimationFrame(doPrint);
                     };
                 } else {
-                    setTimeout(doPrint, 300);
+                    requestAnimationFrame(doPrint);
                 }
 
                 setTimeout(function() {
                     if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
                 }, 60000);
+            };
+
+            if (cachedImageData) {
+                openPrintDialog(cachedImageData);
+                return;
+            }
+
+            renderCardImage(row, function(imgData) {
+                openPrintDialog(imgData);
             }, function() {
+                finishReportStatus('Could not prepare print label', true);
                 alert('Error preparing print. Please try again.');
             });
         }
 
         function viewRow(row) {
             var body = $('#previewBody');
-            body.empty();
+            startReportStatus('Preparing preview');
             body.html('<div class="preview-loading">Preparing preview...</div>');
             $('#previewOverlay').addClass('show');
 
             renderCardImage(row, function(imgData) {
+                finishReportStatus('Preview ready');
                 body.empty();
                 var availWidth = body.width() - 20;
                 var maxW = Math.min(availWidth, 520);
@@ -784,9 +899,10 @@
                 body.append(img);
 
                 $('#previewPrint').off('click').on('click', function() {
-                    printRow(row);
+                    printRow(row, imgData);
                 });
             }, function() {
+                finishReportStatus('Could not prepare preview', true);
                 body.html('<div class="preview-loading">Failed to render preview.</div>');
             });
         }
@@ -794,6 +910,19 @@
         function closePreview() {
             $('#previewOverlay').removeClass('show');
             $('#previewBody').empty();
+        }
+
+        function appendReportDataCell(rowElement, value, allowWrap) {
+            var text = value === null || value === undefined ? '' : String(value);
+            var cell = $('<td>').addClass('report-data-cell').attr('title', text);
+            if (allowWrap) {
+                cell.addClass('report-data-cell--wrap').append(
+                    $('<span>').addClass('report-data-value').text(text)
+                );
+            } else {
+                cell.text(text);
+            }
+            rowElement.append(cell);
         }
 
         function renderTableRows(data) {
@@ -823,28 +952,28 @@
                         viewRow(row);
                     });
                 tr.append($('<td class="text-center action-cell">').append(printBtn).append(viewBtn));
-                tr.append($('<td>').text(row.BUDAT || ''));
-                tr.append($('<td>').text(row.ROLL || ''));
-                tr.append($('<td>').text(row.PO_NUMBER || ''));
-                tr.append($('<td>').text(Number(row.PQTY || 0).toFixed(3)));
-                tr.append($('<td>').text(row.SONO || ''));
-                tr.append($('<td>').text(row.BUYER || ''));
-                tr.append($('<td>').text(row.STYLE || ''));
-                tr.append($('<td>').text(row.COLOR || ''));
-                tr.append($('<td>').text(row.MCNO || ''));
-                tr.append($('<td>').text(row.MC_DIA || ''));
-                tr.append($('<td>').text(row.CUSTOMER || ''));
-                tr.append($('<td>').text(row.SHIFT || ''));
-                tr.append($('<td>').text(row.FABRICS_TYPE || ''));
-                tr.append($('<td>').text(row.FINISH_GSM || ''));
-                tr.append($('<td>').text(row.FINISH_DIA || ''));
-                tr.append($('<td>').text(row.YARN_COUNT || ''));
-                tr.append($('<td>').text(row.YBRAND || ''));
-                tr.append($('<td>').text(row.YARN_LOT || ''));
+                appendReportDataCell(tr, row.BUDAT);
+                appendReportDataCell(tr, row.ROLL);
+                appendReportDataCell(tr, row.PO_NUMBER);
+                appendReportDataCell(tr, Number(row.PQTY || 0).toFixed(3));
+                appendReportDataCell(tr, row.SONO);
+                appendReportDataCell(tr, row.BUYER);
+                appendReportDataCell(tr, row.STYLE);
+                appendReportDataCell(tr, row.COLOR);
+                appendReportDataCell(tr, row.MCNO);
+                appendReportDataCell(tr, row.MC_DIA);
+                appendReportDataCell(tr, row.CUSTOMER);
+                appendReportDataCell(tr, row.SHIFT);
+                appendReportDataCell(tr, row.FABRICS_TYPE);
+                appendReportDataCell(tr, row.FINISH_GSM);
+                appendReportDataCell(tr, row.FINISH_DIA);
+                appendReportDataCell(tr, row.YARN_COUNT, true);
+                appendReportDataCell(tr, row.YBRAND);
+                appendReportDataCell(tr, row.YARN_LOT, true);
                 var slValue = getSlVdq(row);
-                tr.append($('<td>').text(slValue === null || slValue === undefined ? '' : slValue));
-                tr.append($('<td>').text(row.CATEGORY || ''));
-                tr.append($('<td>').text(row.UNAME || ''));
+                appendReportDataCell(tr, slValue);
+                appendReportDataCell(tr, row.CATEGORY);
+                appendReportDataCell(tr, row.UNAME);
                 tbody.append(tr);
             });
         }
@@ -858,6 +987,7 @@
             }
 
             $('#searchBtn').prop('disabled', true).html('Searching...');
+            startReportStatus('Searching data');
 
             $.ajax({
                     url: 'ajaxKnittingProduction_Report.php',
@@ -870,16 +1000,19 @@
                 .done(function(resp) {
                     if (resp && resp.success) {
                         renderTableRows(resp.data);
+                        finishReportStatus('Loaded ' + (resp.count || resp.data.length) + ' records');
                     } else {
                         $('#tableBody').html(
                             '<tr><td colspan="22" class="text-center small-muted">No data found</td></tr>'
                         );
+                        finishReportStatus('No data found');
                     }
                 })
                 .fail(function() {
                     $('#tableBody').html(
                         '<tr><td colspan="22" class="text-center text-danger">Error searching</td></tr>'
                     );
+                    finishReportStatus('Error searching data', true);
                 })
                 .always(function() {
                     $('#searchBtn').prop('disabled', false).html(
@@ -890,17 +1023,24 @@
 
         function loadAll() {
             $('#tableBody').html('<tr><td colspan="22" class="text-center small-muted">Loading data...</td></tr>');
+            startReportStatus('Loading data');
             $.ajax({
                     url: 'ajaxKnittingProduction_Report.php',
                     dataType: 'json',
                     method: 'GET'
                 })
                 .done(function(resp) {
-                    if (resp && resp.success) renderTableRows(resp.data);
-                    else $('#tableBody').html('<tr><td colspan="22" class="text-center small-muted">No data returned</td></tr>');
+                    if (resp && resp.success) {
+                        renderTableRows(resp.data);
+                        finishReportStatus('Loaded ' + (resp.count || resp.data.length) + ' records');
+                    } else {
+                        $('#tableBody').html('<tr><td colspan="22" class="text-center small-muted">No data returned</td></tr>');
+                        finishReportStatus('No data returned');
+                    }
                 })
                 .fail(function() {
                     $('#tableBody').html('<tr><td colspan="22" class="text-center text-danger">Error loading data</td></tr>');
+                    finishReportStatus('Error loading data', true);
                 });
         }
 
