@@ -388,6 +388,11 @@
             font-size: 0.9rem;
         }
 
+        .mcno-qty-table.service-color-only .material-description-header,
+        .mcno-qty-table.service-color-only .material-description-cell {
+            display: none !important;
+        }
+
         .mcno-qty-table thead {
             background: #1e293b;
             color: #fff;
@@ -1251,12 +1256,12 @@
                 </div>
 
                 <div class="mcno-table-wrap">
-                <table class="mcno-qty-table">
+                <table id="mcnoQtyTable" class="mcno-qty-table">
                     <thead>
                         <tr>
                             <th>Yarn Count</th>
                             <th>Yarn Brand</th>
-                            <th>Material Description</th>
+                            <th class="material-description-header">Material Description</th>
                             <th>Color</th>
                             <th>Lot No</th>
                             <th>QTY</th>
@@ -1316,7 +1321,8 @@
                 var colors = [];
                 var seenColors = {};
                 allRowsData.forEach(function(rowData) {
-                    if (normalizeDescription(rowData.KNIT_M_DESCRIPTION) !== selectedDescription) return;
+                    if (!isServiceCategory() &&
+                        normalizeDescription(rowData.KNIT_M_DESCRIPTION) !== selectedDescription) return;
                     var color = $.trim(String(rowData.COLOR || ''));
                     var colorKey = normalizeColor(color);
                     if (color && !seenColors[colorKey]) {
@@ -1325,7 +1331,9 @@
                     }
                 });
                 if (!allRowsData.length && bookingData &&
-                    normalizeDescription(bookingData.KNIT_M_DESCRIPTION) === selectedDescription && bookingData.COLOR) {
+                    (isServiceCategory() ||
+                        normalizeDescription(bookingData.KNIT_M_DESCRIPTION) === selectedDescription) &&
+                    bookingData.COLOR) {
                     var bookingColor = $.trim(String(bookingData.COLOR));
                     var bookingColorKey = normalizeColor(bookingColor);
                     if (bookingColor && !seenColors[bookingColorKey]) {
@@ -1356,12 +1364,38 @@
             }
 
             function isEditableColorCategory() {
-                var category = $('#category').val();
-                return category === 'In House (Sample)' || category === 'Knitting (Service)';
+                return $('#category').val() === 'In House (Sample)';
+            }
+
+            function isServiceCategory() {
+                return $('#category').val() === 'Knitting (Service)';
             }
 
             function isMaterialQuantityCategory() {
-                return isEditableColorCategory();
+                return $('#category').val() === 'In House (Sample)';
+            }
+
+            function getDescriptionForServiceColor(color) {
+                var normalizedColor = normalizeColor(color);
+                for (var index = 0; index < allRowsData.length; index += 1) {
+                    if (normalizeColor(allRowsData[index].COLOR) === normalizedColor &&
+                        $.trim(String(allRowsData[index].KNIT_M_DESCRIPTION || ''))) {
+                        return $.trim(String(allRowsData[index].KNIT_M_DESCRIPTION));
+                    }
+                }
+                if (bookingData &&
+                    normalizeColor(bookingData.COLOR) === normalizedColor &&
+                    $.trim(String(bookingData.KNIT_M_DESCRIPTION || ''))) {
+                    return $.trim(String(bookingData.KNIT_M_DESCRIPTION));
+                }
+                return '';
+            }
+
+            function updateCategoryControls() {
+                var showMaterialDescription = !isServiceCategory();
+                $('#mcnoQtyTable').toggleClass('service-color-only', !showMaterialDescription);
+                $('.material-description-header').toggle(showMaterialDescription);
+                $('#mcnoQtyTableBody .material-description-cell').toggle(showMaterialDescription);
             }
 
             function setRowColorControl(row, selectedValue) {
@@ -1426,9 +1460,14 @@
                             showPageAlert(resp.error || 'Not available PO Number or SONO', 'error', 5000);
                         }
                     },
-                    error: function() {
+                    error: function(xhr) {
                         $('#formContainer').addClass('hidden');
-                        showPageAlert('Not available PO Number or SONO', 'error', 5000);
+                        var responseError = xhr.responseJSON && xhr.responseJSON.error;
+                        var errorMessage = responseError ||
+                            (xhr.status >= 500
+                                ? 'Server/database error while loading knitting data. Check that MySQL is running.'
+                                : 'Could not reach the server. Please try again.');
+                        showPageAlert(errorMessage, 'error', 5000);
                     },
                     complete: function() {
                         $('#searchBtn').prop('disabled', false).html('<i class="fa-solid fa-magnifying-glass me-1"></i>Search');
@@ -1497,6 +1536,7 @@ $('#mc_dia').val('');
                     selectedDescription = uniqueDescriptions[0];
                 }
                 $('#knit_m_description').val(selectedDescription);
+                updateCategoryControls();
                 loadDetailsForDescription(selectedDescription);
             }
 
@@ -1592,6 +1632,18 @@ $('#mc_dia').val('');
             }
 
             function getTotalRemainingTargetQty(fallback) {
+                if (isServiceCategory()) {
+                    var serviceColors = {};
+                    var sourceRows = allRowsData.length ? allRowsData : (bookingData ? [bookingData] : []);
+                    sourceRows.forEach(function(rowData) {
+                        var color = normalizeColor(rowData.COLOR);
+                        if (color) serviceColors[color] = $.trim(String(rowData.COLOR));
+                    });
+                    return Object.keys(serviceColors).reduce(function(total, colorKey) {
+                        return total + getColorRemainingQty('', serviceColors[colorKey]);
+                    }, 0);
+                }
+
                 if (!materialDescriptions.length) {
                     return Math.max(0, (parseFloat(fallback) || 0) - getDescriptionAllocatedQty($('#knit_m_description').val()));
                 }
@@ -1604,20 +1656,38 @@ $('#mc_dia').val('');
             function getColorRemainingQty(description, color) {
                 var normalizedDescription = normalizeDescription(description);
                 var normalizedColor = normalizeColor(color);
-                if (!normalizedDescription || !normalizedColor) return 0;
+                if (!normalizedColor || (!isServiceCategory() && !normalizedDescription)) return 0;
 
                 var target = 0;
+                var targetsByDescription = {};
                 allRowsData.forEach(function(rowData) {
-                    if (normalizeDescription(rowData.KNIT_M_DESCRIPTION) === normalizedDescription &&
-                        normalizeColor(rowData.COLOR) === normalizedColor) {
-                        target += parseQuantity(rowData.QTY);
+                    var rowDescription = normalizeDescription(rowData.KNIT_M_DESCRIPTION);
+                    if (normalizeColor(rowData.COLOR) !== normalizedColor ||
+                        (!isServiceCategory() && rowDescription !== normalizedDescription)) {
+                        return;
                     }
+                    var descriptionKey = isServiceCategory() ? rowDescription : normalizedDescription;
+                    targetsByDescription[descriptionKey] =
+                        (targetsByDescription[descriptionKey] || 0) + parseQuantity(rowData.QTY);
                 });
                 if (!allRowsData.length && bookingData &&
-                    normalizeDescription(bookingData.KNIT_M_DESCRIPTION) === normalizedDescription &&
+                    (isServiceCategory() ||
+                     normalizeDescription(bookingData.KNIT_M_DESCRIPTION) === normalizedDescription) &&
                     normalizeColor(bookingData.COLOR) === normalizedColor) {
-                    target = parseQuantity(bookingData.QTY);
+                    var fallbackDescription = normalizeDescription(bookingData.KNIT_M_DESCRIPTION);
+                    targetsByDescription[fallbackDescription] = parseQuantity(bookingData.QTY);
                 }
+                if (isServiceCategory()) {
+                    Object.keys(targetsByDescription).forEach(function(descriptionKey) {
+                        target += Math.max(
+                            0,
+                            targetsByDescription[descriptionKey] - getDescriptionAllocatedQty(descriptionKey)
+                        );
+                    });
+                    return target;
+                }
+
+                target = targetsByDescription[normalizedDescription] || 0;
                 var allocations = allocatedByDescriptionColor[normalizedDescription] || {};
                 var allocated = parseQuantity(allocations[normalizedColor]);
                 return Math.max(0, target - allocated);
@@ -1625,6 +1695,11 @@ $('#mc_dia').val('');
 
             function isColorAvailableForDescription(description, color) {
                 var normalizedColor = normalizeColor(color);
+                if (isServiceCategory()) {
+                    return getColorsForDescription('').some(function(availableColor) {
+                        return normalizeColor(availableColor) === normalizedColor;
+                    });
+                }
                 return getColorsForDescription(description).some(function(availableColor) {
                     return normalizeColor(availableColor) === normalizedColor;
                 });
@@ -1639,13 +1714,13 @@ $('#mc_dia').val('');
                     var color = normalizeColor($(this).find('.color_row').val());
                     var qty = parseFloat($(this).find('.qty-input').val()) || 0;
                     if (qty <= 0) return true;
-                    if (!description || !color ||
+                    if ((!description && !isServiceCategory()) || !color ||
                         (!materialQuantityMode && !isColorAvailableForDescription(description, color))) {
                         valid = false;
                         return false;
                     }
-                    var key = normalizeDescription(description);
-                    if (!materialQuantityMode) key += '|' + color;
+                    var key = isServiceCategory() ? color : normalizeDescription(description);
+                    if (!materialQuantityMode && !isServiceCategory()) key += '|' + color;
                     totalByTarget[key] = (totalByTarget[key] || 0) + qty;
                     var availableQty = materialQuantityMode
                         ? getDescriptionRemainingQty(description)
@@ -1668,7 +1743,9 @@ $('#mc_dia').val('');
             function addMcnoRow(description) {
                 var tbody = $('#mcnoQtyTableBody');
                 var row = $('<tr>');
-                var selectedDescription = $.trim(description || $('#knit_m_description').val() || '');
+                var selectedDescription = isServiceCategory()
+                    ? ''
+                    : $.trim(description || $('#knit_m_description').val() || '');
                 var yarnCountInput = $('<input>', {
                     type: 'text',
                     class: 'yarn_count_row',
@@ -1699,7 +1776,10 @@ $('#mc_dia').val('');
                     descriptionSelect.append($('<option>', { value: selectedDescription, text: selectedDescription }));
                 }
                 descriptionSelect.val(selectedDescription);
-                row.append($('<td>', { 'data-label': 'Material Description' }).append(descriptionSelect));
+                row.append($('<td>', {
+                    class: 'material-description-cell',
+                    'data-label': 'Material Description'
+                }).append(descriptionSelect));
                 var colorSelect = $('<select>', {
                     class: 'color-select-control',
                     'aria-label': 'Color'
@@ -1737,6 +1817,7 @@ $('#mc_dia').val('');
                 ));
 
                 tbody.append(row);
+                row.find('.material-description-cell').toggle(!isServiceCategory());
                 setRowColorControl(row, '');
 
                  descriptionSelect.on('change', function() {
@@ -1746,7 +1827,16 @@ $('#mc_dia').val('');
                      checkSubmitButton();
                      updateAddRowButton();
                  });
-                 row.find('.qty-input, .yarn_count_row, .yarn_brand_row, .color-select-control, .color-input-control, .lot_no_row').on('input change', function() {
+                 row.find('.color-select-control').on('change', function() {
+                     if (isServiceCategory()) {
+                         var serviceDescription = getDescriptionForServiceColor($(this).val());
+                         if (serviceDescription) descriptionSelect.val(serviceDescription);
+                     }
+                     updateRemainingQty();
+                     checkSubmitButton();
+                     updateAddRowButton();
+                 });
+                 row.find('.qty-input, .yarn_count_row, .yarn_brand_row, .color-input-control, .lot_no_row').on('input change', function() {
                      updateRemainingQty();
                      checkSubmitButton();
                      updateAddRowButton();
@@ -1775,7 +1865,8 @@ $('#mc_dia').val('');
                     var qty = parseFloat(qtyValue);
 
                     var color = normalizeColor($(this).find('.color_row').val());
-                    if (!description || !yarnCount || !yarnBrand || !lotNo || !color || !qtyValue || isNaN(qty) || qty <= 0) {
+                    if ((!description && !isServiceCategory()) || !yarnCount || !yarnBrand ||
+                        !lotNo || !color || !qtyValue || isNaN(qty) || qty <= 0) {
                         allRowsComplete = false;
                     } else {
                         totalQty += qty;
@@ -1793,20 +1884,24 @@ $('#mc_dia').val('');
                 var usedByDescriptionColor = {};
                 var usedByDescription = {};
                 var materialQuantityMode = isMaterialQuantityCategory();
+                var serviceColorMode = isServiceCategory();
                 rows.each(function() {
                     var rowQty = parseFloat($(this).find('.qty-input').val()) || 0;
                     var description = $.trim($(this).find('.material_description_row').val() || '');
                     var color = normalizeColor($(this).find('.color_row').val());
-                    if (!description || !color) {
+                    if ((!description && !serviceColorMode) || !color) {
                         $(this).find('.available-qty, .remaining-qty').val('');
                         totalQty += rowQty;
                         return true;
                     }
                     var descriptionKey = normalizeDescription(description);
-                    var key = materialQuantityMode ? descriptionKey : descriptionKey + '|' + color;
-                    var usedBefore = materialQuantityMode
-                        ? (usedByDescription[key] || 0)
-                        : (usedByDescriptionColor[key] || 0);
+                    var key = serviceColorMode ? color :
+                        (materialQuantityMode ? descriptionKey : descriptionKey + '|' + color);
+                    var usedBefore = serviceColorMode
+                        ? (usedByDescriptionColor[key] || 0)
+                        : (materialQuantityMode
+                            ? (usedByDescription[key] || 0)
+                            : (usedByDescriptionColor[key] || 0));
                     var rowTargetQty = materialQuantityMode
                         ? getDescriptionRemainingQty(description)
                         : getColorRemainingQty(description, color);
@@ -1819,13 +1914,15 @@ $('#mc_dia').val('');
                         showPageAlert('Over QTY for ' + quantityLabel + availableBefore.toFixed(3) + '.', 'error', 3000);
                         overAlertShown = true;
                     }
-                    if (materialQuantityMode) {
+                    if (materialQuantityMode && !serviceColorMode) {
                         usedByDescription[key] = (usedByDescription[key] || 0) + rowQty;
                     } else {
                         usedByDescriptionColor[key] = (usedByDescriptionColor[key] || 0) + rowQty;
                     }
                     totalQty += rowQty;
-                    var totalUsed = materialQuantityMode ? usedByDescription[key] : usedByDescriptionColor[key];
+                    var totalUsed = materialQuantityMode && !serviceColorMode
+                        ? usedByDescription[key]
+                        : usedByDescriptionColor[key];
                     var newRemaining = rowTargetQty - totalUsed;
                     $(this).find('.remaining-qty').val(newRemaining >= 0 ? newRemaining.toFixed(3) : '0.000');
                 });
@@ -2095,7 +2192,8 @@ $('#mc_dia').val('');
                      var isEmpty = !qty && !yarnCount && !yarnBrand && !description && !color && !lotNoRow;
                      if (isEmpty) return true;
                      hasData = true;
-                     if (!qty || !yarnCount || !yarnBrand || !description || !lotNoRow) {
+                     if (!qty || !yarnCount || !yarnBrand ||
+                         (!description && !isServiceCategory()) || !lotNoRow) {
                          allValid = false;
                          return false;
                      }
@@ -2139,7 +2237,8 @@ $('#mc_dia').val('');
                     var qty = $(this).find('.qty-input').val().trim();
                     var isEmpty = !qty && !yarnCount && !yarnBrand && !description && !color && !lotNoRow;
                     if (isEmpty) return true;
-                    if (!qty || !yarnCount || !yarnBrand || !description || !lotNoRow) {
+                    if (!qty || !yarnCount || !yarnBrand ||
+                        (!description && !isServiceCategory()) || !lotNoRow) {
                         isValid = false;
                         return false;
                     }
@@ -2152,10 +2251,13 @@ $('#mc_dia').val('');
                         isValid = false;
                         return false;
                     }
+                    var savedDescription = isServiceCategory()
+                        ? getDescriptionForServiceColor(color)
+                        : description;
                     data.push({
                         qty: qtyNum,
-                        material_description: description,
-                        knit_material_code: getMaterialCodeForDescription(description),
+                        material_description: savedDescription,
+                        knit_material_code: getMaterialCodeForDescription(savedDescription),
                         yarn_count: yarnCount,
                         yarn_brand: yarnBrand,
                         color: $.trim($(this).find('.color_row').val() || ''),
@@ -2319,6 +2421,7 @@ $('#mc_dia').val('');
                      $('#infoGrid span').text('-');
                      $('#finish_dia, #yarn_type, #open_tube, #fabrics_type, #customer, #sl_vdq, #mc_dia, #feeder_plan, #knit_m_description, #remarks').val('');
                      $('#category').val('In House (Bulk)');
+                     updateCategoryControls();
                      addMcnoRow();
                      $('#submitBtn').prop('disabled', true);
                  });
@@ -2328,9 +2431,25 @@ $('#mc_dia').val('');
                 });
 
                 $('#category').on('change', function() {
+                    updateCategoryControls();
                     $('#mcnoQtyTableBody tr').each(function() {
+                        var row = $(this);
+                        if (isServiceCategory()) {
+                            row.find('.material_description_row').val('');
+                        } else if (!row.find('.material_description_row').val()) {
+                            row.find('.material_description_row').val($('#knit_m_description').val());
+                        }
                         setRowColorControl($(this));
+                        if (isServiceCategory()) {
+                            var serviceDescription = getDescriptionForServiceColor(row.find('.color_row').val());
+                            if (serviceDescription) row.find('.material_description_row').val(serviceDescription);
+                        }
                     });
+                    var totalFallback = parseQuantity(
+                        (window.bookingResponse && window.bookingResponse.po_total_qty) || originalTargetQty
+                    );
+                    targetQty = getTotalRemainingTargetQty(totalFallback);
+                    $('#display_target_qty').text(targetQty.toFixed(3));
                     updateRemainingQty();
                     checkSubmitButton();
                     updateAddRowButton();
