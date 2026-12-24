@@ -2468,7 +2468,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
           '<span style="display:block;width:100%;height:3px;background:#000000;margin-top:2px;"></span>' +
           '</div>' +
           '<div style="font-weight:500;color:#000000;line-height:1.3;word-break:break-word;">' +
-          '<div class="pdf-top-detail" style="font-size:36px;">ROLL: ' + escHtml(roll) + '</div>' +
+          '<div class="pdf-top-detail pdf-roll-detail" style="width:100%;box-sizing:border-box;font-size:48px;line-height:1.15;white-space:nowrap;text-align:center;">ROLL: ' + escHtml(roll) + '</div>' +
           '<div class="pdf-top-detail" style="font-size:33px;">QTY: ' + escHtml(Number(row.PQTY || 0).toFixed(3)) + '</div>' +
           '<div class="pdf-top-detail" style="font-size:36px;">PO NO: ' + escHtml(row.PO_NUMBER || '') + '</div>' +
           '<div class="pdf-top-detail" style="font-size:29px;">DATE: ' + escHtml(row.BUDAT || '') + '</div>' +
