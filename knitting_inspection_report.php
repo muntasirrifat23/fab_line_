@@ -473,6 +473,62 @@ if (isset($db) && $db) {
             display: none;
         }
 
+        .pdf-grid {
+            display: grid;
+            grid-template-columns: 9fr 9fr 11fr 11fr;
+            column-gap: 8px;
+            row-gap: 0;
+            background: #ffffff;
+        }
+
+        .pdf-item {
+            grid-column: span 2;
+            font-size: 38px;
+            font-weight: 500;
+            line-height: 1.15;
+            margin-left: 3px;
+            padding: 0;
+            word-break: break-word;
+            background: #ffffff;
+            color: #000000;
+            white-space: nowrap;
+            overflow: hidden;
+        }
+
+        .pdf-item.pdf-vertical {
+            grid-column: 1 / -1;
+        }
+
+        .pdf-item.pdf-yarn-lot {
+            font-size: 34px;
+            white-space: normal;
+            min-height: 2.3em;
+            overflow: visible;
+        }
+
+        .pdf-yarn-lot .pdf-value {
+            overflow-wrap: anywhere;
+        }
+
+        .pdf-top-detail {
+            max-width: 100%;
+        }
+
+        .pdf-roll-detail {
+            width: 100%;
+            box-sizing: border-box;
+            font-size: 48px !important;
+            line-height: 1.15;
+            white-space: nowrap;
+            text-align: center;
+        }
+
+        .pdf-label,
+        .pdf-value {
+            font-weight: 500;
+            color: #000000;
+        }
+
         .empty-row td,
         .loading-cell {
             text-align: center;
@@ -643,7 +699,7 @@ if (isset($db) && $db) {
                     </h4>
                 </div>
                 <div style="display:flex; gap:8px;">
-                    <button type="button" class="btn" onclick="printRejectionCardFromReport()" style="background:#dc2626; color:#ffffff; font-weight:700; border:none; padding:7px 16px; border-radius:6px; cursor:pointer; font-size:0.85rem;">
+                    <button type="button" id="reportQrPrintButton" class="btn" onclick="printRejectionCardFromReport()" style="background:#dc2626; color:#ffffff; font-weight:700; border:none; padding:7px 16px; border-radius:6px; cursor:pointer; font-size:0.85rem;">
                         <i class="fa-solid fa-print me-1"></i> Print QR Card
                     </button>
                     <button type="button" class="btn" onclick="closeRejectionLabelModal()" style="background:#64748b; color:#ffffff; font-weight:700; border:none; padding:7px 14px; border-radius:6px; cursor:pointer; font-size:0.85rem;">
@@ -1247,242 +1303,325 @@ if (isset($db) && $db) {
             return defects.length > 0 ? defects.join(', ') : 'ASTM 4-Point Criteria';
         }
 
-        var activeRejectionCardRow = null;
+        var activeQrCardImage = null;
+        var activeQrRenderVersion = 0;
 
-        function renderKnittingProductionCardHTML(row, rollCode, qty) {
+        function escapeCardValue(value) {
+            return String(value === null || value === undefined ? '' : value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function getInspectionCardSlVdq(row) {
+            var value = row.SL_VDQ || row.SL;
+            var valueText = String(value === null || value === undefined ? '' : value).trim();
+            var cardValue = row.CARD_SL_VDQ;
+            var cardValueText = String(cardValue === null || cardValue === undefined ? '' : cardValue).trim();
+            if ((!valueText || /^[-+]?0+(?:\.0+)?$/.test(valueText)) && cardValueText !== '') {
+                return cardValue;
+            }
+            return value;
+        }
+
+        function buildInspectionQrCard(row, rollCode, qty) {
             var fieldHTML = [
                 ['Shift', row.SHIFT],
-                ['OP NAME', row.UNAME || row.UID],
-                ['SONO', row.SONO],
+                ['OP', row.UNAME || row.UID],
                 ['BUYER', row.BUYER],
                 ['Style', row.STYLE],
                 ['MCNO', row.MCNO],
                 ['MC Dia', row.MC_DIA],
-                ['Customer', row.CUSTOMER],
-                ['FGSM', row.FGSM || row.FINISH_GSM],
-                ['F. DIA', row.FDIA || row.FINISH_DIA],
+                ['FGSM', row.FINISH_GSM || row.FGSM],
+                ['F. DIA', row.FINISH_DIA || row.FDIA],
                 ['Color', row.COLOR, 'vertical'],
-                ['F. TYPE', row.FTYPE || row.FABRICS_TYPE, 'vertical'],
-                ['Y. COUNT', row.YCOUNT || row.YARN_COUNT, 'vertical'],
+                ['F. TYPE', row.FABRICS_TYPE || row.FTYPE, 'vertical'],
+                ['SL', getInspectionCardSlVdq(row), 'vertical'],
+                ['Y. COUNT', row.YARN_COUNT || row.YCOUNT, 'vertical'],
                 ['Y. BRAND', row.YBRAND, 'vertical'],
-                ['Y. LOT', row.LOTNO || row.YARN_LOT, 'vertical'],
-                ['CATEGORY', row.CATEGORY, 'vertical']
-            ].map(function(f) {
-                var val = (f[1] === null || f[1] === undefined) ? '' : f[1];
-                return '<div class="pdf-item' + (f[2] ? ' pdf-' + f[2] : '') + '" style="font-size:27px;font-weight:800;line-height:1.15;margin-left:3px;padding:3px 0;word-break:break-word;background:#ffffff;color:#000000;' + (f[2] ? 'grid-column:1 / -1;' : 'grid-column:span 2;') + '"><span style="font-weight:800;color:#000000;">' + f[0] + ':</span> <span style="font-weight:800;color:#000000;">' + esc(val) + '</span></div>';
+                ['Y. LOT', row.YARN_LOT || row.LOTNO, 'vertical', 'yarn-lot']
+            ].map(function(field) {
+                var value = field[1] === null || field[1] === undefined ? '' : field[1];
+                return '<div class="pdf-item' + (field[2] ? ' pdf-' + field[2] : '') + (field[3] ? ' pdf-' + field[3] : '') + '">' +
+                    '<span class="pdf-label">' + field[0] + ':</span> <span class="pdf-value">' + escapeCardValue(value) + '</span></div>';
             }).join('');
 
-            return '' +
-                '<div id="reportCardPrintBox" style="width:700px;height:700px;padding:4px;background:white;font-family:Arial,Helvetica,sans-serif;color:#000000;box-sizing:border-box;border:2px solid #000000;font-weight:800;text-transform:uppercase;display:flex;flex-direction:column;margin:0 auto;">' +
-                '<div style="display:flex;gap:4px;align-items:stretch;margin-bottom:4px;">' +
-                '<div style="flex:1;min-height:215px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#ffffff;border:2px solid #000000;padding:6px;box-sizing:border-box;">' +
-                '<div style="background:white;color:#000000;text-align:center;font-size:30px;font-weight:800;padding:2px 0;margin-bottom:8px;letter-spacing:0;white-space:nowrap;display:inline-block;">' +
+            var cardHTML = '' +
+                '<div id="rowPdfCard" style="width:700px;height:700px;padding:0 3px;background:white;font-family:Arial,Helvetica,sans-serif;color:#000000;box-sizing:border-box;border:0;font-weight:500;-webkit-text-stroke:0.2px currentColor;text-transform:uppercase;display:flex;flex-direction:column;">' +
+                '<div style="display:flex;gap:0;align-items:stretch;margin-bottom:0;">' +
+                '<div style="flex:1;min-height:215px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#ffffff;border:0;padding:0;box-sizing:border-box;">' +
+                '<div style="background:white;color:#000000;text-align:center;font-size:32px;font-weight:500;padding:2px 0;margin-bottom:8px;letter-spacing:0;white-space:nowrap;display:inline-block;">' +
                 '<span style="text-decoration:none;">PURBANI FABRICS LTD.</span>' +
                 '<span style="display:block;width:100%;height:3px;background:#000000;margin-top:2px;"></span>' +
                 '</div>' +
-                '<div style="font-weight:800;color:#000000;line-height:1.3;word-break:break-word;">' +
-                '<div style="font-size:26px;">ROLL: ' + esc(rollCode) + '</div>' +
-                '<div style="font-size:25px;">QTY: ' + esc(qty) + '</div>' +
-                '<div style="font-size:24px;">PO NO: ' + esc(row.PO_NUMBER || '') + '</div>' +
-                '<div style="font-size:22px;">DATE: ' + esc(row.BUDAT || row.P_CREATED || '') + '</div>' +
+                '<div style="font-weight:500;color:#000000;line-height:1.3;word-break:break-word;">' +
+                '<div class="pdf-top-detail pdf-roll-detail" style="font-size:48px;">ROLL: ' + escapeCardValue(rollCode) + '</div>' +
+                '<div class="pdf-top-detail" style="font-size:33px;">QTY: ' + escapeCardValue(Number(qty || 0).toFixed(3)) + '</div>' +
+                '<div class="pdf-top-detail" style="font-size:36px;">PO NO: ' + escapeCardValue(row.PO_NUMBER || '') + '</div>' +
+                '<div class="pdf-top-detail" style="font-size:29px;">DATE: ' + escapeCardValue(row.BUDAT || '') + '</div>' +
                 '</div>' +
                 '</div>' +
-                '<div id="reportRejQrTarget" style="flex:none;width:200px;min-height:200px;height:auto;align-self:stretch;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border:2px solid #000000;background:#ffffff;"></div>' +
+                '<div id="rowQrBoxRight" style="flex:none;width:230px;min-height:200px;height:auto;align-self:stretch;box-sizing:border-box;display:flex;align-items:center;justify-content:flex-start;padding-left:4px;border:0;background:#ffffff;"></div>' +
                 '</div>' +
-                '<div style="display:grid;grid-template-columns:repeat(4,1fr);column-gap:8px;row-gap:2px;background:#ffffff;">' + fieldHTML + '</div>' +
+                '<div class="pdf-grid">' + fieldHTML + '</div>' +
                 '</div>';
+
+            var card = document.createElement('div');
+            card.innerHTML = cardHTML;
+            card.style.position = 'absolute';
+            card.style.left = '-9999px';
+            card.style.top = '0';
+            document.body.appendChild(card);
+
+            var qrBox = card.querySelector('#rowQrBoxRight');
+            if (typeof QRCode === 'undefined' || !qrBox) {
+                card.parentNode.removeChild(card);
+                throw new Error('QR code library is not available.');
+            }
+            new QRCode(qrBox, {
+                text: String(rollCode || ''),
+                width: 194,
+                height: 194,
+                colorDark: '#000000',
+                colorLight: '#ffffff',
+                correctLevel: QRCode.CorrectLevel.H
+            });
+
+            var qrCanvas = qrBox.querySelector('canvas');
+            if (qrCanvas) {
+                var qrImage = document.createElement('img');
+                qrImage.src = qrCanvas.toDataURL('image/png');
+                qrImage.width = 194;
+                qrImage.height = 194;
+                qrBox.innerHTML = '';
+                qrBox.appendChild(qrImage);
+            }
+            return card;
         }
 
-        function openRejectionQrFromReport(idOrRoll) {
-            var row = null;
-            for (var i = 0; i < currentData.length; i++) {
-                if (String(currentData[i].KITID) === String(idOrRoll) || 
-                    String(currentData[i].ROLL) === String(idOrRoll) || 
-                    String(currentData[i].RAW_ROLL) === String(idOrRoll)) { 
-                    row = currentData[i]; 
-                    break; 
-                }
+        function fitInspectionCardText(element, minimumFontSize) {
+            if (!element || element.classList.contains('pdf-yarn-lot')) return;
+            var fontSize = parseFloat(window.getComputedStyle(element).fontSize) || 30;
+            var minSize = minimumFontSize || 12;
+            element.style.whiteSpace = 'nowrap';
+            element.style.overflow = 'hidden';
+            while (element.scrollWidth > element.clientWidth && fontSize > minSize) {
+                fontSize -= 1;
+                element.style.fontSize = fontSize + 'px';
             }
-            if (!row) { alert('Data not found for this roll.'); return; }
-            activeRejectionCardRow = row;
+        }
 
-            var rollCode = row.ROLL || row.RAW_ROLL || '';
-            var rejectQty = formatInspectionQuantity(row.REJECT_QTY || row.RQTY || row.QTY || 0);
+        function fitInspectionCardFields(card) {
+            var root = card.querySelector('#rowPdfCard');
+            var header = root.firstElementChild;
+            var grid = root.querySelector('.pdf-grid');
+            var items = Array.prototype.slice.call(grid.querySelectorAll('.pdf-item'));
+            var targetHeight = root.clientHeight - header.offsetHeight - 12;
 
-            $('#repModalBadge').html('<i class="fa-solid fa-triangle-exclamation me-1"></i> KNITTING REJECTION QR LABEL (KNITTING PRODUCTION FORMAT)').css('background', '#fee2e2').css('color', '#b91c1c');
-            $('#repRejModalTitle').text('Roll #' + rollCode + ' (' + rejectQty + ' KG)');
+            for (var iteration = 0; iteration < 12; iteration += 1) {
+                var currentHeight = grid.scrollHeight;
+                var direction = currentHeight < targetHeight ? 1 : -1;
+                if (Math.abs(currentHeight - targetHeight) <= 2) break;
 
-            var html = renderKnittingProductionCardHTML(row, rollCode, rejectQty);
-
-            $('#rejectionCardReportContent').html(html);
-            var qTarget = document.getElementById('reportRejQrTarget');
-            if (qTarget && typeof QRCode !== 'undefined') {
-                new QRCode(qTarget, {
-                    text: String(rollCode),
-                    width: 194,
-                    height: 194,
-                    colorDark: '#000000',
-                    colorLight: '#ffffff',
-                    correctLevel: QRCode.CorrectLevel.H
+                var previousSizes = items.map(function(item) {
+                    return window.getComputedStyle(item).fontSize;
                 });
-            }
-            $('#rejectionLabelModal').css('display', 'flex');
-        }
-
-        function openPassQrFromReport(idOrRoll) {
-            var row = null;
-            for (var i = 0; i < currentData.length; i++) {
-                if (String(currentData[i].KITID) === String(idOrRoll) || 
-                    String(currentData[i].ROLL) === String(idOrRoll) || 
-                    String(currentData[i].RAW_ROLL) === String(idOrRoll)) { 
-                    row = currentData[i]; 
-                    break; 
-                }
-            }
-            if (!row) { alert('Data not found for this roll.'); return; }
-            activeRejectionCardRow = row;
-
-            var rollCode = row.ROLL || row.RAW_ROLL || '';
-            var goodQty = formatInspectionQuantity(row.UPDATE_QTY || row.UQTY || row.MAIN_QTY || row.QTY || 0);
-
-            $('#repModalBadge').html('<i class="fa-solid fa-circle-check me-1"></i> KNITTING PASS QR LABEL (KNITTING PRODUCTION FORMAT)').css('background', '#dcfce7').css('color', '#166534');
-            $('#repRejModalTitle').text('Roll #' + rollCode + ' (' + goodQty + ' KG)');
-
-            var html = renderKnittingProductionCardHTML(row, rollCode, goodQty);
-
-            $('#rejectionCardReportContent').html(html);
-            var qTarget = document.getElementById('reportRejQrTarget');
-            if (qTarget && typeof QRCode !== 'undefined') {
-                new QRCode(qTarget, {
-                    text: String(rollCode),
-                    width: 194,
-                    height: 194,
-                    colorDark: '#000000',
-                    colorLight: '#ffffff',
-                    correctLevel: QRCode.CorrectLevel.H
+                items.forEach(function(item) {
+                    var fontSize = parseFloat(window.getComputedStyle(item).fontSize) || 38;
+                    if ((direction > 0 && fontSize >= 48) || (direction < 0 && fontSize <= 12)) return;
+                    item.style.fontSize = (fontSize + direction) + 'px';
+                    fitInspectionCardText(item, 12);
                 });
-            }
-            $('#rejectionLabelModal').css('display', 'flex');
-        }
 
-        function closeRejectionLabelModal() {
-            $('#rejectionLabelModal').css('display', 'none');
-            activeRejectionCardRow = null;
-        }
-
-        // Same output as Knitting Production: render the 700x700 card to an image
-        // with html2canvas, then print it at exactly 6cm x 6cm (1cm from top-left of A4).
-        function printCardDirectly(cardElement, title) {
-            if (!cardElement) return;
-
-            var clone = cardElement.cloneNode(true);
-            clone.removeAttribute('id');
-            clone.style.display = 'flex';
-            clone.style.flexDirection = 'column';
-            clone.style.margin = '0';
-            clone.style.transform = 'none';
-
-            // qrcode.js puts both a <canvas> and an <img> in the box -> keep exactly one 194px QR image
-            var origQr = cardElement.querySelector('#reportRejQrTarget');
-            var cloneQr = clone.querySelector('#reportRejQrTarget');
-            if (origQr && cloneQr) {
-                cloneQr.removeAttribute('id');
-                var dataUrl = '';
-                var oImg = origQr.querySelector('img');
-                if (oImg && oImg.src && oImg.src.indexOf('data:image') === 0) {
-                    dataUrl = oImg.src;
-                } else {
-                    var oCanvas = origQr.querySelector('canvas');
-                    if (oCanvas) { try { dataUrl = oCanvas.toDataURL('image/png'); } catch (e) {} }
-                }
-                cloneQr.innerHTML = '';
-                if (dataUrl) {
-                    var qImg = document.createElement('img');
-                    qImg.src = dataUrl;
-                    qImg.alt = 'QR Code';
-                    qImg.style.cssText = 'width:194px;height:194px;display:block;margin:0 auto;';
-                    cloneQr.appendChild(qImg);
+                var nextHeight = grid.scrollHeight;
+                if (nextHeight === currentHeight) break;
+                if (direction > 0 && nextHeight > targetHeight) {
+                    items.forEach(function(item, index) {
+                        item.style.fontSize = previousSizes[index];
+                    });
+                    break;
                 }
             }
+        }
 
-            var holder = document.createElement('div');
-            holder.style.position = 'absolute';
-            holder.style.left = '-9999px';
-            holder.style.top = '0';
-            holder.style.background = '#ffffff';
-            holder.appendChild(clone);
-            document.body.appendChild(holder);
-
+        function renderInspectionQrCardImage(row, rollCode, qty, done, fail) {
             if (typeof html2canvas === 'undefined') {
-                document.body.removeChild(holder);
-                alert('Print library (html2canvas) not loaded. Please check internet connection.');
+                if (fail) fail(new Error('Print preview library is not available.'));
                 return;
             }
 
-            setTimeout(function() {
-                html2canvas(clone, {
-                    scale: 3,
+            var card;
+            try {
+                card = buildInspectionQrCard(row, rollCode, qty);
+            } catch (error) {
+                if (fail) fail(error);
+                return;
+            }
+            card.querySelectorAll('.pdf-top-detail, .pdf-item').forEach(function(item) {
+                fitInspectionCardText(item, 12);
+            });
+            fitInspectionCardFields(card);
+
+            requestAnimationFrame(function() {
+                var ignoredSiblings = [];
+                Array.prototype.forEach.call(document.body.children, function(element) {
+                    if (element === card) return;
+                    ignoredSiblings.push({
+                        element: element,
+                        previousValue: element.getAttribute('data-html2canvas-ignore')
+                    });
+                    element.setAttribute('data-html2canvas-ignore', 'true');
+                });
+
+                var restoreIgnoredSiblings = function() {
+                    ignoredSiblings.forEach(function(entry) {
+                        if (entry.previousValue === null) {
+                            entry.element.removeAttribute('data-html2canvas-ignore');
+                        } else {
+                            entry.element.setAttribute('data-html2canvas-ignore', entry.previousValue);
+                        }
+                    });
+                };
+
+                html2canvas(card, {
+                    scale: 1,
                     useCORS: true,
                     backgroundColor: '#ffffff',
                     logging: false
                 }).then(function(canvas) {
-                    document.body.removeChild(holder);
-                    var imgData = canvas.toDataURL('image/png');
-
-                    var old = document.getElementById('print_card_iframe');
-                    if (old && old.parentNode) old.parentNode.removeChild(old);
-                    var iframe = document.createElement('iframe');
-                    iframe.id = 'print_card_iframe';
-                    iframe.style.position = 'fixed';
-                    iframe.style.right = '0';
-                    iframe.style.bottom = '0';
-                    iframe.style.width = '0';
-                    iframe.style.height = '0';
-                    iframe.style.border = '0';
-                    document.body.appendChild(iframe);
-
-                    var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + (title || 'QR Card Print') + '</title>' +
-                        '<style>' +
-                        '@page { size: A4 portrait; margin: 0; }' +
-                        'html, body { margin: 0 !important; padding: 0 !important; background: #ffffff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }' +
-                        '.lbl-page { position: relative; width: 210mm; height: 296mm; overflow: hidden; }' +
-                        '.lbl-page img { position: absolute; left: 1cm; top: 1cm; width: 6cm; height: 6cm; display: block; margin: 0; padding: 0; }' +
-                        '</style></head><body><div class="lbl-page"><img src="' + imgData + '" alt="QR Label" /></div><\/body><\/html>';
-
-                    var doc = iframe.contentWindow.document;
-                    doc.open();
-                    doc.write(html);
-                    doc.close();
-
-                    var fired = false;
-                    function go() {
-                        if (fired) return;
-                        fired = true;
-                        setTimeout(function() {
-                            try {
-                                iframe.contentWindow.focus();
-                                iframe.contentWindow.print();
-                            } catch (e) {
-                                console.error('Iframe print error:', e);
-                            }
-                        }, 200);
-                    }
-                    var lbl = doc.images[0];
-                    if (!lbl || lbl.complete) { go(); }
-                    else { lbl.onload = lbl.onerror = go; }
-                    setTimeout(go, 1500);
-                }).catch(function(err) {
-                    console.error('Render error:', err);
-                    if (holder.parentNode) document.body.removeChild(holder);
-                    alert('Error preparing print. Please try again.');
+                    restoreIgnoredSiblings();
+                    if (card.parentNode) card.parentNode.removeChild(card);
+                    done(canvas.toDataURL('image/png'));
+                }).catch(function(error) {
+                    restoreIgnoredSiblings();
+                    if (card.parentNode) card.parentNode.removeChild(card);
+                    if (fail) fail(error);
                 });
-            }, 150);
+            });
+        }
+
+        function findInspectionQrRow(idOrRoll) {
+            for (var i = 0; i < currentData.length; i++) {
+                var row = currentData[i];
+                if (String(row.KITID) === String(idOrRoll) ||
+                    String(row.ROLL) === String(idOrRoll) ||
+                    String(row.RAW_ROLL) === String(idOrRoll)) {
+                    return row;
+                }
+            }
+            return null;
+        }
+
+        function openInspectionQrCard(idOrRoll, isReject) {
+            var row = findInspectionQrRow(idOrRoll);
+            if (!row) {
+                alert('Data not found for this roll.');
+                return;
+            }
+            activeQrCardImage = null;
+            var renderVersion = ++activeQrRenderVersion;
+            var rollCode = row.ROLL || row.RAW_ROLL || '';
+            var qty = isReject
+                ? formatInspectionQuantity(row.REJECT_QTY || row.RQTY || row.QTY || 0)
+                : formatInspectionQuantity(row.UPDATE_QTY || row.UQTY || row.MAIN_QTY || row.QTY || 0);
+
+            $('#repModalBadge')
+                .html(isReject
+                    ? '<i class="fa-solid fa-triangle-exclamation me-1"></i> KNITTING REJECTION QR LABEL'
+                    : '<i class="fa-solid fa-circle-check me-1"></i> KNITTING PASS QR LABEL')
+                .css('background', isReject ? '#fee2e2' : '#dcfce7')
+                .css('color', isReject ? '#b91c1c' : '#166534');
+            $('#repRejModalTitle').text('Roll #' + rollCode + ' (' + qty + ' KG)');
+            $('#rejectionCardReportContent').html('<div style="padding:28px;text-align:center;color:#64748b;font-weight:600;">Preparing QR card...</div>');
+            $('#reportQrPrintButton').prop('disabled', true).css('opacity', '0.6');
+            $('#rejectionLabelModal').css('display', 'flex');
+
+            renderInspectionQrCardImage(row, rollCode, qty, function(imageData) {
+                if (renderVersion !== activeQrRenderVersion) return;
+                activeQrCardImage = imageData;
+                var content = document.getElementById('rejectionCardReportContent');
+                content.innerHTML = '';
+                var availableWidth = content.clientWidth - 20;
+                var imageWidth = Math.min(availableWidth, 520);
+                if (!(imageWidth > 0)) imageWidth = 520;
+                var preview = document.createElement('img');
+                preview.src = imageData;
+                preview.alt = 'Knitting production QR card';
+                preview.style.cssText = 'width:' + imageWidth + 'px;height:' + imageWidth + 'px;display:block;margin:0 auto;border:1px solid #cbd5e1;background:#fff;';
+                content.appendChild(preview);
+                $('#reportQrPrintButton').prop('disabled', false).css('opacity', '1');
+            }, function(error) {
+                if (renderVersion !== activeQrRenderVersion) return;
+                console.error('Inspection QR card render failed:', error);
+                $('#rejectionCardReportContent').html('<div style="padding:28px;text-align:center;color:#b91c1c;font-weight:600;">Failed to prepare the QR card. Please try again.</div>');
+            });
+        }
+
+        function openRejectionQrFromReport(idOrRoll) {
+            openInspectionQrCard(idOrRoll, true);
+        }
+
+        function openPassQrFromReport(idOrRoll) {
+            openInspectionQrCard(idOrRoll, false);
+        }
+
+        function closeRejectionLabelModal() {
+            activeQrRenderVersion += 1;
+            activeQrCardImage = null;
+            $('#reportQrPrintButton').prop('disabled', true).css('opacity', '0.6');
+            $('#rejectionLabelModal').css('display', 'none');
+        }
+
+        function printInspectionQrCardImage(imageData) {
+            var oldIframe = document.getElementById('print_card_iframe');
+            if (oldIframe && oldIframe.parentNode) oldIframe.parentNode.removeChild(oldIframe);
+
+            var iframe = document.createElement('iframe');
+            iframe.setAttribute('aria-hidden', 'true');
+            iframe.id = 'print_card_iframe';
+            iframe.style.position = 'fixed';
+            iframe.style.right = '0';
+            iframe.style.bottom = '0';
+            iframe.style.width = '0';
+            iframe.style.height = '0';
+            iframe.style.border = '0';
+            document.body.appendChild(iframe);
+
+            var doc = iframe.contentWindow.document;
+            doc.open();
+            doc.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Knitting Production</title><style>' +
+                '@page{size:A4 portrait;margin:0;}' +
+                'html,body{margin:0;padding:0;background:#fff;width:100%;}' +
+                'body{text-align:center;padding-top:2mm;padding-bottom:0;-webkit-print-color-adjust:exact;print-color-adjust:exact;}' +
+                'img{position:static;width:6cm;height:6cm;display:inline-block;border:0;margin:0;padding:0;vertical-align:top;}' +
+                '</style></head><body><img src="' + imageData + '" alt="QR Card"><\/body><\/html>');
+            doc.close();
+
+            var printImage = doc.querySelector('img');
+            var doPrint = function() {
+                iframe.contentWindow.focus();
+                iframe.contentWindow.print();
+            };
+            if (printImage && !printImage.complete) {
+                printImage.onload = function() {
+                    requestAnimationFrame(doPrint);
+                };
+            } else {
+                requestAnimationFrame(doPrint);
+            }
+            setTimeout(function() {
+                if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+            }, 60000);
         }
 
         function printRejectionCardFromReport() {
-            var card = document.getElementById('reportCardPrintBox');
-            if (!card) return;
-            printCardDirectly(card, 'Knitting Production QR Card');
+            if (!activeQrCardImage) {
+                showToast('QR card preview is not ready yet.');
+                return;
+            }
+            printInspectionQrCardImage(activeQrCardImage);
         }
 
         function printModalReport() {

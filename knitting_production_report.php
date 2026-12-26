@@ -243,6 +243,11 @@
             font-size: 34px;
             white-space: normal;
             min-height: 2.3em;
+            overflow: visible;
+        }
+
+        .pdf-yarn-lot .pdf-value {
+            overflow-wrap: anywhere;
         }
 
         .pdf-top-detail {
@@ -634,9 +639,9 @@
                 ['F. DIA', row.FINISH_DIA],
                 ['Color', row.COLOR, 'vertical'],
                 ['F. TYPE', row.FABRICS_TYPE, 'vertical'],
+                ['SL', getSlVdq(row), 'vertical'],
                 ['Y. COUNT', row.YARN_COUNT, 'vertical'],
-                ['Y. BRAND', row.YBRAND],
-                ['SL', getSlVdq(row)],
+                ['Y. BRAND', row.YBRAND, 'vertical'],
                 ['Y. LOT', row.YARN_LOT, 'vertical', 'yarn-lot']
             ];
 
