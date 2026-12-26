@@ -2350,20 +2350,20 @@ if ($active_operator && ($active_operator['role'] ?? '') !== 'qc') {
       let selectedFaults = {};
 
       const FAULTS = [
-        { id: 'TT', name: 'Thick & Thin', weight: 1 },
-        { id: 'PATTA', name: 'Patta / Barre', weight: 1 },
-        { id: 'SLUB', name: 'Yarn Slub', weight: 1 },
-        { id: 'YC_SPOT', name: 'Yarn Spot', weight: 1 },
+        { id: 'TT', name: 'T&T', weight: 1 },
+        { id: 'PATTA', name: 'Patta', weight: 1 },
+        { id: 'SLUB', name: 'Slub', weight: 1 },
+        { id: 'YC_SPOT', name: 'Y/C', weight: 1 },
         { id: 'OILSPOT', name: 'Oil Spot', weight: 2 },
-        { id: 'FF', name: 'Fly Frame', weight: 2 },
-        { id: 'SEEDS', name: 'Cotton Seeds', weight: 2 },
-        { id: 'MSTITCH', name: 'Miss Stitch', weight: 2 },
+        { id: 'FF', name: 'F/F', weight: 2 },
+        { id: 'SEEDS', name: 'Seeds', weight: 2 },
+        { id: 'MSTITCH', name: 'M Stitch', weight: 2 },
         { id: 'SINKERMARK', name: 'Sinker Mark', weight: 3 },
         { id: 'NEEDLEMARK', name: 'Needle Mark', weight: 3 },
-        { id: 'LYCOUT', name: 'Lycra Out', weight: 3 },
+        { id: 'LYCOUT', name: 'Lyc Out', weight: 3 },
         { id: 'OILLINE', name: 'Oil Line', weight: 3 },
-        { id: 'HOLE', name: 'Fabric Hole', weight: 4 },
-        { id: 'LOOP', name: 'Big Loop', weight: 4 },
+        { id: 'HOLE', name: 'Hole', weight: 4 },
+        { id: 'LOOP', name: 'Loop', weight: 4 },
         { id: 'SETUP', name: 'Setup', weight: 4 },
         { id: 'CMARK', name: 'Crease Mark', weight: 4 }
       ];

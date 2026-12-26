@@ -926,20 +926,20 @@ if (isset($db) && $db) {
                             <th>SL</th>
                             <th>FPLAN</th>
                             <th>LOTNO</th>
-                            <th>Thick &amp; Thin (+1p)</th>
-                            <th>Patta / Barre (+1p)</th>
-                            <th>Yarn Slub (+1p)</th>
-                            <th>Yarn Spot (+1p)</th>
+                            <th>T&amp;T (+1p)</th>
+                            <th>Patta (+1p)</th>
+                            <th>Slub (+1p)</th>
+                            <th>Y/C (+1p)</th>
                             <th>Oil Spot (+2p)</th>
-                            <th>Fly Frame (+2p)</th>
-                            <th>Cotton Seeds (+2p)</th>
-                            <th>Miss Stitch (+2p)</th>
+                            <th>F/F (+2p)</th>
+                            <th>Seeds (+2p)</th>
+                            <th>M Stitch (+2p)</th>
                             <th>Sinker Mark (+3p)</th>
                             <th>Needle Mark (+3p)</th>
-                            <th>Lycra Out (+3p)</th>
+                            <th>Lyc Out (+3p)</th>
                             <th>Oil Line (+3p)</th>
-                            <th>Fabric Hole (+4p)</th>
-                            <th>Big Loop (+4p)</th>
+                            <th>Hole (+4p)</th>
+                            <th>Loop (+4p)</th>
                             <th>Setup (+4p)</th>
                             <th>Crease Mark (+4p)</th>
                             <th>OTHERS</th>
@@ -992,20 +992,20 @@ if (isset($db) && $db) {
             { key: 'SL', label: 'SL' },
             { key: 'FPLAN', label: 'FPLAN' },
             { key: 'LOTNO', label: 'LOTNO' },
-            { key: 'TT', label: 'Thick & Thin (+1p)' },
-            { key: 'PATTA', label: 'Patta / Barre (+1p)' },
-            { key: 'SLUB', label: 'Yarn Slub (+1p)' },
-            { key: 'YC_SPOT', label: 'Yarn Spot (+1p)' },
+            { key: 'TT', label: 'T&T (+1p)' },
+            { key: 'PATTA', label: 'Patta (+1p)' },
+            { key: 'SLUB', label: 'Slub (+1p)' },
+            { key: 'YC_SPOT', label: 'Y/C (+1p)' },
             { key: 'OILSPOT', label: 'Oil Spot (+2p)' },
-            { key: 'FF', label: 'Fly Frame (+2p)' },
-            { key: 'SEEDS', label: 'Cotton Seeds (+2p)' },
-            { key: 'MSTITCH', label: 'Miss Stitch (+2p)' },
+            { key: 'FF', label: 'F/F (+2p)' },
+            { key: 'SEEDS', label: 'Seeds (+2p)' },
+            { key: 'MSTITCH', label: 'M Stitch (+2p)' },
             { key: 'SINKERMARK', label: 'Sinker Mark (+3p)' },
             { key: 'NEEDLEMARK', label: 'Needle Mark (+3p)' },
-            { key: 'LYCOUT', label: 'Lycra Out (+3p)' },
+            { key: 'LYCOUT', label: 'Lyc Out (+3p)' },
             { key: 'OILLINE', label: 'Oil Line (+3p)' },
-            { key: 'HOLE', label: 'Fabric Hole (+4p)' },
-            { key: 'LOOP', label: 'Big Loop (+4p)' },
+            { key: 'HOLE', label: 'Hole (+4p)' },
+            { key: 'LOOP', label: 'Loop (+4p)' },
             { key: 'SETUP', label: 'Setup (+4p)' },
             { key: 'CMARK', label: 'Crease Mark (+4p)' },
             { key: 'OTHERS', label: 'OTHERS' },
@@ -1109,22 +1109,22 @@ if (isset($db) && $db) {
                 '<th style="width:7%;border:1px solid #000000;padding:3px 1px;">Roll No</th>' +
                 '<th style="width:4%;border:1px solid #000000;padding:3px 1px;">Wt in kg</th>' +
                 '<th style="width:4%;border:1px solid #000000;padding:3px 1px;">Roll Length</th>' +
-                '<th style="width:3.5%;border:1px solid #000000;padding:3px 1px;">T&amp;T</th>' +
-                '<th style="width:3.5%;border:1px solid #000000;padding:3px 1px;">Patta</th>' +
-                '<th style="width:3.5%;border:1px solid #000000;padding:3px 1px;">Slub</th>' +
-                '<th style="width:3.5%;border:1px solid #000000;padding:3px 1px;">Y/C</th>' +
-                '<th style="width:4%;border:1px solid #000000;padding:3px 1px;">Oil Spot</th>' +
-                '<th style="width:3.5%;border:1px solid #000000;padding:3px 1px;">F/F</th>' +
-                '<th style="width:3.5%;border:1px solid #000000;padding:3px 1px;">Seeds</th>' +
-                '<th style="width:4%;border:1px solid #000000;padding:3px 1px;">O/L stitch</th>' +
-                '<th style="width:4.5%;border:1px solid #000000;padding:3px 1px;">Sinker Mark</th>' +
-                '<th style="width:4.5%;border:1px solid #000000;padding:3px 1px;">Needle Mark</th>' +
-                '<th style="width:4%;border:1px solid #000000;padding:3px 1px;">Lyc Out</th>' +
-                '<th style="width:4%;border:1px solid #000000;padding:3px 1px;">Oil Line</th>' +
-                '<th style="width:3.5%;border:1px solid #000000;padding:3px 1px;">Hole</th>' +
-                '<th style="width:3.5%;border:1px solid #000000;padding:3px 1px;">Loop</th>' +
-                '<th style="width:3.5%;border:1px solid #000000;padding:3px 1px;">Setup</th>' +
-                '<th style="width:4.5%;border:1px solid #000000;padding:3px 1px;">Crease Mark</th>' +
+                '<th style="width:3.5%;border:1px solid #000000;padding:3px 1px;">T&amp;T (+1p)</th>' +
+                '<th style="width:3.5%;border:1px solid #000000;padding:3px 1px;">Patta (+1p)</th>' +
+                '<th style="width:3.5%;border:1px solid #000000;padding:3px 1px;">Slub (+1p)</th>' +
+                '<th style="width:3.5%;border:1px solid #000000;padding:3px 1px;">Y/C (+1p)</th>' +
+                '<th style="width:4%;border:1px solid #000000;padding:3px 1px;">Oil Spot (+2p)</th>' +
+                '<th style="width:3.5%;border:1px solid #000000;padding:3px 1px;">F/F (+2p)</th>' +
+                '<th style="width:3.5%;border:1px solid #000000;padding:3px 1px;">Seeds (+2p)</th>' +
+                '<th style="width:4%;border:1px solid #000000;padding:3px 1px;">M Stitch (+2p)</th>' +
+                '<th style="width:4.5%;border:1px solid #000000;padding:3px 1px;">Sinker Mark (+3p)</th>' +
+                '<th style="width:4.5%;border:1px solid #000000;padding:3px 1px;">Needle Mark (+3p)</th>' +
+                '<th style="width:4%;border:1px solid #000000;padding:3px 1px;">Lyc Out (+3p)</th>' +
+                '<th style="width:4%;border:1px solid #000000;padding:3px 1px;">Oil Line (+3p)</th>' +
+                '<th style="width:3.5%;border:1px solid #000000;padding:3px 1px;">Hole (+4p)</th>' +
+                '<th style="width:3.5%;border:1px solid #000000;padding:3px 1px;">Loop (+4p)</th>' +
+                '<th style="width:3.5%;border:1px solid #000000;padding:3px 1px;">Setup (+4p)</th>' +
+                '<th style="width:4.5%;border:1px solid #000000;padding:3px 1px;">Crease Mark (+4p)</th>' +
                 '<th style="width:5.5%;border:1px solid #000000;padding:3px 1px;">Others</th>' +
                 '<th style="width:5%;border:1px solid #000000;padding:3px 1px;">Per 100 Sq Yds</th>' +
                 '<th style="width:3.5%;border:1px solid #000000;padding:3px 1px;">Pass</th>' +
