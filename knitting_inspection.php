@@ -1074,7 +1074,20 @@ if ($active_operator && ($active_operator['role'] ?? '') !== 'qc') {
       }
 
       .knitting-header-back {
-        padding: 8px 10px;
+        width: auto;
+        height: 40px;
+        padding: 8px 12px;
+        justify-content: center;
+        gap: 8px;
+        font-size: 0.9rem;
+      }
+
+      .knitting-header-back i {
+        font-size: 1rem;
+      }
+
+      .knitting-header-back span {
+        display: inline;
       }
     }
 
@@ -1654,7 +1667,10 @@ if ($active_operator && ($active_operator['role'] ?? '') !== 'qc') {
 
   <div class="card" id="mainCard">
     <div class="knitting-page-header inspection-page-header">
-      <a class="knitting-header-back" href="initialPage.php">← Back</a>
+      <a class="knitting-header-back" href="initialPage.php" aria-label="Back to report">
+        <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+        <span>Back</span>
+      </a>
       <h1>Knitting Inspection</h1>
       <button type="button" class="knitting-header-refresh" id="pageRefreshBtn" title="Reload the full page">
         <i class="fa-solid fa-rotate-right"></i> Refresh
