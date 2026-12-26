@@ -60,7 +60,11 @@ if (isset($db) && $db) {
             display: flex;
             align-items: center;
             margin-bottom: 16px;
-            position: relative;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            padding: 8px 0;
+            background: #f1f5f9;
         }
 
         h1 {
@@ -102,6 +106,10 @@ if (isset($db) && $db) {
             padding: 16px;
             margin-bottom: 16px;
             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+        }
+
+        .report-scroll-hidden {
+            display: none !important;
         }
 
         /* Category Toggle Pills */
@@ -170,6 +178,23 @@ if (isset($db) && $db) {
         @media (max-width: 768px) {
             .filter-grid {
                 grid-template-columns: 1fr;
+            }
+
+            .table-card {
+                overflow: visible;
+            }
+
+            .table-scroll {
+                height: auto;
+                min-height: 0;
+                max-height: none;
+                overflow-y: visible;
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
+            }
+
+            .table-scroll thead th {
+                top: 64px;
             }
         }
 
@@ -915,7 +940,7 @@ if (isset($db) && $db) {
                             <th>Oil Line (+3p)</th>
                             <th>Fabric Hole (+4p)</th>
                             <th>Big Loop (+4p)</th>
-                            <th>Wrong Setup (+4p)</th>
+                            <th>Setup (+4p)</th>
                             <th>Crease Mark (+4p)</th>
                             <th>OTHERS</th>
                             <th>TPOINT</th>
@@ -981,7 +1006,7 @@ if (isset($db) && $db) {
             { key: 'OILLINE', label: 'Oil Line (+3p)' },
             { key: 'HOLE', label: 'Fabric Hole (+4p)' },
             { key: 'LOOP', label: 'Big Loop (+4p)' },
-            { key: 'SETUP', label: 'Wrong Setup (+4p)' },
+            { key: 'SETUP', label: 'Setup (+4p)' },
             { key: 'CMARK', label: 'Crease Mark (+4p)' },
             { key: 'OTHERS', label: 'OTHERS' },
             { key: 'TPOINT', label: 'TPOINT' },
@@ -1825,6 +1850,28 @@ if (isset($db) && $db) {
         }
 
         $(function() {
+            var tableScroll = document.querySelector('.table-scroll');
+            var mobileViewport = window.matchMedia('(max-width: 768px)');
+            var scrollHideTargets = [
+                document.querySelector('.filter-panel'),
+                document.getElementById('statsBar')
+            ];
+
+            function syncScrollHiddenFields() {
+                var shouldHide = mobileViewport.matches
+                    ? window.scrollY > 0
+                    : (tableScroll && tableScroll.scrollTop > 0);
+                scrollHideTargets.forEach(function(target) {
+                    if (target) target.classList.toggle('report-scroll-hidden', shouldHide);
+                });
+            }
+
+            if (tableScroll) {
+                tableScroll.addEventListener('scroll', syncScrollHiddenFields, { passive: true });
+            }
+            window.addEventListener('scroll', syncScrollHiddenFields, { passive: true });
+            syncScrollHiddenFields();
+
             // Back button
             $('#backBtn').on('click', function() {
                 window.location.href = 'report.php';

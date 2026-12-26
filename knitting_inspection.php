@@ -2364,7 +2364,7 @@ if ($active_operator && ($active_operator['role'] ?? '') !== 'qc') {
         { id: 'OILLINE', name: 'Oil Line', weight: 3 },
         { id: 'HOLE', name: 'Fabric Hole', weight: 4 },
         { id: 'LOOP', name: 'Big Loop', weight: 4 },
-        { id: 'SETUP', name: 'Wrong Setup', weight: 4 },
+        { id: 'SETUP', name: 'Setup', weight: 4 },
         { id: 'CMARK', name: 'Crease Mark', weight: 4 }
       ];
 
