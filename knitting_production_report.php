@@ -738,7 +738,7 @@
             var items = Array.prototype.slice.call(grid.querySelectorAll('.pdf-item'));
             var targetHeight = root.clientHeight - header.offsetHeight - 12;
 
-            for (var iteration = 0; iteration < 12; iteration += 1) {
+            for (var iteration = 0; iteration < 24; iteration += 1) {
                 var currentHeight = grid.scrollHeight;
                 var direction = currentHeight < targetHeight ? 1 : -1;
                 if (Math.abs(currentHeight - targetHeight) <= 2) break;
@@ -748,7 +748,7 @@
                 });
                 items.forEach(function(item) {
                     var fontSize = parseFloat(window.getComputedStyle(item).fontSize) || 38;
-                    if ((direction > 0 && fontSize >= 48) || (direction < 0 && fontSize <= 12)) return;
+                    if ((direction > 0 && fontSize >= 60) || (direction < 0 && fontSize <= 12)) return;
                     item.style.fontSize = (fontSize + direction) + 'px';
                     fitPrintableText(item, 12);
                 });

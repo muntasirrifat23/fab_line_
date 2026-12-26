@@ -461,6 +461,13 @@ if (isset($db) && $db) {
             background: #b91c1c;
         }
 
+        .btn-qr-action-wide {
+            width: 124px;
+            min-width: 124px;
+            box-sizing: border-box;
+            justify-content: center;
+        }
+
         .btn-qr-pass {
             background: #16a34a;
         }
@@ -1420,7 +1427,7 @@ if (isset($db) && $db) {
             var items = Array.prototype.slice.call(grid.querySelectorAll('.pdf-item'));
             var targetHeight = root.clientHeight - header.offsetHeight - 12;
 
-            for (var iteration = 0; iteration < 12; iteration += 1) {
+            for (var iteration = 0; iteration < 24; iteration += 1) {
                 var currentHeight = grid.scrollHeight;
                 var direction = currentHeight < targetHeight ? 1 : -1;
                 if (Math.abs(currentHeight - targetHeight) <= 2) break;
@@ -1430,7 +1437,7 @@ if (isset($db) && $db) {
                 });
                 items.forEach(function(item) {
                     var fontSize = parseFloat(window.getComputedStyle(item).fontSize) || 38;
-                    if ((direction > 0 && fontSize >= 48) || (direction < 0 && fontSize <= 12)) return;
+                    if ((direction > 0 && fontSize >= 60) || (direction < 0 && fontSize <= 12)) return;
                     item.style.fontSize = (fontSize + direction) + 'px';
                     fitInspectionCardText(item, 12);
                 });
@@ -1710,8 +1717,10 @@ if (isset($db) && $db) {
             currentData.forEach(function(row) {
                 var tr = $('<tr>');
                 var isReject = (row.INSPECTION_CATEGORY === 'Rejection');
+                var isPassRoll = /-P$/i.test(String(row.ROLL || ''));
                 var isQcPassed = String(row.QC_STATUS || '').trim().toLowerCase() === 'passed';
                 var qrColorClass = isQcPassed ? ' btn-qr-pass' : '';
+                var qrWidthClass = isPassRoll ? ' btn-qr-action-wide' : '';
                 var kitIdEsc = esc(row.KITID);
 
                 // Action Column
@@ -1719,9 +1728,11 @@ if (isset($db) && $db) {
                 actHtml += '<button class="btn-print-row" onclick="openReportModal(\'' + kitIdEsc + '\')"><i class="fa-solid fa-file-invoice"></i> Report</button>';
                 // Only the split reject roll (-R) gets a Rejection QR; single rolls print the good (pass) qty
                 if (isReject) {
-                    actHtml += '<button class="btn-qr-action' + qrColorClass + '" onclick="openRejectionQrFromReport(\'' + kitIdEsc + '\')" title="Generate & Print Rejection QR Code"><i class="fa-solid fa-qrcode"></i> Rejection QR</button>';
+                    actHtml += '<button class="btn-qr-action btn-qr-action-wide' + qrColorClass + '" onclick="openRejectionQrFromReport(\'' + kitIdEsc + '\')" title="Generate & Print Rejection QR Code"><i class="fa-solid fa-qrcode"></i> Rejection QR</button>';
                 } else {
-                    actHtml += '<button class="btn-qr-action' + qrColorClass + '" onclick="openPassQrFromReport(\'' + kitIdEsc + '\')" title="Generate & Print Pass QR Code"><i class="fa-solid fa-qrcode"></i> QR</button>';
+                    var qrLabel = isPassRoll ? 'Pass QR' : 'QR';
+                    var qrTitle = isPassRoll ? 'Generate & Print Pass QR Code' : 'Generate & Print QR Code';
+                    actHtml += '<button class="btn-qr-action' + qrWidthClass + qrColorClass + '" onclick="openPassQrFromReport(\'' + kitIdEsc + '\')" title="' + qrTitle + '"><i class="fa-solid fa-qrcode"></i> ' + qrLabel + '</button>';
                 }
                 actHtml += '</div>';
                 tr.append($('<td>').html(actHtml));

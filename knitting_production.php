@@ -2421,7 +2421,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
           });
           items.forEach(function(item) {
             var fontSize = parseFloat(window.getComputedStyle(item).fontSize) || 38;
-            if ((direction > 0 && fontSize >= 48) || (direction < 0 && fontSize <= 12)) return;
+            if ((direction > 0 && fontSize >= 60) || (direction < 0 && fontSize <= 12)) return;
             item.style.fontSize = (fontSize + direction) + 'px';
             fitPrintableText(item, 12);
           });
@@ -2450,9 +2450,9 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
           ['F. DIA', row.FINISH_DIA],
           ['Color', row.COLOR, 'vertical'],
           ['F. TYPE', row.FABRICS_TYPE, 'vertical'],
+          ['SL', getSlVdq(row), 'vertical'],
           ['Y. COUNT', row.YARN_COUNT, 'vertical'],
-          ['Y. BRAND', row.YBRAND],
-          ['SL', getSlVdq(row)],
+          ['Y. BRAND', row.YBRAND, 'vertical'],
           ['Y. LOT', row.YARN_LOT, 'vertical', 'yarn-lot']
         ].map(function(f) {
           var val = (f[1] === null || f[1] === undefined) ? '' : f[1];
@@ -2513,8 +2513,10 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
           '.pdf-grid{display:grid;grid-template-columns:9fr 9fr 11fr 11fr;column-gap:8px;row-gap:0;background:#ffffff;}' +
           '.pdf-item{grid-column:span 2;font-size:38px;font-weight:500;line-height:1.15;margin-left:3px;padding:0;word-break:break-word;background:#ffffff;color:#000000;white-space:nowrap;overflow:hidden;}' +
           '.pdf-item.pdf-vertical{grid-column:1 / -1;}' +
-          '.pdf-item.pdf-yarn-lot{font-size:34px;white-space:normal;min-height:2.3em;}' +
+          '.pdf-item.pdf-yarn-lot{font-size:34px;white-space:normal;min-height:2.3em;overflow:visible;}' +
+          '.pdf-yarn-lot .pdf-value{overflow-wrap:anywhere;}' +
           '.pdf-top-detail{max-width:100%;}' +
+          '.pdf-roll-detail{width:100%;box-sizing:border-box;font-size:48px !important;line-height:1.15;white-space:nowrap;text-align:center;}' +
           '.pdf-label,.pdf-value{font-weight:500;color:#000000;}';
         document.body.appendChild(style);
 
@@ -2553,7 +2555,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_operator') {
               'html,body{margin:0;padding:0;background:#fff;width:100%;}' +
               'body{text-align:center;padding-top:2mm;padding-bottom:0;}' +
               'img{position:static;width:6cm;height:6cm;display:inline-block;border:0;margin:0;padding:0;vertical-align:top;}' +
-              '</style></head><body><img src="' + imgData + '" alt=""></body></html>');
+              '</style></head><body><img src="' + imgData + '" alt=""><\/body><\/html>');
             printDocument.close();
 
             var printStarted = false;
