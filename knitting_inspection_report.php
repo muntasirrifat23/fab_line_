@@ -180,18 +180,26 @@ if (isset($db) && $db) {
         }
 
         .filter-label {
-            font-size: 0.78rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 1rem;
             font-weight: 700;
             text-transform: uppercase;
-            color: #64748b;
+            color: #000000;
             letter-spacing: 0.4px;
+        }
+
+        .filter-label i {
+            margin-right: 0 !important;
         }
 
         .form-control, .form-select {
             padding: 8px 12px;
             border: 1px solid #cbd5e1;
             border-radius: 8px;
-            font-size: 0.92rem;
+            font-size: 1.12rem;
+            color: #000000;
             outline: none;
             transition: border-color 0.15s, box-shadow 0.15s;
             height: 40px;
@@ -256,18 +264,19 @@ if (isset($db) && $db) {
             padding: 12px 14px;
             display: flex;
             align-items: center;
-            gap: 12px;
+            gap: 20px;
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
         }
 
         .stat-card-icon {
-            width: 38px;
-            height: 38px;
+            width: 48px;
+            height: 48px;
             border-radius: 8px;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 1.1rem;
+            padding: 0;
+            font-size: 1.55rem;
             flex-shrink: 0;
         }
 
@@ -282,17 +291,17 @@ if (isset($db) && $db) {
         }
 
         .stat-card-label {
-            font-size: 0.72rem;
+            font-size: 0.92rem;
             text-transform: uppercase;
             font-weight: 700;
-            color: #64748b;
+            color: #000000;
             margin-bottom: 3px;
         }
 
         .stat-card-val {
-            font-size: 1.25rem;
+            font-size: 1.55rem;
             font-weight: 800;
-            color: #0f172a;
+            color: #000000 !important;
         }
 
         /* ─── Table ─── */
@@ -313,21 +322,21 @@ if (isset($db) && $db) {
         .table-scroll table {
             width: 100%;
             border-collapse: collapse;
-            font-size: 0.93rem;
+            font-size: 1.18rem;
             min-width: 3500px;
         }
 
         .table-scroll thead th {
-            background: #1e293b !important;
-            color: #fff !important;
-            padding: 13px 12px;
+            background: #000000 !important;
+            color: #ffffff !important;
+            padding: 15px 14px;
             text-align: left;
             font-weight: 700;
             white-space: nowrap;
             position: sticky;
             top: 0;
             z-index: 5;
-            font-size: 0.85rem;
+            font-size: 1.12rem;
             letter-spacing: 0.3px;
         }
 
@@ -337,10 +346,11 @@ if (isset($db) && $db) {
         }
 
         .table-scroll tbody td {
-            padding: 11px 12px;
+            padding: 14px 14px;
             border-bottom: 1px solid #eef2f7;
             white-space: nowrap;
             color: #1e293b;
+            font-size: 1.18rem;
         }
 
         .table-scroll tbody td:first-child {
@@ -827,14 +837,14 @@ if (isset($db) && $db) {
                 <div class="stat-card-icon green"><i class="fa-solid fa-circle-check"></i></div>
                 <div class="stat-card-info">
                     <div class="stat-card-label">Pass Rolls (-P)</div>
-                    <div class="stat-card-val" id="statPassRolls" style="color: #16a34a;">0</div>
+                    <div class="stat-card-val" id="statPassRolls">0</div>
                 </div>
             </div>
             <div class="stat-card">
                 <div class="stat-card-icon red"><i class="fa-solid fa-circle-xmark"></i></div>
                 <div class="stat-card-info">
                     <div class="stat-card-label">Rejection Rolls (-R)</div>
-                    <div class="stat-card-val" id="statRejectRolls" style="color: #dc2626;">0</div>
+                    <div class="stat-card-val" id="statRejectRolls">0</div>
                 </div>
             </div>
             <div class="stat-card">
@@ -848,14 +858,14 @@ if (isset($db) && $db) {
                 <div class="stat-card-icon amber"><i class="fa-solid fa-triangle-exclamation"></i></div>
                 <div class="stat-card-info">
                     <div class="stat-card-label">Reject Qty (KG)</div>
-                    <div class="stat-card-val" id="statRejectQty" style="color: #d97706;">0.00</div>
+                    <div class="stat-card-val" id="statRejectQty">0.00</div>
                 </div>
             </div>
             <div class="stat-card">
                 <div class="stat-card-icon green"><i class="fa-solid fa-boxes-stacked"></i></div>
                 <div class="stat-card-info">
                     <div class="stat-card-label">Usable Qty (KG)</div>
-                    <div class="stat-card-val" id="statUpdateQty" style="color: #16a34a;">0.00</div>
+                    <div class="stat-card-val" id="statUpdateQty">0.00</div>
                 </div>
             </div>
         </div>
@@ -891,28 +901,28 @@ if (isset($db) && $db) {
                             <th>SL</th>
                             <th>FPLAN</th>
                             <th>LOTNO</th>
-                            <th>CATEGORY</th>
-                            <th>TT</th>
-                            <th>PATTA</th>
-                            <th>SLUB</th>
-                            <th>YC SPOT</th>
-                            <th>OILSPOT</th>
-                            <th>FF</th>
-                            <th>SEEDS</th>
-                            <th>MSTITCH</th>
-                            <th>SINKERMARK</th>
-                            <th>NEEDLEMARK</th>
-                            <th>LYCOUT</th>
-                            <th>OILLINE</th>
-                            <th>HOLE</th>
-                            <th>LOOP</th>
-                            <th>SETUP</th>
-                            <th>CMARK</th>
+                            <th>Thick &amp; Thin (+1p)</th>
+                            <th>Patta / Barre (+1p)</th>
+                            <th>Yarn Slub (+1p)</th>
+                            <th>Yarn Spot (+1p)</th>
+                            <th>Oil Spot (+2p)</th>
+                            <th>Fly Frame (+2p)</th>
+                            <th>Cotton Seeds (+2p)</th>
+                            <th>Miss Stitch (+2p)</th>
+                            <th>Sinker Mark (+3p)</th>
+                            <th>Needle Mark (+3p)</th>
+                            <th>Lycra Out (+3p)</th>
+                            <th>Oil Line (+3p)</th>
+                            <th>Fabric Hole (+4p)</th>
+                            <th>Big Loop (+4p)</th>
+                            <th>Wrong Setup (+4p)</th>
+                            <th>Crease Mark (+4p)</th>
                             <th>OTHERS</th>
                             <th>TPOINT</th>
                             <th>QC GRADE</th>
                             <th>QC STATUS</th>
-                            <th>OP NAME</th>
+                            <th>PREPARED BY</th>
+                            <th>CATEGORY</th>
                         </tr>
                     </thead>
                     <tbody id="tableBody">
@@ -957,28 +967,28 @@ if (isset($db) && $db) {
             { key: 'SL', label: 'SL' },
             { key: 'FPLAN', label: 'FPLAN' },
             { key: 'LOTNO', label: 'LOTNO' },
-            { key: 'CATEGORY', label: 'CATEGORY' },
-            { key: 'TT', label: 'TT' },
-            { key: 'PATTA', label: 'PATTA' },
-            { key: 'SLUB', label: 'SLUB' },
-            { key: 'YC_SPOT', label: 'YC_SPOT' },
-            { key: 'OILSPOT', label: 'OILSPOT' },
-            { key: 'FF', label: 'FF' },
-            { key: 'SEEDS', label: 'SEEDS' },
-            { key: 'MSTITCH', label: 'MSTITCH' },
-            { key: 'SINKERMARK', label: 'SINKERMARK' },
-            { key: 'NEEDLEMARK', label: 'NEEDLEMARK' },
-            { key: 'LYCOUT', label: 'LYCOUT' },
-            { key: 'OILLINE', label: 'OILLINE' },
-            { key: 'HOLE', label: 'HOLE' },
-            { key: 'LOOP', label: 'LOOP' },
-            { key: 'SETUP', label: 'SETUP' },
-            { key: 'CMARK', label: 'CMARK' },
+            { key: 'TT', label: 'Thick & Thin (+1p)' },
+            { key: 'PATTA', label: 'Patta / Barre (+1p)' },
+            { key: 'SLUB', label: 'Yarn Slub (+1p)' },
+            { key: 'YC_SPOT', label: 'Yarn Spot (+1p)' },
+            { key: 'OILSPOT', label: 'Oil Spot (+2p)' },
+            { key: 'FF', label: 'Fly Frame (+2p)' },
+            { key: 'SEEDS', label: 'Cotton Seeds (+2p)' },
+            { key: 'MSTITCH', label: 'Miss Stitch (+2p)' },
+            { key: 'SINKERMARK', label: 'Sinker Mark (+3p)' },
+            { key: 'NEEDLEMARK', label: 'Needle Mark (+3p)' },
+            { key: 'LYCOUT', label: 'Lycra Out (+3p)' },
+            { key: 'OILLINE', label: 'Oil Line (+3p)' },
+            { key: 'HOLE', label: 'Fabric Hole (+4p)' },
+            { key: 'LOOP', label: 'Big Loop (+4p)' },
+            { key: 'SETUP', label: 'Wrong Setup (+4p)' },
+            { key: 'CMARK', label: 'Crease Mark (+4p)' },
             { key: 'OTHERS', label: 'OTHERS' },
             { key: 'TPOINT', label: 'TPOINT' },
             { key: 'QC_GRADE', label: 'QC_GRADE' },
             { key: 'QC_STATUS', label: 'QC_STATUS' },
-            { key: 'UNAME', label: 'UNAME' }
+            { key: 'UNAME', label: 'PREPARED BY' },
+            { key: 'CATEGORY', label: 'CATEGORY' }
         ];
 
         var currentData = [];
@@ -986,7 +996,7 @@ if (isset($db) && $db) {
 
         function esc(v) {
             if (v === null || v === undefined) return '';
-            return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+            return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
         }
 
         function formatInspectionQuantity(value) {
@@ -1707,15 +1717,17 @@ if (isset($db) && $db) {
         }
 
         function renderTableRows(data) {
-            var tbody = $('#tableBody');
-            tbody.empty();
             currentData = data || [];
+            var tbody = document.getElementById('tableBody');
+            if (!tbody) return;
+
             if (!currentData.length) {
-                tbody.append('<tr class="empty-row"><td colspan="47"><i class="fa-regular fa-folder-open me-2"></i>No inspection records found for the selected filters</td></tr>');
+                tbody.innerHTML = '<tr class="empty-row"><td colspan="47"><i class="fa-regular fa-folder-open me-2"></i>No inspection records found for the selected filters</td></tr>';
                 return;
             }
+
+            var rowsHTML = [];
             currentData.forEach(function(row) {
-                var tr = $('<tr>');
                 var isReject = (row.INSPECTION_CATEGORY === 'Rejection');
                 var isPassRoll = /-P$/i.test(String(row.ROLL || ''));
                 var isQcPassed = String(row.QC_STATUS || '').trim().toLowerCase() === 'passed';
@@ -1723,46 +1735,42 @@ if (isset($db) && $db) {
                 var qrWidthClass = isPassRoll ? ' btn-qr-action-wide' : '';
                 var kitIdEsc = esc(row.KITID);
 
-                // Action Column
-                var actHtml = '<div style="display:flex;gap:4px;align-items:center;">';
-                actHtml += '<button class="btn-print-row" onclick="openReportModal(\'' + kitIdEsc + '\')"><i class="fa-solid fa-file-invoice"></i> Report</button>';
+                var rowHTML = '<tr><td><div style="display:flex;gap:4px;align-items:center;">';
+                rowHTML += '<button class="btn-print-row" onclick="openReportModal(\'' + kitIdEsc + '\')"><i class="fa-solid fa-file-invoice"></i> Report</button>';
                 // Only the split reject roll (-R) gets a Rejection QR; single rolls print the good (pass) qty
                 if (isReject) {
-                    actHtml += '<button class="btn-qr-action btn-qr-action-wide' + qrColorClass + '" onclick="openRejectionQrFromReport(\'' + kitIdEsc + '\')" title="Generate & Print Rejection QR Code"><i class="fa-solid fa-qrcode"></i> Rejection QR</button>';
+                    rowHTML += '<button class="btn-qr-action btn-qr-action-wide' + qrColorClass + '" onclick="openRejectionQrFromReport(\'' + kitIdEsc + '\')" title="Generate & Print Rejection QR Code"><i class="fa-solid fa-qrcode"></i> Rejection QR</button>';
                 } else {
                     var qrLabel = isPassRoll ? 'Pass QR' : 'QR';
                     var qrTitle = isPassRoll ? 'Generate & Print Pass QR Code' : 'Generate & Print QR Code';
-                    actHtml += '<button class="btn-qr-action' + qrWidthClass + qrColorClass + '" onclick="openPassQrFromReport(\'' + kitIdEsc + '\')" title="' + qrTitle + '"><i class="fa-solid fa-qrcode"></i> ' + qrLabel + '</button>';
+                    rowHTML += '<button class="btn-qr-action' + qrWidthClass + qrColorClass + '" onclick="openPassQrFromReport(\'' + kitIdEsc + '\')" title="' + qrTitle + '"><i class="fa-solid fa-qrcode"></i> ' + qrLabel + '</button>';
                 }
-                actHtml += '</div>';
-                tr.append($('<td>').html(actHtml));
+                rowHTML += '</div></td>';
 
-                // Loop through columns
                 COLS.forEach(function(c) {
                     var val = (row[c.key] === null || row[c.key] === undefined) ? '' : row[c.key];
 
                     if (c.key === 'ROLL') {
-                        // Any roll number with a rejection quantity has "-R" appended, passed has "-P" appended
                         var rollBadge = isReject 
                             ? '<span class="badge-roll-reject">' + esc(val) + '</span>'
                             : '<span class="badge-roll-pass">' + esc(val) + '</span>';
-                        tr.append($('<td>').html(rollBadge));
+                        rowHTML += '<td>' + rollBadge + '</td>';
                     } else if (c.key === 'RQTY' || c.key === 'REJECT_QTY') {
-                        // Highlight non-zero rejection qty
                         var numRqty = parseFloat(val) || 0;
                         if (numRqty > 0) {
-                            tr.append($('<td>').html('<span class="text-reject-qty">' + esc(formatInspectionQuantity(val)) + '</span>'));
+                            rowHTML += '<td><span class="text-reject-qty">' + esc(formatInspectionQuantity(val)) + '</span></td>';
                         } else {
-                            tr.append($('<td>').text(formatInspectionQuantity(val)));
+                            rowHTML += '<td>' + esc(formatInspectionQuantity(val)) + '</td>';
                         }
                     } else if (c.key === 'OQTY' || c.key === 'UQTY') {
-                        tr.append($('<td>').text(formatInspectionQuantity(val)));
+                        rowHTML += '<td>' + esc(formatInspectionQuantity(val)) + '</td>';
                     } else {
-                        tr.append($('<td>').text(val));
+                        rowHTML += '<td>' + esc(val) + '</td>';
                     }
                 });
-                tbody.append(tr);
+                rowsHTML.push(rowHTML + '</tr>');
             });
+            tbody.innerHTML = rowsHTML.join('');
         }
 
         function updateStatsBar(stats) {
@@ -1863,7 +1871,9 @@ if (isset($db) && $db) {
 
             // Real-time polling every 6 seconds (if modal is not open)
             setInterval(function() {
-                if ($('#reportModal').css('display') === 'none') {
+                if (!document.hidden &&
+                    $('#reportModal').css('display') === 'none' &&
+                    $('#rejectionLabelModal').css('display') === 'none') {
                     loadInspectionData(true);
                 }
             }, 6000);
