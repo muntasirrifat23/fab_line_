@@ -365,10 +365,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_inspe
         $reject_qty_raw      = trim((string) ($_POST['REJECT_QTY'] ?? ''));
         $valid_quantity_pattern = '/^(?:\d+(?:\.\d{1,3})?|\.\d{1,3})$/';
         $valid_main_qty      = preg_match($valid_quantity_pattern, $main_qty_raw) === 1;
-        $valid_reject_qty    = !$do_split || $reject_qty_raw === '' ||
+        $valid_reject_qty    = $reject_qty_raw === '' ||
             preg_match($valid_quantity_pattern, $reject_qty_raw) === 1;
         $main_qty            = $valid_main_qty ? (float) $main_qty_raw : 0.0;
-        $reject_qty          = $do_split && $valid_reject_qty ? (float) $reject_qty_raw : 0.0;
+        $reject_qty          = $valid_reject_qty ? (float) $reject_qty_raw : 0.0;
         $update_qty          = round(max(0, $main_qty - $reject_qty), 3);
         
         $card_meta = [];
@@ -390,25 +390,52 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_inspe
             }
         }
 
-        $defect_tt          = isset($_POST['DEFECT_TT']) ? 1 : 0;
-        $defect_patta       = isset($_POST['DEFECT_PATTA']) ? 1 : 0;
-        $defect_slub        = isset($_POST['DEFECT_SLUB']) ? 1 : 0;
-        $defect_yc          = isset($_POST['DEFECT_YC_SPOT']) ? 1 : 0;
-        
-        $defect_oil_spot    = isset($_POST['DEFECT_OILSPOT']) ? 1 : 0;
-        $defect_ff          = isset($_POST['DEFECT_FF']) ? 1 : 0;
-        $defect_seeds       = isset($_POST['DEFECT_SEEDS']) ? 1 : 0;
-        $defect_m_stitch    = isset($_POST['DEFECT_MSTITCH']) ? 1 : 0;
+        $fault_post_keys = [
+            'TT' => 'DEFECT_TT',
+            'PATTA' => 'DEFECT_PATTA',
+            'SLUB' => 'DEFECT_SLUB',
+            'YC_SPOT' => 'DEFECT_YC_SPOT',
+            'OILSPOT' => 'DEFECT_OILSPOT',
+            'FF' => 'DEFECT_FF',
+            'SEEDS' => 'DEFECT_SEEDS',
+            'MSTITCH' => 'DEFECT_MSTITCH',
+            'SINKERMARK' => 'DEFECT_SINKERMARK',
+            'NEEDLEMARK' => 'DEFECT_NEEDLEMARK',
+            'LYCOUT' => 'DEFECT_LYCOUT',
+            'OILLINE' => 'DEFECT_OILLINE',
+            'HOLE' => 'DEFECT_HOLE',
+            'LOOP' => 'DEFECT_LOOP',
+            'SETUP' => 'DEFECT_SETUP',
+            'CMARK' => 'DEFECT_CMARK'
+        ];
+        $fault_counts = [];
+        $invalid_fault_count = false;
+        foreach ($fault_post_keys as $fault_id => $post_key) {
+            $raw_count = $_POST[$post_key] ?? '0';
+            if (!is_scalar($raw_count) || preg_match('/^\d+$/', (string) $raw_count) !== 1) {
+                $invalid_fault_count = true;
+                $fault_counts[$fault_id] = 0;
+            } else {
+                $fault_counts[$fault_id] = (int) $raw_count;
+            }
+        }
 
-        $defect_sinker_mark = isset($_POST['DEFECT_SINKERMARK']) ? 1 : 0;
-        $defect_needle_mark = isset($_POST['DEFECT_NEEDLEMARK']) ? 1 : 0;
-        $defect_lycra_out   = isset($_POST['DEFECT_LYCOUT']) ? 1 : 0;
-        $defect_oil_line    = isset($_POST['DEFECT_OILLINE']) ? 1 : 0;
-
-        $defect_hole        = isset($_POST['DEFECT_HOLE']) ? 1 : 0;
-        $defect_loop        = isset($_POST['DEFECT_LOOP']) ? 1 : 0;
-        $defect_setup       = isset($_POST['DEFECT_SETUP']) ? 1 : 0;
-        $defect_crease_mark = isset($_POST['DEFECT_CMARK']) ? 1 : 0;
+        $defect_tt          = $fault_counts['TT'];
+        $defect_patta       = $fault_counts['PATTA'];
+        $defect_slub        = $fault_counts['SLUB'];
+        $defect_yc          = $fault_counts['YC_SPOT'];
+        $defect_oil_spot    = $fault_counts['OILSPOT'];
+        $defect_ff          = $fault_counts['FF'];
+        $defect_seeds       = $fault_counts['SEEDS'];
+        $defect_m_stitch    = $fault_counts['MSTITCH'];
+        $defect_sinker_mark = $fault_counts['SINKERMARK'];
+        $defect_needle_mark = $fault_counts['NEEDLEMARK'];
+        $defect_lycra_out   = $fault_counts['LYCOUT'];
+        $defect_oil_line    = $fault_counts['OILLINE'];
+        $defect_hole        = $fault_counts['HOLE'];
+        $defect_loop        = $fault_counts['LOOP'];
+        $defect_setup       = $fault_counts['SETUP'];
+        $defect_crease_mark = $fault_counts['CMARK'];
         $defect_others     = isset($_POST['DEFECT_OTHERS']) ? 1 : 0;
         $others_input      = $_POST['OTHERS'] ?? '';
         $others            = is_string($others_input) ? trim($others_input) : '';
@@ -416,24 +443,43 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_inspe
             $others = '';
         }
 
-        $total_points = ($defect_tt * 1) + ($defect_patta * 1) + ($defect_slub * 1) + ($defect_yc * 1) + 
-                        ($defect_oil_spot * 2) + ($defect_ff * 2) + ($defect_seeds * 2) + ($defect_m_stitch * 2) + 
-                        ($defect_sinker_mark * 3) + ($defect_needle_mark * 3) + ($defect_lycra_out * 3) + 
-                        ($defect_oil_line * 3) + ($defect_hole * 4) + ($defect_loop * 4) + ($defect_setup * 4) + 
-                        ($defect_crease_mark * 4);
+        $fault_weights = [
+            'TT' => 1,
+            'PATTA' => 1,
+            'SLUB' => 1,
+            'YC_SPOT' => 1,
+            'OILSPOT' => 2,
+            'FF' => 2,
+            'SEEDS' => 2,
+            'MSTITCH' => 2,
+            'SINKERMARK' => 3,
+            'NEEDLEMARK' => 3,
+            'LYCOUT' => 3,
+            'OILLINE' => 3,
+            'HOLE' => 4,
+            'LOOP' => 4,
+            'SETUP' => 4,
+            'CMARK' => 4
+        ];
+        $total_points = 0;
+        foreach ($fault_weights as $fault_id => $weight) {
+            $total_points += $fault_counts[$fault_id] * $weight;
+        }
 
         $qc_grade = $total_points <= 10
             ? 'Grade A'
             : ($total_points <= 25 ? 'Grade B' : 'Grade C');
         $qc_status = 'Passed';
 
-        $has_selected_fault = $defect_tt || $defect_patta || $defect_slub || $defect_yc ||
-            $defect_oil_spot || $defect_ff || $defect_seeds || $defect_m_stitch ||
-            $defect_sinker_mark || $defect_needle_mark || $defect_lycra_out ||
-            $defect_oil_line || $defect_hole || $defect_loop || $defect_setup ||
-            $defect_crease_mark || $defect_others;
+        $has_selected_fault = $defect_tt > 0 || $defect_patta > 0 || $defect_slub > 0 || $defect_yc > 0 ||
+            $defect_oil_spot > 0 || $defect_ff > 0 || $defect_seeds > 0 || $defect_m_stitch > 0 ||
+            $defect_sinker_mark > 0 || $defect_needle_mark > 0 || $defect_lycra_out > 0 ||
+            $defect_oil_line > 0 || $defect_hole > 0 || $defect_loop > 0 || $defect_setup > 0 ||
+            $defect_crease_mark > 0 || $defect_others > 0;
 
-        if (!$valid_main_qty || !$valid_reject_qty) {
+        if ($invalid_fault_count) {
+            $error = 'Fault occurrence counts must be non-negative whole numbers.';
+        } elseif (!$valid_main_qty || !$valid_reject_qty) {
             $error = 'Main and Reject quantities must be numeric and limited to 3 decimal places.';
         } elseif (!$has_selected_fault) {
             $error = 'Select at least one fabric fault before saving inspection.';
@@ -490,22 +536,28 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_inspe
                 $mat_code    = strval($card_meta['KNIT_MATERIAL_CODE'] ?? '');
                 $m_des       = strval($card_meta['KNIT_M_DES'] ?? '');
 
-                $v_tt         = strval($defect_tt);
-                $v_patta      = strval($defect_patta);
-                $v_slub       = strval($defect_slub);
-                $v_yc_spot    = strval($defect_yc);
-                $v_oilspot    = strval($defect_oil_spot);
-                $v_ff         = strval($defect_ff);
-                $v_seeds      = strval($defect_seeds);
-                $v_mstitch    = strval($defect_m_stitch);
-                $v_sinkermark = strval($defect_sinker_mark);
-                $v_needlemark = strval($defect_needle_mark);
-                $v_lycout     = strval($defect_lycra_out);
-                $v_oilline    = strval($defect_oil_line);
-                $v_hole       = strval($defect_hole);
-                $v_loop       = strval($defect_loop);
-                $v_setup      = strval($defect_setup);
-                $v_cmark      = strval($defect_crease_mark);
+                $fault_values = [];
+                foreach ($fault_weights as $fault_id => $weight) {
+                    $count = $fault_counts[$fault_id];
+                    $fault_values[$fault_id] = $count > 0 ? $weight . ' (' . $count . ')' : '0';
+                }
+
+                $v_tt         = $fault_values['TT'];
+                $v_patta      = $fault_values['PATTA'];
+                $v_slub       = $fault_values['SLUB'];
+                $v_yc_spot    = $fault_values['YC_SPOT'];
+                $v_oilspot    = $fault_values['OILSPOT'];
+                $v_ff         = $fault_values['FF'];
+                $v_seeds      = $fault_values['SEEDS'];
+                $v_mstitch    = $fault_values['MSTITCH'];
+                $v_sinkermark = $fault_values['SINKERMARK'];
+                $v_needlemark = $fault_values['NEEDLEMARK'];
+                $v_lycout     = $fault_values['LYCOUT'];
+                $v_oilline    = $fault_values['OILLINE'];
+                $v_hole       = $fault_values['HOLE'];
+                $v_loop       = $fault_values['LOOP'];
+                $v_setup      = $fault_values['SETUP'];
+                $v_cmark      = $fault_values['CMARK'];
                 $v_others     = $others;
                 $v_tpoint     = strval($total_points);
 
@@ -1348,9 +1400,6 @@ if ($active_operator && ($active_operator['role'] ?? '') !== 'qc') {
     @media (max-width: 576px) {
       body { padding: 6px; }
       .card { min-height: calc(100vh - 12px); padding: 12px; }
-      .fault-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .fault-other-option { grid-column: 1 / -1; }
-      .fault-other-option .fault-btn { flex-basis: 110px; }
       .camera-controls {
         flex-wrap: wrap;
         gap: 8px;
@@ -1397,10 +1446,16 @@ if ($active_operator && ($active_operator['role'] ?? '') !== 'qc') {
 
     .fault-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(125px, 1fr));
+      grid-template-columns: repeat(9, minmax(0, 1fr));
       gap: 8px;
       margin-top: 6px;
       margin-bottom: 10px;
+    }
+
+    @media (max-width: 1199px) {
+      .fault-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
     }
 
     .fault-other-option {
@@ -1423,18 +1478,98 @@ if ($active_operator && ($active_operator['role'] ?? '') !== 'qc') {
       min-width: 120px;
     }
 
+    @media (max-width: 576px) {
+      .fault-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .fault-other-option {
+        grid-column: 1 / -1;
+      }
+
+      .fault-other-option .fault-btn {
+        flex-basis: 110px;
+      }
+    }
+
     .fault-btn {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 27px auto;
+      align-items: center;
+      gap: 5px;
+      min-height: 58px;
       background: #ffffff;
       border: 1px solid #cbd5e1;
       border-radius: 8px;
-      padding: 8px 9px;
+      padding: 5px 6px;
       font-size: 0.84rem;
       font-weight: 700;
       color: #334155;
-      cursor: pointer;
+      cursor: default;
       text-align: center;
       transition: 0.2s;
       user-select: none;
+    }
+
+    .fault-label {
+      min-width: 0;
+      line-height: 1.15;
+      text-align: center;
+    }
+
+    .fault-stepper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+    }
+
+    .fault-stepper button {
+      box-sizing: border-box;
+      width: 27px;
+      height: 21px;
+      padding: 0;
+      border: 1px solid #94a3b8;
+      border-radius: 4px;
+      background: #f8fafc;
+      color: #1e293b;
+      font-size: 0.8rem;
+      font-weight: 800;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .fault-stepper button:hover:not(:disabled) {
+      border-color: #2563eb;
+      background: #dbeafe;
+    }
+
+    .fault-stepper button:disabled {
+      color: #94a3b8;
+      cursor: not-allowed;
+    }
+
+    .fault-count {
+      display: flex;
+      min-width: 30px;
+      height: 28px;
+      align-items: center;
+      justify-content: center;
+      padding: 0 5px;
+      border: 1px solid #fca5a5;
+      border-radius: 999px;
+      background: #fee2e2;
+      color: #991b1b;
+      font-size: 1rem;
+      font-weight: 900;
+      line-height: 1;
+    }
+
+    .fault-btn.active .fault-count {
+      border-color: #fca5a5;
+      background: #fecaca;
+      color: #991b1b;
     }
 
     .fault-btn:hover {
@@ -2704,8 +2839,13 @@ if ($active_operator && ($active_operator['role'] ?? '') !== 'qc') {
 
         FAULTS.forEach(f => {
           html += `
-            <div class="fault-btn" id="fault_${f.id}" onclick="window.toggleFault('${f.id}', ${f.weight})">
-              ${f.name} (+${f.weight}p)
+            <div class="fault-btn" id="fault_${f.id}">
+              <span class="fault-label">${f.name} (+${f.weight}p)</span>
+              <span class="fault-stepper" role="group" aria-label="${f.name} defect count">
+                <button type="button" aria-label="Add one ${f.name}" onclick="window.changeFaultCount('${f.id}', 1)">+</button>
+                <button type="button" aria-label="Remove one ${f.name}" onclick="window.changeFaultCount('${f.id}', -1)" disabled>-</button>
+              </span>
+              <span class="fault-count" id="fault_count_${f.id}" aria-live="polite">0</span>
             </div>
           `;
         });
@@ -2733,7 +2873,7 @@ if ($active_operator && ($active_operator['role'] ?? '') !== 'qc') {
             </div>
             <div class="data-row" style="background:#f0fdf4; border-left-color:#10b981; margin:0;">
               <span class="label">QC Grade / Status:</span>
-              <span class="value" id="calc_grade" style="font-size:0.9rem; color:#166534; font-weight:800;">Grade A (Passed)</span>
+              <span class="value" id="calc_grade" style="font-size:0.9rem; color:#166534; font-weight:800;">Grade A</span>
             </div>
           </div>
         `;
@@ -2742,16 +2882,24 @@ if ($active_operator && ($active_operator['role'] ?? '') !== 'qc') {
         window.updateActionButtons();
       }
 
-      window.toggleFault = function(id, weight) {
-        const btn = document.getElementById('fault_' + id);
+      window.changeFaultCount = function(id, delta) {
+        const fault = FAULTS.find(item => item.id === id);
+        if (!fault || (delta !== 1 && delta !== -1)) return;
 
-        if (selectedFaults[id]) {
+        const count = Math.max(0, (selectedFaults[id] || 0) + delta);
+        if (count === 0) {
           delete selectedFaults[id];
-          if (btn) btn.classList.remove('active');
         } else {
-          selectedFaults[id] = weight;
-          if (btn) btn.classList.add('active');
+          selectedFaults[id] = count;
         }
+
+        const tile = document.getElementById('fault_' + id);
+        const countDisplay = document.getElementById('fault_count_' + id);
+        const minusButton = tile?.querySelector('.fault-stepper button:last-child');
+        if (tile) tile.classList.toggle('active', count > 0);
+        if (countDisplay) countDisplay.textContent = String(count);
+        if (minusButton) minusButton.disabled = count === 0;
+
         recalcPoints();
         window.updateActionButtons();
       };
@@ -2780,8 +2928,8 @@ if ($active_operator && ($active_operator['role'] ?? '') !== 'qc') {
 
       function recalcPoints() {
         let total = 0;
-        Object.keys(selectedFaults).forEach(k => {
-          total += selectedFaults[k];
+        FAULTS.forEach(fault => {
+          total += (selectedFaults[fault.id] || 0) * fault.weight;
         });
         const ptElem = document.getElementById('calc_points');
         const grElem = document.getElementById('calc_grade');
@@ -2828,7 +2976,7 @@ if ($active_operator && ($active_operator['role'] ?? '') !== 'qc') {
           actionContainer.innerHTML = `
             <div class="action-card">
               <button class="btn-action production inspection-save-btn" id="saveBtn" onclick="window.saveInspectionRecord(false)">
-                <i class="fa-solid fa-floppy-disk me-1"></i> Save Single Roll (No Reject)
+                <i class="fa-solid fa-floppy-disk me-1"></i> Save Production (without split)
               </button>
               <button class="btn-action inspection-save-btn" style="background:linear-gradient(135deg, #ea580c, #c2410c); color:#ffffff; font-weight:800;" onclick="window.saveInspectionRecord(true)">
                 <i class="fa-solid fa-scissors me-1"></i> Split Roll (-P / -R)
@@ -2892,15 +3040,15 @@ if ($active_operator && ($active_operator['role'] ?? '') !== 'qc') {
         const quantityPattern = /^(?:\d+(?:\.\d{1,3})?|\.\d{1,3})$/;
         const mainQtyRaw = String(mainInput?.value || '').trim();
         const enteredRejectQty = String(rejectInput?.value || '').trim();
-        const validRejectQty = !shouldSplit ||
-          (enteredRejectQty === '' || quantityPattern.test(enteredRejectQty));
+        const validRejectQty = enteredRejectQty === '' ||
+          quantityPattern.test(enteredRejectQty);
         if (!quantityPattern.test(mainQtyRaw) || !validRejectQty ||
             mainInput?.validity.stepMismatch || (shouldSplit && rejectInput?.validity.stepMismatch)) {
           showInspectionError('Main and Reject quantities can have up to 3 decimal places.', 'mainQtyInput');
           return;
         }
         const mainQty   = parseFloat(mainInput?.value)   || 0;
-        const rejectQty = shouldSplit ? (parseFloat(enteredRejectQty) || 0) : 0;
+        const rejectQty = parseFloat(enteredRejectQty) || 0;
         const updateQty = Math.max(0, mainQty - rejectQty);
         const otherInput = document.getElementById('otherFaultInput');
         const otherDescription = String(otherInput?.value || '').trim();
@@ -2968,7 +3116,7 @@ if ($active_operator && ($active_operator['role'] ?? '') !== 'qc') {
 
         FAULTS.forEach(f => {
           if (selectedFaults[f.id]) {
-            addField('DEFECT_' + f.id, '1');
+            addField('DEFECT_' + f.id, String(selectedFaults[f.id]));
           }
         });
 
