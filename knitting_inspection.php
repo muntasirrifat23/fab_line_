@@ -466,9 +466,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_inspe
             $total_points += $fault_counts[$fault_id] * $weight;
         }
 
-        $qc_grade = $total_points <= 10
+        $qc_grade = $total_points <= 30
             ? 'Grade A'
-            : ($total_points <= 25 ? 'Grade B' : 'Grade C');
+            : ($total_points <= 45 ? 'Grade B' : 'Grade C');
         $qc_status = 'Passed';
 
         $has_selected_fault = $defect_tt > 0 || $defect_patta > 0 || $defect_slub > 0 || $defect_yc > 0 ||
@@ -539,7 +539,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_inspe
                 $fault_values = [];
                 foreach ($fault_weights as $fault_id => $weight) {
                     $count = $fault_counts[$fault_id];
-                    $fault_values[$fault_id] = $count > 0 ? $weight . ' (' . $count . ')' : '0';
+                    $fault_values[$fault_id] = $count > 0
+                        ? $weight . ' X ' . $count . ' = ' . ($count * $weight)
+                        : '0';
                 }
 
                 $v_tt         = $fault_values['TT'];
@@ -2938,9 +2940,9 @@ if ($active_operator && ($active_operator['role'] ?? '') !== 'qc') {
 
         let grade = 'Grade A';
 
-        if (total > 25) {
+        if (total > 45) {
           grade = 'Grade C';
-        } else if (total > 10) {
+        } else if (total > 30) {
           grade = 'Grade B';
         }
 
