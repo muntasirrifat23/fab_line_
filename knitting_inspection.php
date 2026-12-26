@@ -360,16 +360,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_inspe
     } else {
         $production_id       = intval($_POST['PRODUCTION_ID'] ?? 0);
         $roll_no             = trim($_POST['ROLL_NO'] ?? '');
+        $do_split            = isset($_POST['DO_SPLIT']) && ($_POST['DO_SPLIT'] === '1' || $_POST['DO_SPLIT'] === 'true');
         $main_qty_raw        = trim((string) ($_POST['MAIN_QTY'] ?? ''));
         $reject_qty_raw      = trim((string) ($_POST['REJECT_QTY'] ?? ''));
         $valid_quantity_pattern = '/^(?:\d+(?:\.\d{1,3})?|\.\d{1,3})$/';
         $valid_main_qty      = preg_match($valid_quantity_pattern, $main_qty_raw) === 1;
-        $valid_reject_qty    = $reject_qty_raw === '' ||
+        $valid_reject_qty    = !$do_split || $reject_qty_raw === '' ||
             preg_match($valid_quantity_pattern, $reject_qty_raw) === 1;
         $main_qty            = $valid_main_qty ? (float) $main_qty_raw : 0.0;
-        $reject_qty          = $valid_reject_qty ? (float) $reject_qty_raw : 0.0;
+        $reject_qty          = $do_split && $valid_reject_qty ? (float) $reject_qty_raw : 0.0;
         $update_qty          = round(max(0, $main_qty - $reject_qty), 3);
-        $do_split            = isset($_POST['DO_SPLIT']) && ($_POST['DO_SPLIT'] === '1' || $_POST['DO_SPLIT'] === 'true');
         
         $card_meta = [];
         if ($production_id > 0) {
@@ -422,24 +422,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_inspe
                         ($defect_oil_line * 3) + ($defect_hole * 4) + ($defect_loop * 4) + ($defect_setup * 4) + 
                         ($defect_crease_mark * 4);
 
-        $qc_grade     = trim($_POST['QC_GRADE'] ?? '');
-        $qc_status    = trim($_POST['QC_STATUS'] ?? '');
-
-        if ($defect_lycra_out === 1) {
-            $qc_grade  = 'Reject';
-            $qc_status = 'Failed';
-        } elseif (empty($qc_grade)) {
-            if ($total_points <= 10) {
-                $qc_grade = 'Grade A';
-            } elseif ($total_points <= 25) {
-                $qc_grade = 'Grade B';
-            } else {
-                $qc_grade = 'Reject';
-            }
-        }
-        if (empty($qc_status)) {
-            $qc_status = ($qc_grade === 'Reject') ? 'Failed' : 'Passed';
-        }
+        $qc_grade = $total_points <= 10
+            ? 'Grade A'
+            : ($total_points <= 25 ? 'Grade B' : 'Grade C');
+        $qc_status = 'Passed';
 
         $has_selected_fault = $defect_tt || $defect_patta || $defect_slub || $defect_yc ||
             $defect_oil_spot || $defect_ff || $defect_seeds || $defect_m_stitch ||
@@ -461,6 +447,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_inspe
             $error = "Main Quantity must be greater than 0.";
         } elseif ($reject_qty > $main_qty) {
             $error = "Reject Quantity cannot exceed Main Quantity (" . number_format($main_qty, 3) . " KG).";
+        } elseif ($do_split && ($reject_qty <= 0 || $update_qty <= 0)) {
+            $error = 'A split requires both Reject QTY and Net Good QTY to be greater than 0.';
         } else {
             // ── DUPLICATE ROLL GUARD (server-side safety net) ──
             $clean_base = preg_replace('/-(R|P)$/i', '', $roll_no);
@@ -525,7 +513,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['save_inspe
                 $uid          = strval($_SESSION['active_operator']['id']);
 
                 $clean_base   = preg_replace('/-(R|P)$/i', '', $roll_no);
-                $is_split_eligible = $do_split && ($reject_qty > 0) && ($update_qty > 0);
+                $is_split_eligible = $do_split;
 
                 // Common insert statement and parameter types
                 $insert_sql = "
@@ -2604,7 +2592,6 @@ if ($active_operator && ($active_operator['role'] ?? '') !== 'qc') {
       // RENDER FULL INSPECTION FORM MATRIX (Wide 4-Row Grid Layout with Auto-Hidden Camera)
       function renderInspectionForm(d) {
         selectedFaults = {};
-        preLycraRejectQty = null;
         manualEntryContainer.innerHTML = '';
         resultPanel.style.display = 'block';
         hideCameraScanner();
@@ -2755,42 +2742,15 @@ if ($active_operator && ($active_operator['role'] ?? '') !== 'qc') {
         window.updateActionButtons();
       }
 
-      let preLycraRejectQty = null;
-
       window.toggleFault = function(id, weight) {
         const btn = document.getElementById('fault_' + id);
-        const isLycra = (id === 'LYCOUT');
 
         if (selectedFaults[id]) {
           delete selectedFaults[id];
           if (btn) btn.classList.remove('active');
-
-          if (isLycra) {
-            // Restore previous reject qty before Lycra Out was selected
-            const rejInput = document.getElementById('rejectQtyInput');
-            if (rejInput) {
-              rejInput.value = (preLycraRejectQty !== null) ? preLycraRejectQty : '0.000';
-              preLycraRejectQty = null;
-            }
-            window.calcUpdateQty();
-          }
         } else {
           selectedFaults[id] = weight;
           if (btn) btn.classList.add('active');
-
-          if (isLycra) {
-            // Lycra Out selected: rest of item is rejected
-            const mainInput = document.getElementById('mainQtyInput');
-            const rejInput  = document.getElementById('rejectQtyInput');
-            if (rejInput && mainInput) {
-              if (preLycraRejectQty === null) {
-                preLycraRejectQty = rejInput.value;
-              }
-              const mainVal = parseFloat(mainInput.value) || 0;
-              rejInput.value = mainVal.toFixed(3);
-            }
-            window.calcUpdateQty();
-          }
         }
         recalcPoints();
         window.updateActionButtons();
@@ -2829,27 +2789,16 @@ if ($active_operator && ($active_operator['role'] ?? '') !== 'qc') {
         if (ptElem) ptElem.textContent = total + ' pts';
 
         let grade = 'Grade A';
-        let status = 'Passed';
-        const hasLycraOut = !!selectedFaults['LYCOUT'];
 
-        if (hasLycraOut) {
-          grade = 'Reject';
-          status = 'Failed';
-        } else if (total > 25) {
-          grade = 'Reject';
-          status = 'Failed';
+        if (total > 25) {
+          grade = 'Grade C';
         } else if (total > 10) {
           grade = 'Grade B';
-          status = 'Passed';
         }
 
         if (grElem) {
-          if (hasLycraOut) {
-            grElem.textContent = `${grade} (${status}) - Lycra Out`;
-          } else {
-            grElem.textContent = `${grade} (${status})`;
-          }
-          grElem.style.color = (status === 'Passed') ? '#166534' : '#b91c1c';
+          grElem.textContent = grade;
+          grElem.style.color = '#166534';
         }
       }
 
@@ -2879,7 +2828,7 @@ if ($active_operator && ($active_operator['role'] ?? '') !== 'qc') {
           actionContainer.innerHTML = `
             <div class="action-card">
               <button class="btn-action production inspection-save-btn" id="saveBtn" onclick="window.saveInspectionRecord(false)">
-                <i class="fa-solid fa-floppy-disk me-1"></i> Save (Single Roll)
+                <i class="fa-solid fa-floppy-disk me-1"></i> Save Single Roll (No Reject)
               </button>
               <button class="btn-action inspection-save-btn" style="background:linear-gradient(135deg, #ea580c, #c2410c); color:#ffffff; font-weight:800;" onclick="window.saveInspectionRecord(true)">
                 <i class="fa-solid fa-scissors me-1"></i> Split Roll (-P / -R)
@@ -2915,11 +2864,6 @@ if ($active_operator && ($active_operator['role'] ?? '') !== 'qc') {
 
         const mainQty = parseFloat(mainInput?.value) || 0;
 
-        if (selectedFaults['LYCOUT'] && rejInput) {
-          // If Lycra Out is selected, rest of item remains rejected
-          rejInput.value = mainQty.toFixed(3);
-        }
-
         const rejectQty = parseFloat(rejInput?.value) || 0;
         const rejectExceedsMain = rejectQty > mainQty;
         const rejectQtyError = document.getElementById('rejectQtyError');
@@ -2942,19 +2886,21 @@ if ($active_operator && ($active_operator['role'] ?? '') !== 'qc') {
 
       window.saveInspectionRecord = function(doSplit) {
         if (!rollData) return;
+        const shouldSplit = typeof doSplit === 'boolean' && doSplit;
         const mainInput = document.getElementById('mainQtyInput');
         const rejectInput = document.getElementById('rejectQtyInput');
         const quantityPattern = /^(?:\d+(?:\.\d{1,3})?|\.\d{1,3})$/;
         const mainQtyRaw = String(mainInput?.value || '').trim();
-        const rejectQtyRaw = String(rejectInput?.value || '').trim();
-        const validRejectQty = rejectQtyRaw === '' || quantityPattern.test(rejectQtyRaw);
+        const enteredRejectQty = String(rejectInput?.value || '').trim();
+        const validRejectQty = !shouldSplit ||
+          (enteredRejectQty === '' || quantityPattern.test(enteredRejectQty));
         if (!quantityPattern.test(mainQtyRaw) || !validRejectQty ||
-            mainInput?.validity.stepMismatch || rejectInput?.validity.stepMismatch) {
+            mainInput?.validity.stepMismatch || (shouldSplit && rejectInput?.validity.stepMismatch)) {
           showInspectionError('Main and Reject quantities can have up to 3 decimal places.', 'mainQtyInput');
           return;
         }
         const mainQty   = parseFloat(mainInput?.value)   || 0;
-        const rejectQty = parseFloat(rejectInput?.value) || 0;
+        const rejectQty = shouldSplit ? (parseFloat(enteredRejectQty) || 0) : 0;
         const updateQty = Math.max(0, mainQty - rejectQty);
         const otherInput = document.getElementById('otherFaultInput');
         const otherDescription = String(otherInput?.value || '').trim();
@@ -2978,11 +2924,6 @@ if ($active_operator && ($active_operator['role'] ?? '') !== 'qc') {
           showInspectionError(`Main QTY is ${mainQty.toFixed(3)} KG. Reject QTY cannot exceed Main QTY.`, 'rejectQtyInput');
           document.getElementById('rejectQtyInput')?.focus();
           return;
-        }
-
-        let shouldSplit = false;
-        if (typeof doSplit === 'boolean') {
-          shouldSplit = doSplit;
         }
 
         if (shouldSplit) {
@@ -3020,11 +2961,10 @@ if ($active_operator && ($active_operator['role'] ?? '') !== 'qc') {
           addField('OTHERS', otherDescription);
         }
 
-        const isLycra = !!selectedFaults['LYCOUT'];
         const gradeText = document.getElementById('calc_grade')?.textContent || '';
-        const isReject = isLycra || gradeText.includes('Reject') || gradeText.includes('Failed');
-        addField('QC_GRADE', isReject ? 'Reject' : (gradeText.includes('Grade B') ? 'Grade B' : 'Grade A'));
-        addField('QC_STATUS', isReject ? 'Failed' : 'Passed');
+        const gradeMatch = gradeText.match(/Grade [ABC]/);
+        addField('QC_GRADE', gradeMatch ? gradeMatch[0] : 'Grade A');
+        addField('QC_STATUS', 'Passed');
 
         FAULTS.forEach(f => {
           if (selectedFaults[f.id]) {
